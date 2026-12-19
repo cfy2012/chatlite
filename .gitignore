@@ -29,3 +29,5 @@ _extract/
 *.log
 *.bak
 node_modules/
+
+ChatLite-Discord.zip
