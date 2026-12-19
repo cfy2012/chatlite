@@ -480,7 +480,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220e">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220f">
 </head>
 <body class="page-gradient">
 
@@ -504,6 +504,19 @@ input,textarea,select{font-family:inherit}
     <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
       <img src="assets/logo.jpg?v=20260822i" alt="ChatLite">
     </button>
+    <div class="rail-sep"></div>
+    <!-- 聊天频道直接集成在图标栏 -->
+    <div class="rail-rooms" id="railRooms">
+      <?php foreach ($rooms as $r):
+        $rLocked = !empty($r['password']);
+        $rInitial = $r['id'] === 'lobby' ? '🏠' : mb_substr($r['name'] ?? '?', 0, 1);
+      ?>
+      <button class="rail-btn rail-room" data-rail-room="<?php echo htmlspecialchars($r['id']); ?>" data-room="<?php echo htmlspecialchars($r['id']); ?>" data-locked="<?php echo $rLocked ? '1' : '0'; ?>" data-name="<?php echo htmlspecialchars($r['name'] ?? $r['id']); ?>" data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>" data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>" data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>" data-tip="<?php echo htmlspecialchars($r['name']); ?><?php echo $rLocked ? ' · 🔒 加密' : ''; ?>" onclick="openRoomFromRail('<?php echo htmlspecialchars($r['id']); ?>')">
+        <span class="rail-room-letter"><?php echo htmlspecialchars($rInitial); ?></span>
+        <?php if ($rLocked): ?><span class="rail-lock">🔒</span><?php endif; ?>
+      </button>
+      <?php endforeach; ?>
+    </div>
     <div class="rail-sep"></div>
     <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -545,7 +558,7 @@ input,textarea,select{font-family:inherit}
     <div class="search">
       <div class="search-inner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
-        <input type="text" placeholder="搜索频道 / 好友 / 消息" id="roomSearch">
+        <input type="text" placeholder="搜索好友 / 私信" id="roomSearch">
         <button type="button" class="search-clear" id="roomSearchClear" onclick="sidebarClearSearch()" title="清空" style="display:none">✕</button>
       </div>
     </div>
@@ -572,8 +585,8 @@ input,textarea,select{font-family:inherit}
 
     <div class="sidebar-tabs">
       <div class="sidebar-tab active" data-pane="rooms" onclick="switchSidePane('rooms',this)">
-        <span>💬 房间</span>
-        <span class="count-pill" id="roomCount"><?php echo count($rooms); ?></span>
+        <span>💬 私信</span>
+        <span class="count-pill" id="friendTabCount">0</span>
       </div>
       <div class="sidebar-tab" data-pane="notices" onclick="switchSidePane('notices',this)">
         <span>🔔 通知</span>
@@ -582,18 +595,8 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="sidebar-pane active" id="pane-rooms">
-      <div class="side-section" id="pinSection" hidden>
-        <div class="channel-cat">
-          <button type="button" class="cat-toggle" onclick="toggleSideCat('pinned')">
-            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>置顶频道</span>
-            <em class="cat-count" id="pinCount">0</em>
-          </button>
-        </div>
-        <div class="room-list" id="pinRoomList"></div>
-      </div>
-
-      <div class="side-section" id="roomsSection">
+      <!-- 频道只放在图标栏；手机端图标栏隐藏，才在这里显示一份 -->
+      <div class="side-section mobile-only" id="roomsSection">
         <div class="channel-cat">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
@@ -602,7 +605,7 @@ input,textarea,select{font-family:inherit}
           </button>
           <button type="button" onclick="openCreateRoomModal()" title="新建频道">＋</button>
         </div>
-        <div class="room-list" id="roomList">
+        <div class="room-list" id="roomListMobile">
           <?php foreach ($rooms as $r):
             $locked = !empty($r['password']);
             $active = ($r['id'] === 'lobby');
@@ -621,13 +624,6 @@ input,textarea,select{font-family:inherit}
               <div class="room-name"><?php echo htmlspecialchars($r['name']); ?></div>
               <div class="room-sub"><?php echo $r['id']==='lobby'?'公开大厅 · 已加入':($locked?'加密房间 · 需密码':'PUBLIC · 已加入'); ?></div>
             </div>
-            <div class="room-right">
-              <span class="room-badge"><?php echo max(1, rand(1,4)); ?></span>
-              <span class="room-online">在线</span>
-            </div>
-            <?php if($r['id']==='lobby' || !empty($r['owner_id'])): ?>
-            <button class="room-settings-btn" onclick="event.stopPropagation();location.href='room_settings.php?room=<?php echo htmlspecialchars($r['id']); ?>'" title="房间设置">⚙</button>
-            <?php endif; ?>
           </div>
           <?php endforeach; ?>
         </div>
@@ -1356,10 +1352,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220f"></script>
+<script src="assets/js/chat.js?v=20261220g"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
-<script src="assets/js/discord.js?v=20261220e"></script>
-<script src="assets/js/sidebar.js?v=20261220b"></script>
+<script src="assets/js/discord.js?v=20261220f"></script>
+<script src="assets/js/sidebar.js?v=20261220c"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

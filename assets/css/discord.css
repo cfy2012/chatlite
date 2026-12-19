@@ -643,3 +643,9 @@ body.view-open .drawer{display:none !important}
   .room-pin-btn{opacity:1}
   .side-tools{margin-bottom:calc(8px + env(safe-area-inset-bottom))}
 }
+/* 频道只放图标栏；手机端图标栏隐藏后才在侧栏显示频道列表 */
+.side-section.mobile-only{display:none}
+@media (max-width:880px){
+  .side-section.mobile-only{display:block}
+  .side-section.mobile-only[hidden],.side-section.mobile-only.search-empty{display:none}
+}

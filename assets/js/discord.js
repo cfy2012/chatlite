@@ -8,24 +8,46 @@
   'use strict';
   const $d = id => document.getElementById(id);
 
-  /* ---------- 服务器栏高亮（房间已在侧栏统一管理，这里只高亮当前入口） ---------- */
+  /* ---------- 服务器栏高亮（含聊天频道图标） ---------- */
   function syncRailRoom(roomId) {
+    const cur = roomId || (typeof currentRoom !== 'undefined' ? currentRoom : 'lobby');
+    let hit = false;
+    document.querySelectorAll('.rail-room').forEach(b => {
+      const on = b.dataset.railRoom === cur && !document.body.classList.contains('view-open');
+      b.classList.toggle('active', on);
+      if (on) hit = true;
+    });
     const brand = $d('rail-chat');
-    if (!brand) return;
-    const inChat = !document.body.classList.contains('view-open');
-    const viewActive = document.querySelector('.rail-btn[data-rail].active');
-    brand.classList.toggle('active', inChat && !viewActive);
+    if (brand) brand.classList.toggle('active', !hit && !document.body.classList.contains('view-open') && !document.querySelector('.rail-btn[data-rail].active'));
   }
   function setRailActive(name) {
     const inChat = name === 'chat';
-    document.querySelectorAll('.rail-btn[data-rail]').forEach(b => {
-      b.classList.toggle('active', !inChat && b.dataset.rail === name);
+    document.querySelectorAll('.rail-btn').forEach(b => {
+      if (b.dataset.railRoom || b.id === 'rail-chat') return;
+      const on = inChat ? false : (b.dataset.rail && b.dataset.rail === name);
+      b.classList.toggle('active', !!on);
     });
-    const brand = $d('rail-chat');
-    if (brand) brand.classList.toggle('active', inChat);
+    if (inChat) syncRailRoom();
+    else {
+      document.querySelectorAll('.rail-room').forEach(b => b.classList.remove('active'));
+      const brand = $d('rail-chat');
+      if (brand) brand.classList.remove('active');
+    }
   }
   window.setRailActive = setRailActive;
   window.syncRailRoom = syncRailRoom;
+
+  /* ---------- 图标栏直接切换聊天频道 ---------- */
+  function openRoomFromRail(roomId) {
+    if (!roomId) return;
+    if (document.body.classList.contains('view-open') && typeof window.closeAppView === 'function') {
+      window.closeAppView();
+    }
+    if (window.innerWidth <= 880) document.body.classList.remove('mobile-room-selected');
+    // 通过现有 switchRoom 走加锁房间密码校验，进入成功后由 doEnterRoom 回调 syncRailRoom
+    if (typeof window.switchRoom === 'function') window.switchRoom(roomId);
+  }
+  window.openRoomFromRail = openRoomFromRail;
 
   /* ---------- 右侧成员栏 ---------- */
   const ROLE_NAMES = ['管理', '管理', '版主', 'VIP', '用户', '访客'];

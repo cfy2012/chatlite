@@ -824,7 +824,8 @@ async function removeFriend(id, name) {
 
 // ====== 房间 ======
 function switchRoom(roomId) {
-  const el = document.querySelector('[data-room="' + roomId + '"]');
+  let el = document.querySelector('.room-item[data-room="' + roomId + '"]');
+  if (!el) el = document.querySelector('[data-room="' + roomId + '"]');
   if (!el) return;
   const locked = el.dataset.locked === '1';
   if (locked && !unlockedRooms.has(roomId)) {
