@@ -260,6 +260,11 @@
     if (typeof window.copyText === 'function') window.copyText(url);
     else sbToast('邀请链接：' + url);
   }
+  function sidebarOpenRoomSettings() {
+    const rid = sbCurrentRoom();
+    const target = rid.indexOf('dm_') === 0 ? 'lobby' : rid;
+    window.open('room_settings.php?room=' + encodeURIComponent(target), '_blank', 'noopener');
+  }
   function sidebarOnRoomEnter(roomId) {
     if (!roomId) return;
     (sbData.rooms || []).forEach(r => { if (r.id === roomId) r.unread = 0; });
@@ -320,6 +325,7 @@
   window.sidebarOnRoomEnter = sidebarOnRoomEnter;
   window.sidebarOpenDM = sidebarOpenDM;
   window.sidebarCopyInvite = sidebarCopyInvite;
+  window.sidebarOpenRoomSettings = sidebarOpenRoomSettings;
   window.sidebarClearSearch = sidebarClearSearch;
   window.toggleSideCat = toggleSideCat;
   window.togglePinRoom = togglePinRoom;

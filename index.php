@@ -480,7 +480,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220d">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220e">
 </head>
 <body class="page-gradient">
 
@@ -504,19 +504,6 @@ input,textarea,select{font-family:inherit}
     <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
       <img src="assets/logo.jpg?v=20260822i" alt="ChatLite">
     </button>
-    <div class="rail-sep"></div>
-    <!-- 聊天频道直接集成在图标栏 -->
-    <div class="rail-rooms" id="railRooms">
-      <?php foreach ($rooms as $r):
-        $rLocked = !empty($r['password']);
-        $rInitial = $r['id'] === 'lobby' ? '🏠' : mb_substr($r['name'] ?? '?', 0, 1);
-      ?>
-      <button class="rail-btn rail-room" data-rail-room="<?php echo htmlspecialchars($r['id']); ?>" data-tip="<?php echo htmlspecialchars($r['name']); ?><?php echo $rLocked ? ' · 🔒 加密' : ''; ?>" onclick="openRoomFromRail('<?php echo htmlspecialchars($r['id']); ?>')">
-        <span class="rail-room-letter"><?php echo htmlspecialchars($rInitial); ?></span>
-        <?php if ($rLocked): ?><span class="rail-lock">🔒</span><?php endif; ?>
-      </button>
-      <?php endforeach; ?>
-    </div>
     <div class="rail-sep"></div>
     <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -592,9 +579,6 @@ input,textarea,select{font-family:inherit}
         <span>🔔 通知</span>
         <span class="count-pill" id="noticeUnreadCount" style="display:none">0</span>
       </div>
-      <div class="sidebar-tab" data-pane="apps" onclick="switchSidePane('apps',this)">
-        <span>📇 应用</span>
-      </div>
     </div>
 
     <div class="sidebar-pane active" id="pane-rooms">
@@ -666,8 +650,8 @@ input,textarea,select{font-family:inherit}
       <div class="side-tools">
         <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
         <a href="favorites.html?v=20260822k" target="_blank" rel="noopener"><span>⭐</span>我的收藏</a>
-        <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
-        <button type="button" onclick="openAppView('community')"><span>🌐</span>社区广场</button>
+        <button type="button" onclick="switchRoom('lobby')"><span>🏠</span>回到大厅</button>
+        <button type="button" onclick="sidebarOpenRoomSettings()"><span>⚙️</span>房间设置</button>
       </div>
     </div>
 
@@ -677,42 +661,6 @@ input,textarea,select{font-family:inherit}
       </div>
       <div class="room-list" id="sideNoticeList">
         <div class="empty-hint" style="padding:30px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>
-      </div>
-    </div>
-
-    <!-- 「应用」tab：独立页面入口（已合并验证/加好友等弹窗到独立页） -->
-    <div class="sidebar-pane" id="pane-apps">
-      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
-        <button class="app-link" onclick="openAppView('moments')">
-          <span class="al-icon">🖼️</span>
-          <span class="al-info"><b>朋友圈</b><small>好友动态 · 点赞评论</small></span>
-          <span class="al-arrow">›</span>
-        </button>
-        <button class="app-link" onclick="openAppView('contacts')">
-          <span class="al-icon">👥</span>
-          <span class="al-info"><b>通讯录</b><small>好友 / 申请 / 发消息</small></span>
-          <span class="al-arrow">›</span>
-        </button>
-        <button class="app-link" onclick="openAppView('games')">
-          <span class="al-icon">🎮</span>
-          <span class="al-info"><b>游戏中心</b><small>GitHub Pages 开源游戏</small></span>
-          <span class="al-arrow">›</span>
-        </button>
-        <button class="app-link" onclick="openAppView('community')">
-          <span class="al-icon">🌐</span>
-          <span class="al-info"><b>社区广场</b><small>发布你的 GitHub Pages</small></span>
-          <span class="al-arrow">›</span>
-        </button>
-        <a href="favorites.html?v=20260822k" class="app-link" target="_blank">
-          <span class="al-icon">⭐</span>
-          <span class="al-info"><b>我的收藏</b><small>收藏的消息、文件、图片</small></span>
-          <span class="al-arrow">›</span>
-        </a>
-        <a href="room_settings.php?room=lobby" class="app-link" target="_blank">
-          <span class="al-icon">⚙️</span>
-          <span class="al-info"><b>大厅设置</b><small>背景、屏蔽、清空记录</small></span>
-          <span class="al-arrow">›</span>
-        </a>
       </div>
     </div>
 
@@ -1408,10 +1356,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220e"></script>
+<script src="assets/js/chat.js?v=20261220f"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
-<script src="assets/js/discord.js?v=20261220d"></script>
-<script src="assets/js/sidebar.js?v=20261220a"></script>
+<script src="assets/js/discord.js?v=20261220e"></script>
+<script src="assets/js/sidebar.js?v=20261220b"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件
