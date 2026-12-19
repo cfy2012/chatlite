@@ -11,7 +11,7 @@ $isAdmin = ($user['role'] <= ROLE_ADMIN);
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
 <title>ChatLite · <?php echo htmlspecialchars($user['name']); ?></title>
 <link rel="stylesheet" href="assets/css/style.css?v=20260822i">
 <link rel="stylesheet" href="assets/css/app.css?v=20261220a">
@@ -458,7 +458,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220a">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220b">
 </head>
 <body class="page-gradient">
 
@@ -635,6 +635,7 @@ input,textarea,select{font-family:inherit}
 
     <div class="sidebar-footer">
       <div class="me" onclick="openDrawer('me')">
+        <!-- 头像可点击切换状态：在线 / 离开 / 勿扰 / 隐身 -->
         <?php
           $me_avatar_src = '';
           if (!empty($user['avatar'])) {
@@ -706,7 +707,7 @@ input,textarea,select{font-family:inherit}
         <button class="icon-btn" title="导出聊天记录" onclick="openExportModal()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
         </button>
-        <button class="icon-btn" title="成员" onclick="openRoomDetail()">
+        <button class="icon-btn" title="成员" id="membersBtn" onclick="openMembersPanel()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
         </button>
         <?php if ($isAdmin): ?>
@@ -768,7 +769,7 @@ input,textarea,select{font-family:inherit}
 
   <!-- ============ 右侧成员栏（Discord 风格） ============ -->
   <aside class="members" id="membersPanel" aria-label="成员列表">
-    <div class="members-head"><span>成员</span><span class="mh-count" id="membersCount">—</span></div>
+    <div class="members-head"><span>成员</span><span class="mh-count" id="membersCount">—</span><button class="members-close" onclick="closeMembersPanel()" title="关闭">✕</button></div>
     <div id="membersList"><div class="members-empty">加载中…</div></div>
   </aside>
 
@@ -1293,9 +1294,9 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261213d"></script>
+<script src="assets/js/chat.js?v=20261220b"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
-<script src="assets/js/discord.js?v=20261220a"></script>
+<script src="assets/js/discord.js?v=20261220c"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

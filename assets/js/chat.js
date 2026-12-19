@@ -845,6 +845,7 @@ function doEnterRoom(roomId, el) {
     : (el && el.dataset.locked === '1' ? 'PRIVATE · 加密房间' : 'PUBLIC · 已加入');
   $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
   messagesEl.innerHTML = '<div class="empty-state"><div class="emoji">💬</div><div>加载中...</div></div>';
+  messagesEl.dataset.lastDay = '';
   lastFetch = 0;
   // 先显示本地缓存（即使服务器数据被清，本设备仍能看自己的记录）
   const cached = loadCachedMsgs(roomId);
@@ -973,6 +974,14 @@ async function fetchMessages() {
         }
       } catch (e) {}
     }
+    // 旧消息变更（表情回应等）增量刷新
+    if (Array.isArray(data.updated) && data.updated.length) {
+      data.updated.forEach(um => {
+        if (!um || !um.id) return;
+        if (um.recalled) return;
+        updateMessageReactions(um.id, um.reactions || {});
+      });
+    }
   } catch (e) { console.warn('fetch error', e); }
 }
 
@@ -1014,6 +1023,93 @@ function showSystemNotify(title, body) {
   } catch (e) {}
 }
 
+// ====== 表情回应（Discord 风格） ======
+const REACT_EMOJIS = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+function reactionsHtml(m) {
+  const rx = (m && m.reactions) || {};
+  return Object.keys(rx).filter(k => Array.isArray(rx[k]) && rx[k].length).map(k => {
+    const mine = rx[k].includes(USER.id);
+    return `<button type="button" class="rx-chip${mine ? ' mine' : ''}" data-emoji="${escapeHtml(k)}" onclick="toggleReaction('${escapeHtml(m.id)}','${escapeHtml(k)}',event)" title="点击切换回应">${k}<span class="rx-count">${rx[k].length}</span></button>`;
+  }).join('');
+}
+function closeReactionPicker() {
+  const p = $('reactionPicker');
+  if (p) p.style.display = 'none';
+}
+function openReactionPicker(id, btn, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  let p = $('reactionPicker');
+  if (!p) {
+    p = document.createElement('div');
+    p.id = 'reactionPicker';
+    p.className = 'reaction-picker';
+    p.innerHTML = REACT_EMOJIS.map(e => `<button type="button" data-emoji="${e}" title="回应">${e}</button>`).join('');
+    document.body.appendChild(p);
+    p.addEventListener('click', e => {
+      const b = e.target.closest('button[data-emoji]');
+      if (!b) return;
+      const mid = p.dataset.msgId;
+      const emoji = b.dataset.emoji;
+      closeReactionPicker();
+      if (mid) toggleReaction(mid, emoji, e);
+    });
+  }
+  if (p.style.display === 'flex' && p.dataset.msgId === id) { closeReactionPicker(); return; }
+  p.dataset.msgId = id;
+  p.style.display = 'flex';
+  const r = btn.getBoundingClientRect();
+  const pw = 238;
+  const left = Math.min(window.innerWidth - pw - 8, Math.max(8, r.left - 30));
+  let top = r.bottom + 6;
+  if (top + 48 > window.innerHeight) top = r.top - 54;
+  p.style.left = left + 'px';
+  p.style.top = Math.max(8, top) + 'px';
+}
+async function toggleReaction(id, emoji, ev) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  try {
+    const res = await fetch(API + '?action=react', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, emoji })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    updateMessageReactions(id, d.reactions || {});
+  } catch (e) { toast('回应失败'); }
+}
+function updateMessageReactions(id, reactions) {
+  const row = $('m_' + id);
+  if (!row) return;
+  row.dataset.reactions = JSON.stringify(reactions || {});
+  const body = row.querySelector('.msg-body');
+  if (!body) return;
+  let box = row.querySelector('.msg-reactions');
+  if (!box) { box = document.createElement('div'); box.className = 'msg-reactions'; body.appendChild(box); }
+  box.innerHTML = reactionsHtml({ id, reactions });
+  try {
+    const cached = loadCachedMsgs(currentRoom);
+    let hit = false;
+    cached.forEach(mm => { if (mm.id === id) { mm.reactions = reactions || {}; hit = true; } });
+    if (hit) saveCachedMsgs(currentRoom, cached);
+  } catch (e) {}
+}
+document.addEventListener('click', e => {
+  const p = $('reactionPicker');
+  if (p && p.style.display !== 'none' && !p.contains(e.target) && !(e.target.closest && e.target.closest('.msg-react-btn'))) closeReactionPicker();
+});
+
+// 日期分隔线
+function formatDayLabel(day) {
+  const today = new Date(); const pad = pad2;
+  const tKey = today.getFullYear() + '-' + pad(today.getMonth() + 1) + '-' + pad(today.getDate());
+  if (day === tKey) return '今天';
+  const y = new Date(today.getTime() - 86400000);
+  const yKey = y.getFullYear() + '-' + pad(y.getMonth() + 1) + '-' + pad(y.getDate());
+  if (day === yKey) return '昨天';
+  const parts = day.split('-');
+  return parts.length === 3 ? (parts[0] + '年' + parseInt(parts[1], 10) + '月' + parseInt(parts[2], 10) + '日') : day;
+}
+
 function appendMessages(msgs, fromCache) {
   const empty = messagesEl.querySelector('.empty-state');
   if (empty) empty.remove();
@@ -1029,10 +1125,20 @@ function appendMessages(msgs, fromCache) {
       messagesEl.appendChild(row);
       return;
     }
+    // 日期分隔线（Discord 风格）
+    const day = String(m.time || '').slice(0, 10);
+    if (day && messagesEl.dataset.lastDay !== day) {
+      messagesEl.dataset.lastDay = day;
+      const dv = document.createElement('div');
+      dv.className = 'date-divider';
+      dv.innerHTML = `<span>${escapeHtml(formatDayLabel(day))}</span>`;
+      messagesEl.appendChild(dv);
+    }
     const isSelf = m.user_id === USER.id;
     const row = document.createElement('div');
     row.className = 'msg-row' + (isSelf ? ' self' : '');
     row.id = 'm_' + m.id;
+    row.dataset.reactions = JSON.stringify(m.reactions || {});
 
     // 撤回显示
     if (m.recalled) {
@@ -1081,8 +1187,10 @@ function appendMessages(msgs, fromCache) {
           ${badge}
           <span class="msg-time">${formatTime(m.time)}</span>
           ${recallBtn}
+          <button type="button" class="msg-react-btn" title="添加表情回应" onclick="openReactionPicker('${escapeHtml(m.id)}', this, event)">😀+</button>
         </div>
         <div class="msg-bubble ${m.type === 'image' ? 'bubble-image' : ''} ${mentionedMe ? 'mentioned' : ''}">${bubbleHtml}</div>
+        <div class="msg-reactions" id="rx_${escapeHtml(m.id)}">${reactionsHtml(m)}</div>
         ${receipt}
       </div>`;
     // 挂载长按 / 右击 菜单

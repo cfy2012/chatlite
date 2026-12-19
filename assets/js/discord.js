@@ -102,11 +102,126 @@
   }
   window.autoGrowComposer = autoGrowComposer;
 
+  /* ---------- 个人状态（本地展示） ---------- */
+  const PRESENCE_LIST = [
+    { key: 'online', label: '在线' },
+    { key: 'idle', label: '离开' },
+    { key: 'dnd', label: '请勿打扰' },
+    { key: 'invisible', label: '隐身' }
+  ];
+  function applyPresence(key) {
+    const footer = document.querySelector('.sidebar-footer');
+    if (footer) footer.dataset.presence = key && key !== 'online' ? key : '';
+  }
+  function cyclePresence(e) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    let cur = 'online';
+    try { cur = localStorage.getItem('cl_presence') || 'online'; } catch (er) {}
+    const idx = PRESENCE_LIST.findIndex(p => p.key === cur);
+    const next = PRESENCE_LIST[(idx + 1) % PRESENCE_LIST.length];
+    try { localStorage.setItem('cl_presence', next.key); } catch (er) {}
+    applyPresence(next.key);
+    if (window.toast) toast('状态已切换：' + next.label + '（点击头像可继续切换）');
+    renderMembers();
+  }
+  window.cyclePresence = cyclePresence;
+
+  /* ---------- 手机端成员面板（底部弹出） ---------- */
+  function openMembersPanel() {
+    if (window.innerWidth <= 880) {
+      document.body.classList.add('members-open');
+      refreshMembers();
+      return;
+    }
+    // 桌面端：成员栏未显示时直接打开「群详情」兜底
+    const panel = $d('membersPanel');
+    if (panel && getComputedStyle(panel).display === 'none' && typeof openRoomDetail === 'function') {
+      openRoomDetail();
+    } else if (panel) {
+      panel.scrollTop = 0;
+    }
+  }
+  function closeMembersPanel() {
+    document.body.classList.remove('members-open');
+  }
+  window.openMembersPanel = openMembersPanel;
+  window.closeMembersPanel = closeMembersPanel;
+
+  /* ---------- 手机键盘 / 可视视口高度 ---------- */
+  function syncViewportHeight() {
+    const root = document.documentElement;
+    if (window.innerWidth > 880) { root.style.removeProperty('--app-vvh'); return; }
+    const vv = window.visualViewport;
+    let h = vv ? Math.min(vv.height, window.innerHeight) : window.innerHeight;
+    if (!h || h <= 0) h = window.innerHeight;
+    // 取整，避免软键盘弹出时地址栏抖动
+    root.style.setProperty('--app-vvh', Math.round(h) + 'px');
+  }
+
+  /* ---------- 全局快捷键 ---------- */
+  function bindShortcuts() {
+    document.addEventListener('keydown', e => {
+      const tag = (e.target && e.target.tagName || '').toLowerCase();
+      const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+      // Esc：依次关闭表情回应 / 成员面板 / 抽屉 / 弹窗
+      if (e.key === 'Escape') {
+        let acted = false;
+        if (typeof window.closeReactionPicker === 'function' && $d('reactionPicker') && $d('reactionPicker').style.display !== 'none') {
+          window.closeReactionPicker(); acted = true;
+        }
+        if (document.body.classList.contains('members-open')) { closeMembersPanel(); acted = true; }
+        const openModalEl = document.querySelector('.modal-overlay.show');
+        if (openModalEl && openModalEl.id && typeof window.closeModal === 'function') {
+          window.closeModal(openModalEl.id); acted = true;
+        } else if ($d('drawer') && $d('drawer').style.display !== 'none' && typeof window.closeDrawer === 'function') {
+          window.closeDrawer(); acted = true;
+        }
+        if (acted) e.preventDefault();
+        return;
+      }
+      // Ctrl/Cmd + K：搜索消息
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        if (typeof window.openMessageSearch === 'function') window.openMessageSearch();
+        else if (typeof window.openSearchModal === 'function') window.openSearchModal();
+        return;
+      }
+      // 桌面端按 / 聚焦输入框
+      if (e.key === '/' && !typing && window.innerWidth > 880 && !document.body.classList.contains('view-open')) {
+        const inp = $d('msgInput');
+        if (inp) { e.preventDefault(); inp.focus(); }
+      }
+    });
+  }
+
   /* ---------- 初始化 ---------- */
   function bootDiscord() {
     setRailActive('chat');
     refreshMembers();
     setInterval(refreshMembers, 30000);
+    // 恢复本地状态 + 头像点击切换状态
+    try { applyPresence(localStorage.getItem('cl_presence') || 'online'); } catch (e) {}
+    const meAv = document.querySelector('.sidebar-footer .me-avatar');
+    if (meAv) {
+      meAv.title = '点击切换状态：在线 / 离开 / 勿扰 / 隐身';
+      meAv.style.cursor = 'pointer';
+      meAv.addEventListener('click', cyclePresence);
+    }
+    bindShortcuts();
+    // 手机端可视视口（软键盘弹出时收紧高度）
+    syncViewportHeight();
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', syncViewportHeight);
+      window.visualViewport.addEventListener('scroll', syncViewportHeight);
+    }
+    window.addEventListener('resize', syncViewportHeight);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportHeight, 200));
+    // 成员面板遮罩点击关闭
+    document.addEventListener('click', e => {
+      if (document.body.classList.contains('members-open') && !e.target.closest('.members') && !e.target.closest('#membersBtn')) {
+        closeMembersPanel();
+      }
+    });
     // 切换服务器 / 进入聊天时刷新成员
     document.addEventListener('click', e => {
       const b = e.target.closest && e.target.closest('.rail-btn, .server-head');

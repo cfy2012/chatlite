@@ -430,6 +430,57 @@ body.view-open .drawer{display:none !important}
 .pwa-banner{background:#111214;border:1px solid rgba(255,255,255,.08);backdrop-filter:none}
 .logout-btn{border-radius:6px}
 
+/* ---------- 表情回应 / 日期分隔线（Discord 风格） ---------- */
+.date-divider{
+  display:flex;align-items:center;gap:10px;margin:14px 8px 8px;
+  color:var(--channel-text);font-size:11.5px;font-weight:600;letter-spacing:.2px;
+}
+.date-divider::before,.date-divider::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.08)}
+.msg-reactions{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.msg-reactions:empty{display:none}
+.rx-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:8px;
+  background:rgba(255,255,255,.06);border:1px solid transparent;
+  font-size:14px;line-height:1.45;color:#dbdee1;
+  transition:background .12s,border-color .12s,transform .1s;
+}
+.rx-chip:hover{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.15)}
+.rx-chip:active{transform:scale(.95)}
+.rx-chip.mine{background:var(--accent-light);border-color:var(--accent)}
+.rx-chip .rx-count{font-size:11.5px;font-weight:700;color:#dbdee1;font-variant-numeric:tabular-nums}
+.rx-chip.mine .rx-count{color:#fff}
+.msg-react-btn{
+  opacity:0;margin-left:2px;padding:1px 6px;border-radius:6px;
+  background:rgba(255,255,255,.08);color:#dbdee1;font-size:12px;line-height:1.4;
+  transition:opacity .12s,background .12s,color .12s;
+}
+.msg-row:hover .msg-react-btn,.msg-react-btn:focus{opacity:1}
+.msg-react-btn:hover{background:var(--accent);color:#fff}
+.reaction-picker{
+  position:fixed;z-index:420;display:none;gap:4px;padding:6px;
+  background:#232428;border:1px solid rgba(255,255,255,.08);border-radius:10px;
+  box-shadow:0 8px 24px rgba(0,0,0,.5);
+}
+.reaction-picker button{
+  width:32px;height:34px;border-radius:8px;font-size:20px;line-height:1;
+  display:flex;align-items:center;justify-content:center;
+  transition:background .12s,transform .12s;
+}
+.reaction-picker button:hover{background:rgba(255,255,255,.1);transform:scale(1.15)}
+
+/* ---------- 个人状态（本地） ---------- */
+.sidebar-footer[data-presence="idle"] .me-avatar::after{background:var(--warning)}
+.sidebar-footer[data-presence="dnd"] .me-avatar::after{background:var(--danger)}
+.sidebar-footer[data-presence="invisible"] .me-avatar::after{background:#80848e}
+.sidebar-footer[data-presence="invisible"] .me-avatar{filter:grayscale(.65)}
+.sidebar-footer[data-presence="idle"] .me-name::after{content:" · 离开";font-size:11px;color:var(--warning);font-weight:500}
+.sidebar-footer[data-presence="dnd"] .me-name::after{content:" · 勿扰";font-size:11px;color:var(--danger);font-weight:500}
+.sidebar-footer[data-presence="invisible"] .me-name::after{content:" · 隐身";font-size:11px;color:var(--channel-text);font-weight:500}
+
+/* 成员面板关闭按钮（仅手机显示） */
+.members-close{display:none;width:30px;height:30px;border-radius:6px;align-items:center;justify-content:center;color:var(--channel-text);font-size:16px}
+.members-close:hover{background:var(--channel-hover);color:#fff}
+
 /* 屏幕较窄时隐藏成员栏 */
 @media (max-width:1180px){
   .app,.app.with-drawer{grid-template-columns:72px 240px minmax(0,1fr)}
@@ -446,6 +497,17 @@ body.view-open .drawer{display:none !important}
   body.mobile-room-selected .app{height:100dvh}
   .rail{display:none !important}
   .members{display:none !important}
+  body.members-open::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:158}
+  body.members-open .members{
+    display:flex !important;position:fixed;left:0;right:0;bottom:0;top:auto;
+    height:72dvh;z-index:159;border-left:none;border-top:1px solid rgba(0,0,0,.4);
+    border-radius:16px 16px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.55);
+    padding:10px 8px calc(18px + env(safe-area-inset-bottom));
+  }
+  .members-head{padding:4px 8px 8px;font-size:12.5px;text-transform:none}
+  .members-close{display:flex}
+  body.mobile-room-selected .app{height:var(--app-vvh,100dvh)}
+  body.mobile-room-selected .main{height:var(--app-vvh,100dvh) !important}
   .view-layer{left:0;top:0;right:0;bottom:0;z-index:90}
   body.view-open .sidebar,body.view-open .main,body.view-open .members{display:none !important}
   body.mobile-room-selected .sidebar{display:none !important}
@@ -479,4 +541,16 @@ body.view-open .drawer{display:none !important}
   .drawer{width:92vw;max-width:400px;top:auto;bottom:0;height:92dvh;border-radius:14px 14px 0 0;border-left:none;border-top:1px solid rgba(0,0,0,.35)}
   .github-cat{background:#fff;color:#111;z-index:140}
   .github-cat svg{fill:currentColor}
+  /* 手机端细节：防 iOS 输入聚焦缩放、常显回应按钮、加大点击区 */
+  .composer textarea{font-size:16px}
+  .msg-react-btn{opacity:.55;padding:2px 7px;font-size:13px}
+  .sidebar .room-item{padding:10px 10px;margin:1px 8px}
+  .sidebar .room-item .room-name{font-size:15.5px}
+  .sidebar .actions button{padding:9px 0}
+  .drawer-body{padding:14px 16px calc(18px + env(safe-area-inset-bottom))}
+  .msg-reactions{gap:5px}
+  .rx-chip{padding:3px 9px}
+}
+@media (hover:none){
+  .msg-react-btn{opacity:.6}
 }

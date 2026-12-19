@@ -31,6 +31,7 @@ switch ($action) {
     case 'kick':       handle_kick(); break;            // 移出房间（管理员）
     case 'search_global': handle_search_global(); break; // 全局搜索消息
     case 'forward':    handle_forward(); break;      // 转发图片/语音/文件到其它房间
+    case 'react':      handle_react(); break;        // 表情回应（Discord 风格）
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -185,18 +186,70 @@ function handle_fetch() {
     $messages = read_json('messages.json');
 
     $result = [];
+    $updated = [];
     foreach ($messages as $m) {
-        if ($m['room'] === $room && $m['timestamp'] > $since) {
+        if ($m['room'] !== $room) continue;
+        if ($m['timestamp'] > $since) {
             $result[] = $m;
+        } elseif (($m['updated_at'] ?? 0) > $since) {
+            // 表情回应 / 撤回等旧消息变更，供前端增量刷新
+            $updated[] = $m;
         }
     }
 
     // 只返回最新 50 条
     $result = array_slice($result, -50);
+    $updated = array_slice($updated, -50);
     // 返回本房间各用户的「最近已读时间戳」，供前端计算已读回执
     $reads = read_json('reads.json');
     $room_reads = $reads[$room] ?? [];
-    echo json_encode(['messages' => $result, 'server_time' => time(), 'reads' => $room_reads]);
+    echo json_encode(['messages' => $result, 'updated' => $updated, 'server_time' => time(), 'reads' => $room_reads]);
+}
+
+// 表情回应：同一用户同一表情再点一次 = 取消
+function handle_react() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    $emoji = (string)($input['emoji'] ?? '');
+    $allowed = ['👍', '❤️', '😂', '😮', '😢', '🔥'];
+    if ($msg_id === '' || !in_array($emoji, $allowed, true)) {
+        echo json_encode(['error' => '参数无效']);
+        return;
+    }
+    $messages = read_json('messages.json');
+    $found = false;
+    $reactions = [];
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (!empty($m['recalled']) || ($m['type'] ?? '') === 'system') {
+            unset($m);
+            echo json_encode(['error' => '该消息不支持表情回应']);
+            return;
+        }
+        $uid = $_SESSION['user']['id'];
+        if (!isset($m['reactions']) || !is_array($m['reactions'])) $m['reactions'] = [];
+        $list = isset($m['reactions'][$emoji]) && is_array($m['reactions'][$emoji]) ? $m['reactions'][$emoji] : [];
+        $idx = array_search($uid, $list, true);
+        if ($idx !== false) {
+            array_splice($list, $idx, 1);
+        } else {
+            $list[] = $uid;
+            // 每个表情最多记录 200 人，避免数据无限膨胀
+            if (count($list) > 200) $list = array_slice($list, -200);
+        }
+        $list = array_values(array_unique($list));
+        if (empty($list)) unset($m['reactions'][$emoji]);
+        else $m['reactions'][$emoji] = $list;
+        $m['updated_at'] = time();
+        $reactions = $m['reactions'];
+        $found = true;
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '消息不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'reactions' => $reactions]);
 }
 
 function handle_history() {
