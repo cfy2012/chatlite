@@ -1,0 +1,134 @@
+<?php
+/**
+ * 侧栏增强 API
+ * 返回：房间列表（含最新消息预览 / 真实未读数）、好友私信（在线状态 / 私信预览未读）、在线人数
+ * 纯本地 JSON，无数据库。
+ */
+error_reporting(0);
+ini_set('display_errors', '0');
+require_once __DIR__ . '/../config.php';
+header('Content-Type: application/json; charset=utf-8');
+require_login();
+
+$me = $_SESSION['user']['id'];
+$now = time();
+
+$rooms = read_json('rooms.json');
+$messages = read_json('messages.json');
+$reads = read_json('reads.json');
+$users = read_json('users.json');
+$pairs = read_json('friends.json');
+$onlineRaw = read_json('online.json');
+
+$onlineCut = $now - 300;
+$onlineMap = [];
+foreach ($onlineRaw as $uid => $v) {
+    if (($v['ts'] ?? 0) >= $onlineCut) $onlineMap[$uid] = (int)$v['ts'];
+}
+
+function sidebar_preview($m) {
+    if (!$m) return '';
+    if (!empty($m['recalled'])) return '撤回了一条消息';
+    $t = $m['type'] ?? 'text';
+    if ($t === 'image') return '[图片]';
+    if ($t === 'voice') return '[语音]';
+    if ($t === 'file') return '[文件]';
+    if ($t === 'location') return '[位置]';
+    if ($t === 'survival') return '[生存游戏]';
+    if ($t === 'system') return '系统消息';
+    $c = trim(preg_replace('/\s+/u', ' ', strip_tags((string)($m['content'] ?? ''))));
+    return mb_substr($c, 0, 42);
+}
+
+// 按房间汇总：最后一条有效消息 + 未读数（别人发的、晚于我的已读时间、未撤回）
+$lastByRoom = [];
+$unreadByRoom = [];
+foreach ($messages as $m) {
+    $rid = $m['room'] ?? '';
+    if ($rid === '') continue;
+    $ts = (int)($m['timestamp'] ?? 0);
+    $isSystemOrRecalled = (!empty($m['recalled']) || (($m['type'] ?? '') === 'system'));
+    if (!$isSystemOrRecalled) {
+        if (!isset($lastByRoom[$rid]) || $ts >= (int)($lastByRoom[$rid]['timestamp'] ?? 0)) {
+            $lastByRoom[$rid] = $m;
+        }
+    }
+    if (($m['user_id'] ?? '') === $me) continue;
+    if ($isSystemOrRecalled) continue;
+    $readTs = (int)($reads[$rid][$me] ?? 0);
+    if ($ts > $readTs) {
+        $unreadByRoom[$rid] = ($unreadByRoom[$rid] ?? 0) + 1;
+    }
+}
+
+function sidebar_last_payload($m) {
+    if (!$m) return null;
+    return [
+        'name' => $m['name'] ?? '',
+        'type' => $m['type'] ?? 'text',
+        'preview' => sidebar_preview($m),
+        'timestamp' => (int)($m['timestamp'] ?? 0),
+        'time' => $m['time'] ?? '',
+    ];
+}
+
+$roomOut = [];
+foreach ($rooms as $r) {
+    $id = $r['id'] ?? '';
+    if ($id === '') continue;
+    $roomOut[] = [
+        'id' => $id,
+        'name' => $r['name'] ?? $id,
+        'desc' => $r['desc'] ?? '',
+        'locked' => !empty($r['password']),
+        'owner_id' => $r['owner_id'] ?? '',
+        'owner_name' => $r['owner_name'] ?? '',
+        'created_at' => $r['created_at'] ?? '',
+        'last' => sidebar_last_payload($lastByRoom[$id] ?? null),
+        'unread' => (int)($unreadByRoom[$id] ?? 0),
+    ];
+}
+
+// 好友 + 对应私聊（dm_ 房间）预览
+$userMap = [];
+foreach ($users as $u) $userMap[$u['id'] ?? ''] = $u;
+$friendIds = [];
+foreach ($pairs as $p) {
+    if (($p[0] ?? '') === $me) $friendIds[] = $p[1] ?? '';
+    elseif (($p[1] ?? '') === $me) $friendIds[] = $p[0] ?? '';
+}
+$friendIds = array_values(array_unique(array_filter($friendIds)));
+$friendOut = [];
+foreach ($friendIds as $fid) {
+    $u = $userMap[$fid] ?? null;
+    if (!$u) continue;
+    $pair = [$me, $fid];
+    sort($pair);
+    $dmRoom = 'dm_' . $pair[0] . '_' . $pair[1];
+    $friendOut[] = [
+        'id' => $fid,
+        'name' => $u['name'] ?? $fid,
+        'code' => $u['code'] ?? '',
+        'avatar' => $u['avatar'] ?? '',
+        'online' => isset($onlineMap[$fid]),
+        'dm_room' => $dmRoom,
+        'last' => sidebar_last_payload($lastByRoom[$dmRoom] ?? null),
+        'unread' => (int)($unreadByRoom[$dmRoom] ?? 0),
+    ];
+}
+// 在线好友优先，其次按最近私信时间排序
+usort($friendOut, function ($a, $b) {
+    if ($a['online'] !== $b['online']) return $a['online'] ? -1 : 1;
+    $ta = (int)($a['last']['timestamp'] ?? 0);
+    $tb = (int)($b['last']['timestamp'] ?? 0);
+    if ($ta !== $tb) return $tb <=> $ta;
+    return strcmp($a['name'], $b['name']);
+});
+
+echo json_encode([
+    'rooms' => $roomOut,
+    'friends' => $friendOut,
+    'online_count' => count($onlineMap),
+    'online_ids' => array_keys($onlineMap),
+    'server_time' => $now,
+], JSON_UNESCAPED_UNICODE);

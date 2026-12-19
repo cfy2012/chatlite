@@ -480,7 +480,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220c">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220d">
 </head>
 <body class="page-gradient">
 
@@ -558,8 +558,18 @@ input,textarea,select{font-family:inherit}
     <div class="search">
       <div class="search-inner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
-        <input type="text" placeholder="搜索会话" id="roomSearch">
+        <input type="text" placeholder="搜索频道 / 好友 / 消息" id="roomSearch">
+        <button type="button" class="search-clear" id="roomSearchClear" onclick="sidebarClearSearch()" title="清空" style="display:none">✕</button>
       </div>
+    </div>
+
+    <div class="side-overview" id="sideOverview">
+      <span class="so-live"><i></i><b id="sideOnlineCount">–</b> 在线</span>
+      <span class="so-sep">·</span>
+      <span><b id="sideRoomCount"><?php echo count($rooms); ?></b> 个频道</span>
+      <span class="so-spacer"></span>
+      <button type="button" class="so-btn" onclick="cycleTheme()" title="快速切换主题（不影响已保存设置）">🎨</button>
+      <button type="button" class="so-btn" onclick="sidebarRefresh(true)" title="刷新侧栏">⟳</button>
     </div>
 
     <div class="actions">
@@ -588,38 +598,76 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="sidebar-pane active" id="pane-rooms">
-      <div class="channel-cat">
-        <span>文字频道</span>
-        <button onclick="openCreateRoomModal()" title="新建频道">＋</button>
-      </div>
-      <div class="room-list" id="roomList">
-        <?php foreach ($rooms as $r):
-          $locked = !empty($r['password']);
-          $active = ($r['id'] === 'lobby');
-          $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
-        ?>
-        <div class="room-item <?php echo $active?'active':''; ?>"
-             data-room="<?php echo htmlspecialchars($r['id']); ?>"
-             data-locked="<?php echo $locked?'1':'0'; ?>"
-             data-name="<?php echo htmlspecialchars($r['name']); ?>"
-             data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
-             data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
-             data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
-             onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
-          <div class="room-icon"><?php echo $icon; ?><?php if($locked): ?><span class="lock">🔒</span><?php endif; ?></div>
-          <div class="room-body">
-            <div class="room-name"><?php echo htmlspecialchars($r['name']); ?></div>
-            <div class="room-sub"><?php echo $r['id']==='lobby'?'公开大厅 · 已加入':($locked?'加密房间 · 需密码':'PUBLIC · 已加入'); ?></div>
-          </div>
-          <div class="room-right">
-            <span class="room-badge"><?php echo max(1, rand(1,4)); ?></span>
-            <span class="room-online">在线</span>
-          </div>
-          <?php if($r['id']==='lobby' || !empty($r['owner_id'])): ?>
-          <button class="room-settings-btn" onclick="event.stopPropagation();location.href='room_settings.php?room=<?php echo htmlspecialchars($r['id']); ?>'" title="房间设置">⚙</button>
-          <?php endif; ?>
+      <div class="side-section" id="pinSection" hidden>
+        <div class="channel-cat">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('pinned')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>置顶频道</span>
+            <em class="cat-count" id="pinCount">0</em>
+          </button>
         </div>
-        <?php endforeach; ?>
+        <div class="room-list" id="pinRoomList"></div>
+      </div>
+
+      <div class="side-section" id="roomsSection">
+        <div class="channel-cat">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>文字频道</span>
+            <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
+          </button>
+          <button type="button" onclick="openCreateRoomModal()" title="新建频道">＋</button>
+        </div>
+        <div class="room-list" id="roomList">
+          <?php foreach ($rooms as $r):
+            $locked = !empty($r['password']);
+            $active = ($r['id'] === 'lobby');
+            $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
+          ?>
+          <div class="room-item <?php echo $active?'active':''; ?>"
+               data-room="<?php echo htmlspecialchars($r['id']); ?>"
+               data-locked="<?php echo $locked?'1':'0'; ?>"
+               data-name="<?php echo htmlspecialchars($r['name']); ?>"
+               data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
+               data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
+               data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
+               onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
+            <div class="room-icon"><?php echo $icon; ?><?php if($locked): ?><span class="lock">🔒</span><?php endif; ?></div>
+            <div class="room-body">
+              <div class="room-name"><?php echo htmlspecialchars($r['name']); ?></div>
+              <div class="room-sub"><?php echo $r['id']==='lobby'?'公开大厅 · 已加入':($locked?'加密房间 · 需密码':'PUBLIC · 已加入'); ?></div>
+            </div>
+            <div class="room-right">
+              <span class="room-badge"><?php echo max(1, rand(1,4)); ?></span>
+              <span class="room-online">在线</span>
+            </div>
+            <?php if($r['id']==='lobby' || !empty($r['owner_id'])): ?>
+            <button class="room-settings-btn" onclick="event.stopPropagation();location.href='room_settings.php?room=<?php echo htmlspecialchars($r['id']); ?>'" title="房间设置">⚙</button>
+            <?php endif; ?>
+          </div>
+          <?php endforeach; ?>
+        </div>
+      </div>
+
+      <div class="side-section" id="friendsSection">
+        <div class="channel-cat">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('friends')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>好友 · 私信</span>
+            <em class="cat-count" id="friendCatCount">0</em>
+          </button>
+          <button type="button" onclick="openAppView('contacts')" title="通讯录 / 加好友">＋</button>
+        </div>
+        <div class="side-friends" id="sideFriendsList">
+          <div class="side-empty">正在加载好友…</div>
+        </div>
+      </div>
+
+      <div class="side-tools">
+        <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
+        <a href="favorites.html?v=20260822k" target="_blank" rel="noopener"><span>⭐</span>我的收藏</a>
+        <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
+        <button type="button" onclick="openAppView('community')"><span>🌐</span>社区广场</button>
       </div>
     </div>
 
@@ -1360,9 +1408,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220d"></script>
+<script src="assets/js/chat.js?v=20261220e"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
 <script src="assets/js/discord.js?v=20261220d"></script>
+<script src="assets/js/sidebar.js?v=20261220a"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

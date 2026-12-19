@@ -575,3 +575,71 @@ body.view-open .drawer{display:none !important}
 @media (hover:none){
   .msg-react-btn{opacity:.6}
 }
+
+/* ============================================================
+   侧栏 2.0：消息预览 / 真实未读 / 置顶 / 好友私信 / 快捷工具
+   ============================================================ */
+.side-overview{display:flex;align-items:center;gap:5px;margin:2px 10px 4px;padding:5px 8px;border-radius:6px;background:var(--rail-bg);border:1px solid var(--channel-border);font-size:11px;color:var(--channel-text);flex-shrink:0}
+.side-overview b{color:#dbdee1;font-weight:600}
+.side-overview .so-live{display:inline-flex;align-items:center;gap:4px}
+.side-overview .so-live i{width:7px;height:7px;border-radius:50%;background:#23a55a;box-shadow:0 0 0 2px rgba(35,165,90,.25)}
+.side-overview .so-sep{opacity:.5}
+.side-overview .so-spacer{flex:1}
+.side-overview .so-btn{width:20px;height:20px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:var(--channel-text);background:transparent;cursor:pointer}
+.side-overview .so-btn:hover{background:var(--channel-hover);color:#fff}
+.side-overview.refreshing .so-btn:last-child{animation:sbSpin .6s linear}
+@keyframes sbSpin{to{transform:rotate(360deg)}}
+.search-clear{display:none;align-items:center;justify-content:center;width:18px;height:18px;border-radius:50%;font-size:10px;color:var(--channel-text);background:var(--channel-hover);cursor:pointer;flex-shrink:0}
+.search-clear:hover{color:#fff}
+.side-section[hidden]{display:none}
+.side-section.search-empty{display:none}
+.side-section.collapsed .room-list,.side-section.collapsed .side-friends{display:none}
+.side-section.search-open.collapsed .room-list,.side-section.search-open.collapsed .side-friends{display:block}
+.channel-cat .cat-toggle{display:flex;align-items:center;gap:4px;padding:0;width:auto;height:auto;font-size:11.5px;font-weight:700;color:var(--channel-text);letter-spacing:.4px;text-transform:uppercase;border-radius:4px;background:transparent}
+.channel-cat .cat-toggle:hover{color:#dbdee1;background:transparent}
+.cat-chev{width:12px;height:12px;transition:transform .15s;flex-shrink:0}
+.side-section.collapsed .cat-chev{transform:rotate(-90deg)}
+.cat-count{font-style:normal;font-size:10px;font-weight:600;color:#80848e;background:rgba(255,255,255,.06);padding:0 5px;border-radius:7px;margin-left:1px}
+.side-empty{padding:10px 16px 12px;font-size:12px;color:#80848e;line-height:1.7;text-align:center}
+.side-link{color:var(--accent);font-size:12px;font-weight:600;background:transparent;cursor:pointer;margin-top:3px}
+.side-link:hover{text-decoration:underline}
+
+.sidebar .room-item.rich{margin:2px 8px;padding:7px 8px;border-radius:8px;gap:8px;align-items:center}
+.sidebar .room-item.rich::before{display:none}
+.sidebar .room-item.rich .room-body{display:block;flex:1;min-width:0}
+.sidebar .room-item.rich .room-name-row{display:flex;align-items:center;gap:4px;min-width:0}
+.sidebar .room-item.rich .room-hash{font-size:14px;color:var(--channel-text);flex-shrink:0;width:14px;text-align:center;line-height:1}
+.sidebar .room-item.rich .room-name{flex:1;min-width:0;font-size:13.5px;font-weight:600;color:#dbdee1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sidebar .room-item.rich .room-preview{font-size:11.5px;color:#858994;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px;line-height:1.35}
+.sidebar .room-item.rich:hover{background:var(--channel-hover)}
+.sidebar .room-item.rich.active{background:linear-gradient(90deg,rgba(88,101,242,.32),rgba(88,101,242,.10));box-shadow:inset 2px 0 0 var(--accent)}
+.sidebar .room-item.rich.active .room-name{color:#fff;font-weight:700}
+.sidebar .room-item.rich.active .room-hash{color:#c9cdfb}
+.sidebar .room-item.rich.active .room-preview{color:#c7cbd4}
+.sidebar .room-item.rich .room-time{font-size:10px;color:#7c818c;flex-shrink:0;margin-left:auto}
+.sidebar .room-item.rich .room-badge{font-size:10px;min-width:17px;height:17px;padding:0 5px;border-radius:9px;background:#ed4245;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0;margin-left:auto}
+.sidebar .room-item.rich .room-settings-btn{display:none}
+.sidebar .room-item.rich:hover .room-settings-btn{display:flex}
+.room-pin-btn{width:20px;height:20px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#7c818c;background:transparent;cursor:pointer;flex-shrink:0;opacity:0;transition:opacity .12s,color .12s}
+.sidebar .room-item.rich:hover .room-pin-btn,.room-pin-btn.on,.room-pin-btn:focus-visible{opacity:1}
+.room-pin-btn:hover{background:rgba(255,255,255,.1);color:#faa61a}
+.room-pin-btn.on{color:#faa61a}
+
+/* 好友 · 私信 */
+.side-friends{padding:0 0 6px}
+.friend-av{width:32px;height:32px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:13px;display:flex;align-items:center;justify-content:center;position:relative;overflow:visible;flex-shrink:0}
+.friend-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+.friend-av .presence-dot{position:absolute;right:-1px;bottom:-1px;width:11px;height:11px;border-radius:50%;background:#80848e;border:2px solid var(--channel-bg);box-sizing:content-box}
+.friend-av .presence-dot.on{background:#23a55a}
+.friend-more{opacity:0;font-size:14px}
+
+/* 快捷工具 */
+.side-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px 10px 12px;margin-top:4px;border-top:1px solid rgba(0,0,0,.2)}
+.side-tools button,.side-tools a{display:flex;align-items:center;justify-content:center;gap:5px;padding:7px 4px;border-radius:7px;font-size:11.5px;font-weight:600;color:var(--channel-text);background:var(--rail-bg);border:1px solid var(--channel-border);cursor:pointer;text-decoration:none;transition:background .12s,color .12s}
+.side-tools button:hover,.side-tools a:hover{background:var(--channel-hover);color:#fff}
+@media (max-width:880px){
+  .sidebar .room-item.rich{padding:9px 10px}
+  .sidebar .room-item.rich .room-preview{font-size:12px}
+  .room-pin-btn{opacity:1}
+  .side-tools{margin-bottom:calc(8px + env(safe-area-inset-bottom))}
+}

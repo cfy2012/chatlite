@@ -1,5 +1,5 @@
 /* ChatLite Service Worker — 离线缓存 + 安装提示 */
-const VERSION = 'chatlite-v18';
+const VERSION = 'chatlite-v19';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -30,6 +30,7 @@ const PRECACHE_URLS = [
   './assets/js/chat.js',
   './assets/js/social.js',
   './assets/js/discord.js',
+  './assets/js/sidebar.js',
   './assets/js/admin.js',
   './assets/js/pwa.js'
 ];
