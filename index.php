@@ -278,14 +278,16 @@ input,textarea,select{font-family:inherit}
 .modal-box .btn-confirm{padding:9px 18px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
 .modal-box .btn-danger{background:var(--danger);color:#fff}
 
-/* 表情选择器 */
 /* 表情选择器 - 固定在输入区上方居中浮起 */
-.emoji-pop{position:fixed;background:var(--glass-bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px;box-shadow:var(--shadow-lg);display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:340px;z-index:500}
-.emoji-pop button{padding:6px;border-radius:8px;font-size:22px;line-height:1;transition:background .12s,transform .12s}
-.emoji-pop button:hover{background:var(--accent-light);transform:scale(1.15)}
+.emoji-pop{position:fixed;box-sizing:border-box;width:min(368px,92vw);max-height:min(360px,46vh);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;background:#2b2d31;border:1px solid rgba(255,255,255,.08);border-radius:12px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.55);display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;z-index:500;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+.emoji-pop::-webkit-scrollbar{width:8px}
+.emoji-pop::-webkit-scrollbar-thumb{background:rgba(255,255,255,.16);border-radius:4px}
+.emoji-pop button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;aspect-ratio:1/1;padding:0;margin:0;border:none;background:transparent;cursor:pointer;border-radius:8px;font-size:22px;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;transition:background .12s,transform .12s}
+.emoji-pop button:hover{background:var(--bg-hover);transform:scale(1.12)}
 @media (max-width:880px){
-  .emoji-pop{grid-template-columns:repeat(6,1fr);max-width:92vw;padding:8px;gap:3px}
-  .emoji-pop button{font-size:20px;padding:5px}
+  .emoji-pop{width:min(344px,92vw);max-height:min(330px,44vh);padding:8px;gap:3px;
+    grid-template-columns:repeat(8,minmax(0,1fr))}
+  .emoji-pop button{font-size:20px;border-radius:6px}
 }
 
 /* 群详情 */
@@ -1352,7 +1354,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220g"></script>
+<script src="assets/js/chat.js?v=20261220h"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220c"></script>

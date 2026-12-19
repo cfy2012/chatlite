@@ -1953,9 +1953,10 @@ function toggleEmoji() {
   emojiPop.style.bottom = bottom + 'px';
   emojiPop.style.top = 'auto';
   emojiPop.style.transform = 'translateX(-50%)';
-  emojiPop.style.maxWidth = 'min(360px, 92vw)';
+  emojiPop.style.maxWidth = 'none';
   emojiPop.style.display = 'grid';
   emojiPop.style.zIndex = '500';
+  emojiPop.scrollTop = 0;
   emojiOpen = true;
 }
 
