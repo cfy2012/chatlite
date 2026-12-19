@@ -88,7 +88,8 @@ uploads/voice/
 
 - 新注册用户：前端生成 32 位十六进制盐，密码至少 6 位；服务端只收到摘要。
 - 旧账号：`pwd_algo` 为空或 `bcrypt` 时，首次登录发送一次明文，校验成功后立即升级为 `bcrypt-sha256`。
-- 登录失败限流：同一账号 + IP，10 分钟内最多 5 次，记录在 `data/login_attempts.json`。
+- 登录失败限流：同一账号 + IP，10 分钟内最多 5 次，记录在 `data/login_attempts.json`，每次失败会提示剩余可尝试次数；被锁定时提示剩余分钟数。
+  - 解除锁定：删除服务器上的 `data/login_attempts.json`，或命令行执行 `php tools/unlock_login.php ADMIN001`（`--all` 清空全部，`--list` 查看记录）。
 - Session 中只保存 `public_user()` 过滤后的字段，不含 `password_hash` / `pwd_salt` / `pwd_algo`。
 
 ## 游戏库

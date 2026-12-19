@@ -47,14 +47,14 @@ function attempt_key($identifier) {
     return strtolower(trim($identifier)) . '|' . ($_SERVER['REMOTE_ADDR'] ?? 'unknown');
 }
 
-function rate_check($key) {
+function rate_check($key) { return rate_remaining($key) <= 0; }
+function rate_remaining($key) {
     $all = read_json('login_attempts.json');
     $row = $all[$key] ?? null;
-    if (!$row) return true;
-    if (time() - ($row['last'] ?? 0) > 600) return true;
-    return ($row['fail'] ?? 0) < 5;
+    if (!$row || ($row['fail'] ?? 0) < 5) return 0;
+    $left = 600 - (time() - (int)($row['last'] ?? 0));
+    return $left > 0 ? $left : 0;
 }
-
 function rate_fail($key) {
     $all = read_json('login_attempts.json');
     $now = time();
@@ -68,6 +68,7 @@ function rate_fail($key) {
     $all[$key] = $row;
     if (count($all) > 500) $all = array_slice($all, -500, null, true);
     write_json('login_attempts.json', $all);
+    return $row['fail'];
 }
 
 function rate_clear($key) {
@@ -135,8 +136,10 @@ function handle_login() {
 
     $identifier = $type === 'code' ? $code : $email;
     $key = attempt_key($identifier);
-    if (!rate_check($key)) {
-        echo json_encode(['error' => '尝试次数过多，请 10 分钟后再试']); return;
+    $locked = rate_remaining($key);
+    if ($locked > 0) {
+        $mins = max(1, (int)ceil($locked / 60));
+        echo json_encode(['error' => '尝试次数过多，请 ' . $mins . ' 分钟后再试', 'retry_after' => $locked]); return;
     }
 
     $algo = $user['pwd_algo'] ?? 'bcrypt';
@@ -148,8 +151,14 @@ function handle_login() {
         echo json_encode(['error' => '账号密码状态已更新，请重试']); return;
     }
     if (!user_pwd_verify($password, $user, $prehash)) {
-        rate_fail($key);
-        echo json_encode(['error' => '密码错误']); return;
+        $fails = rate_fail($key);
+        $left = max(0, 5 - (int)$fails);
+        if ($left <= 0) {
+            echo json_encode(['error' => '密码错误次数过多，已锁定 10 分钟，请稍后再试', 'lockout' => 600]);
+        } else {
+            echo json_encode(['error' => '密码错误，还可尝试 ' . $left . ' 次', 'attempts_left' => $left]);
+        }
+        return;
     }
 
     // 旧账号 → 透明升级为加盐摘要
