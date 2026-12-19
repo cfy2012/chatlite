@@ -14,7 +14,7 @@ $isAdmin = ($user['role'] <= ROLE_ADMIN);
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>ChatLite · <?php echo htmlspecialchars($user['name']); ?></title>
 <link rel="stylesheet" href="assets/css/style.css?v=20260822i">
-<link rel="stylesheet" href="assets/css/app.css?v=20261213e">
+<link rel="stylesheet" href="assets/css/app.css?v=20261220a">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json?v=20260822h">
 <link rel="apple-touch-icon" href="assets/icons/icon-512.png?v=20260822h">
@@ -458,6 +458,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220a">
 </head>
 <body class="page-gradient">
 
@@ -476,14 +477,47 @@ input,textarea,select{font-family:inherit}
 </div>
 
 <div class="app" id="appRoot">
-  <!-- ============ 左侧栏 ============ -->
+  <!-- ============ 服务器栏（Discord 风格最左侧） ============ -->
+  <nav class="rail" id="rail" aria-label="服务器切换">
+    <button class="rail-btn rail-brand active" id="rail-chat" data-tip="ChatLite 聊天" onclick="closeAppView()">
+      <img src="assets/logo.jpg?v=20260822i" alt="ChatLite">
+    </button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="games" data-tip="游戏中心" onclick="openAppView('games')">
+      <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4m-2-2v4M15 11h.01M18 13h.01"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="community" data-tip="社区广场" onclick="openAppView('community')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="contacts" data-tip="通讯录" onclick="openAppView('contacts')">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="me" data-tip="我的" onclick="openAppView('me')">
+      <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    </button>
+    <div class="rail-sep"></div>
+    <button class="rail-btn rail-add" data-tip="新建房间" onclick="openCreateRoomModal()">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="rail-btn rail-add" data-tip="加入房间" onclick="openJoinRoomModal()">
+      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+    </button>
+    <div class="rail-spacer"></div>
+    <a class="rail-btn rail-gh" href="<?php echo GITHUB_URL; ?>" target="_blank" rel="noopener" data-tip="GitHub · @<?php echo GITHUB_USER; ?>">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+    </a>
+  </nav>
+
+  <!-- ============ 左侧栏（频道栏） ============ -->
   <aside class="sidebar">
-    <div class="brand">
-      <div class="brand-logo"><img src="assets/logo.jpg?v=20260822i" alt="ChatLite"></div>
-      <div class="brand-text">
-        <div class="brand-name">ChatLite</div>
-        <div class="brand-sub"><?php echo htmlspecialchars($roleName); ?> · 清新聊天</div>
-      </div>
+    <div class="server-head" onclick="closeAppView()" title="返回 ChatLite 聊天">
+      <div class="sh-logo"><img src="assets/logo.jpg?v=20260822i" alt="ChatLite"></div>
+      <div class="sh-name">ChatLite</div>
+      <span class="sh-sub"><?php echo htmlspecialchars($roleName); ?></span>
+      <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
     </div>
 
     <div class="search">
@@ -519,6 +553,10 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="sidebar-pane active" id="pane-rooms">
+      <div class="channel-cat">
+        <span>文字频道</span>
+        <button onclick="openCreateRoomModal()" title="新建频道">＋</button>
+      </div>
       <div class="room-list" id="roomList">
         <?php foreach ($rooms as $r):
           $locked = !empty($r['password']);
@@ -693,38 +731,46 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="input-area" style="position:relative">
-      <div class="input-toolbar">
-        <button class="icon-btn" title="表情" onclick="toggleEmoji()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
-        </button>
-        <button class="icon-btn" title="发送图片" onclick="document.getElementById('imgUpload').click()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
-        </button>
-        <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadImage(this)">
-        <button class="icon-btn" title="附件">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-        </button>
-        <button class="icon-btn" id="voiceBtn" title="按住说话" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></svg>
-        </button>
-        <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-        </button>
-        <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
-        </button>
-        <button class="icon-btn" id="searchBtn" title="搜索聊天记录" onclick="openSearchModal()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-        </button>
-      </div>
-      <div class="input-row">
-        <textarea id="msgInput" rows="1" placeholder="输入消息... (Enter 发送, Shift+Enter 换行)"></textarea>
-        <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
-        </button>
+      <div class="composer" id="composerBox">
+        <textarea id="msgInput" rows="1" placeholder="给本频道发消息... (Enter 发送, Shift+Enter 换行)"></textarea>
+        <div class="composer-bar">
+          <div class="input-toolbar">
+            <button class="icon-btn" title="表情" onclick="toggleEmoji()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+            </button>
+            <button class="icon-btn" title="发送图片" onclick="document.getElementById('imgUpload').click()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+            </button>
+            <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadImage(this)">
+            <button class="icon-btn" title="附件">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+            </button>
+            <button class="icon-btn" id="voiceBtn" title="按住说话" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></svg>
+            </button>
+            <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+            </button>
+            <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+            </button>
+            <button class="icon-btn" id="searchBtn" title="搜索聊天记录" onclick="openSearchModal()">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </button>
+          </div>
+          <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </div>
       </div>
     </div>
   </main>
+
+  <!-- ============ 右侧成员栏（Discord 风格） ============ -->
+  <aside class="members" id="membersPanel" aria-label="成员列表">
+    <div class="members-head"><span>成员</span><span class="mh-count" id="membersCount">—</span></div>
+    <div id="membersList"><div class="members-empty">加载中…</div></div>
+  </aside>
 
   <!-- ============ 右抽屉 ============ -->
   <aside class="drawer" id="drawer" style="display:none">
@@ -815,12 +861,12 @@ input,textarea,select{font-family:inherit}
 
         <div class="section-title">主题</div>
         <div class="bg-grid" id="themeGrid">
-          <div class="bg-swatch" data-theme="default" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)" onclick="switchTheme('default');renderThemeActive()"><span>默认</span></div>
-          <div class="bg-swatch" data-theme="dark" style="background:linear-gradient(135deg,#1e293b,#0f172a)" onclick="switchTheme('dark');renderThemeActive()"><span>暗黑</span></div>
-          <div class="bg-swatch" data-theme="warm" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="switchTheme('warm');renderThemeActive()"><span>暖阳</span></div>
-          <div class="bg-swatch" data-theme="nature" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="switchTheme('nature');renderThemeActive()"><span>自然</span></div>
-          <div class="bg-swatch" data-theme="ocean" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)" onclick="switchTheme('ocean');renderThemeActive()"><span>海洋</span></div>
-          <div class="bg-swatch" data-theme="sunset" style="background:linear-gradient(135deg,#fb7185,#f43f5e)" onclick="switchTheme('sunset');renderThemeActive()"><span>日落</span></div>
+          <div class="bg-swatch" data-theme="default" style="background:linear-gradient(135deg,#5865f2,#313338)" onclick="switchTheme('default');renderThemeActive()"><span>默认</span></div>
+          <div class="bg-swatch" data-theme="dark" style="background:linear-gradient(135deg,#8e9aff,#111214)" onclick="switchTheme('dark');renderThemeActive()"><span>午夜</span></div>
+          <div class="bg-swatch" data-theme="warm" style="background:linear-gradient(135deg,#f08c3c,#241a15)" onclick="switchTheme('warm');renderThemeActive()"><span>暖阳</span></div>
+          <div class="bg-swatch" data-theme="nature" style="background:linear-gradient(135deg,#4caf50,#142118)" onclick="switchTheme('nature');renderThemeActive()"><span>松林</span></div>
+          <div class="bg-swatch" data-theme="ocean" style="background:linear-gradient(135deg,#00b4d8,#0c1620)" onclick="switchTheme('ocean');renderThemeActive()"><span>深海</span></div>
+          <div class="bg-swatch" data-theme="sunset" style="background:linear-gradient(135deg,#e07050,#1c131c)" onclick="switchTheme('sunset');renderThemeActive()"><span>暮紫</span></div>
         </div>
 
         <div class="section-title">聊天背景</div>
@@ -1248,7 +1294,8 @@ const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
 <script src="assets/js/chat.js?v=20261213d"></script>
-<script src="assets/js/social.js?v=20261213c"></script>
+<script src="assets/js/social.js?v=20261220a"></script>
+<script src="assets/js/discord.js?v=20261220a"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

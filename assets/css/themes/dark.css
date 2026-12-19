@@ -1,24 +1,41 @@
-/* 暗黑主题 */
+/* 暗黑主题 · 午夜 */
 :root{
-  --bg:#141730;
-  --bg-card:#1c2040;
-  --bg-hover:#262b52;
-  --border:#2f3568;
-  --text-primary:#e8ecff;
-  --text-secondary:#8b92c0;
+  --bg:#111214;
+  --bg-card:#1c1d21;
+  --bg-hover:#27282e;
+  --border:#33353d;
+  --text-primary:#e8eaf0;
+  --text-secondary:#8a8f9d;
   --accent:#8e9aff;
   --accent-2:#c084fc;
-  --accent-light:rgba(142,154,255,0.18);
-  --accent-soft:rgba(142,154,255,0.10);
+  --accent-light:rgba(142,154,255,0.20);
+  --accent-soft:rgba(142,154,255,0.12);
   --accent-dark:#6b76e0;
   --success:#4ade80;
   --danger:#f87171;
   --warning:#fbbf24;
-  --shadow-sm:0 1px 3px rgba(0,0,0,0.5);
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.50);
   --shadow-md:0 6px 20px rgba(0,0,0,0.45);
-  --shadow-lg:0 18px 60px rgba(0,0,0,0.55);
-  --glass-bg:rgba(20,23,48,0.70);
+  --shadow-lg:0 18px 60px rgba(0,0,0,0.60);
+  --glass-bg:rgba(28,29,33,0.94);
   --success-bg:rgba(74,222,128,0.12);
-  --page-bg:radial-gradient(1200px 600px at 10% -10%,#24306e 0%,#0b0f22 55%,#070a18 100%);
+  --page-bg:#16171b;
   --cover-1:#3b4a9e;--cover-2:#7c3aed;
+  --rail-bg:#0c0d0f;
+  --rail-hover:#232429;
+  --rail-active:#8e9aff;
+  --rail-text:#d5d8e0;
+  --rail-divider:#232429;
+  --channel-bg:#16171b;
+  --channel-hover:#232429;
+  --channel-active:#2c2e36;
+  --channel-text:#8a8f9d;
+  --channel-border:#0c0d0f;
+  --chat-bg:#1c1d21;
+  --chat-header-bg:#1c1d21;
+  --composer-bg:#27282e;
+  --member-bg:#16171b;
+  --code-bg:#0c0d0f;
+  --link:#8ea8ff;
 }
+

@@ -1,14 +1,41 @@
-/* 自然清新 */
+/* 自然主题 · 松林夜色 */
 :root{
-  --bg:#f2f7f2;--bg-card:#fff;--bg-hover:#eaf3ea;
-  --border:#c8e0c8;--text-primary:#2d4a2d;--text-secondary:#7a9a7a;
-  --accent:#4caf50;--accent-2:#2e9e8f;--accent-light:rgba(76,175,80,0.12);
-  --accent-soft:rgba(76,175,80,0.08);--accent-dark:#37833b;
-  --success:#43a047;--danger:#e57373;--warning:#ffb74d;
-  --shadow-sm:0 1px 3px rgba(76,175,80,0.06);
-  --shadow-md:0 4px 16px rgba(76,175,80,0.10);
-  --shadow-lg:0 8px 32px rgba(76,175,80,0.12);
-  --glass-bg:rgba(255,255,255,0.78);--success-bg:rgba(67,160,71,0.12);
-  --page-bg:linear-gradient(135deg,#d9f0d3 0%,#f2f7f2 50%,#d6efe7 100%);
+  --bg:#0f1912;
+  --bg-card:#18261c;
+  --bg-hover:#223527;
+  --border:#2e4634;
+  --text-primary:#e7f3e8;
+  --text-secondary:#8fae93;
+  --accent:#4caf50;
+  --accent-2:#2e9e8f;
+  --accent-light:rgba(76,175,80,0.20);
+  --accent-soft:rgba(76,175,80,0.12);
+  --accent-dark:#37833b;
+  --success:#43a047;
+  --danger:#e57373;
+  --warning:#ffb74d;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.35);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.40);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.55);
+  --glass-bg:rgba(24,38,28,0.94);
+  --success-bg:rgba(67,160,71,0.14);
+  --page-bg:#1b2b20;
   --cover-1:#56ab2f;--cover-2:#2e9e8f;
+  --rail-bg:#0a120c;
+  --rail-hover:#1e3023;
+  --rail-active:#4caf50;
+  --rail-text:#d4e8d6;
+  --rail-divider:#1e3023;
+  --channel-bg:#142118;
+  --channel-hover:#1e3023;
+  --channel-active:#294130;
+  --channel-text:#8fae93;
+  --channel-border:#0a120c;
+  --chat-bg:#1b2b20;
+  --chat-header-bg:#1b2b20;
+  --composer-bg:#243829;
+  --member-bg:#142118;
+  --code-bg:#0a120c;
+  --link:#7fd68a;
 }
+

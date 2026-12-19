@@ -1,14 +1,41 @@
-/* 日落黄昏 */
+/* 日落主题 · 暮紫夜色 */
 :root{
-  --bg:#faf5f0;--bg-card:#fff;--bg-hover:#faf0e8;
-  --border:#e8d5c8;--text-primary:#4a2828;--text-secondary:#a08080;
-  --accent:#e07050;--accent-2:#b04a8a;--accent-light:rgba(224,112,80,0.12);
-  --accent-soft:rgba(224,112,80,0.08);--accent-dark:#c25a3c;
-  --success:#8bcf6e;--danger:#d46060;--warning:#e8a050;
-  --shadow-sm:0 1px 3px rgba(224,112,80,0.06);
-  --shadow-md:0 4px 16px rgba(224,112,80,0.10);
-  --shadow-lg:0 8px 32px rgba(224,112,80,0.12);
-  --glass-bg:rgba(255,255,255,0.82);--success-bg:rgba(139,207,110,0.14);
-  --page-bg:linear-gradient(135deg,#ffe3d7 0%,#faf5f0 50%,#ffd9e2 100%);
+  --bg:#170f16;
+  --bg-card:#251a25;
+  --bg-hover:#332432;
+  --border:#452f43;
+  --text-primary:#f6e9f2;
+  --text-secondary:#b18fa9;
+  --accent:#e07050;
+  --accent-2:#b04a8a;
+  --accent-light:rgba(224,112,80,0.20);
+  --accent-soft:rgba(224,112,80,0.12);
+  --accent-dark:#c25a3c;
+  --success:#8bcf6e;
+  --danger:#d46060;
+  --warning:#e8a050;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.35);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.40);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.55);
+  --glass-bg:rgba(37,26,37,0.94);
+  --success-bg:rgba(139,207,110,0.14);
+  --page-bg:#241823;
   --cover-1:#ee9ca7;--cover-2:#b04a8a;
+  --rail-bg:#100a11;
+  --rail-hover:#2c1e2b;
+  --rail-active:#e07050;
+  --rail-text:#ecd8e6;
+  --rail-divider:#2c1e2b;
+  --channel-bg:#1c131c;
+  --channel-hover:#2c1e2b;
+  --channel-active:#3d293a;
+  --channel-text:#b18fa9;
+  --channel-border:#100a11;
+  --chat-bg:#241823;
+  --chat-header-bg:#241823;
+  --composer-bg:#33232f;
+  --member-bg:#1c131c;
+  --code-bg:#100a11;
+  --link:#ff9d87;
 }
+

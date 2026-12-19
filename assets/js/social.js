@@ -117,6 +117,7 @@
     // 手机上进入「发现 / 我」等视图时回到一级页面，让底部 TabBar 显示
     document.body.classList.remove('mobile-room-selected');
     setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : 'discover');
+    if (typeof window.setRailActive === 'function') window.setRailActive(name);
     setUrlView(name);
     const body = $v('viewBody');
     body.scrollTop = 0;
@@ -134,6 +135,7 @@
     document.body.classList.remove('view-open');
     state.view = null;
     setTabActive('chat');
+    if (typeof window.setRailActive === 'function') window.setRailActive('chat');
     setUrlView('');
   }
 

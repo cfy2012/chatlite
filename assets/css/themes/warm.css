@@ -1,14 +1,41 @@
-/* 暖色阳光 */
+/* 暖阳主题 · 琥珀夜色 */
 :root{
-  --bg:#fff8f0;--bg-card:#fff;--bg-hover:#fff3e6;
-  --border:#f0d9c0;--text-primary:#5c3d2e;--text-secondary:#b8956e;
-  --accent:#f08c3c;--accent-2:#e05555;--accent-light:rgba(240,140,60,0.12);
-  --accent-soft:rgba(240,140,60,0.08);--accent-dark:#d97424;
-  --success:#6abf4b;--danger:#e05555;--warning:#f0a030;
-  --shadow-sm:0 1px 3px rgba(240,140,60,0.06);
-  --shadow-md:0 4px 16px rgba(240,140,60,0.10);
-  --shadow-lg:0 8px 32px rgba(240,140,60,0.12);
-  --glass-bg:rgba(255,255,255,0.78);--success-bg:rgba(106,191,75,0.12);
-  --page-bg:linear-gradient(135deg,#ffe9d6 0%,#fff8f0 45%,#ffe1e6 100%);
+  --bg:#1c1410;
+  --bg-card:#2a1f19;
+  --bg-hover:#392a21;
+  --border:#4a3529;
+  --text-primary:#f7ebe2;
+  --text-secondary:#b99578;
+  --accent:#f08c3c;
+  --accent-2:#ff6a88;
+  --accent-light:rgba(240,140,60,0.20);
+  --accent-soft:rgba(240,140,60,0.12);
+  --accent-dark:#d97424;
+  --success:#6abf4b;
+  --danger:#e05555;
+  --warning:#f0a030;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.35);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.40);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.55);
+  --glass-bg:rgba(42,31,25,0.94);
+  --success-bg:rgba(106,191,75,0.14);
+  --page-bg:#2e221b;
   --cover-1:#f08c3c;--cover-2:#ff6a88;
+  --rail-bg:#150f0c;
+  --rail-hover:#33251d;
+  --rail-active:#f08c3c;
+  --rail-text:#efdccd;
+  --rail-divider:#33251d;
+  --channel-bg:#241a15;
+  --channel-hover:#33251d;
+  --channel-active:#443026;
+  --channel-text:#b99578;
+  --channel-border:#150f0c;
+  --chat-bg:#2e221b;
+  --chat-header-bg:#2e221b;
+  --composer-bg:#3c2c22;
+  --member-bg:#241a15;
+  --code-bg:#150f0c;
+  --link:#ffb37a;
 }
+

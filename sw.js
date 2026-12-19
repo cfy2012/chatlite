@@ -1,5 +1,5 @@
 /* ChatLite Service Worker — 离线缓存 + 安装提示 */
-const VERSION = 'chatlite-v13';
+const VERSION = 'chatlite-v14';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 
@@ -18,6 +18,7 @@ const PRECACHE_URLS = [
   './assets/icons/bird-logo.png',
   './assets/css/style.css',
   './assets/css/app.css',
+  './assets/css/discord.css',
   './assets/css/themes/default.css',
   './assets/css/themes/dark.css',
   './assets/css/themes/warm.css',
@@ -28,6 +29,7 @@ const PRECACHE_URLS = [
   './assets/js/pwd.js',
   './assets/js/chat.js',
   './assets/js/social.js',
+  './assets/js/discord.js',
   './assets/js/admin.js',
   './assets/js/pwa.js'
 ];

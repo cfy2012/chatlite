@@ -1,14 +1,41 @@
-/* 海洋微风 */
+/* 海洋主题 · 深海夜色 */
 :root{
-  --bg:#f0f7fa;--bg-card:#fff;--bg-hover:#e6f2f7;
-  --border:#c8dde8;--text-primary:#1a3a4a;--text-secondary:#6a8a9a;
-  --accent:#00b4d8;--accent-2:#0077b6;--accent-light:rgba(0,180,216,0.12);
-  --accent-soft:rgba(0,180,216,0.08);--accent-dark:#0092b0;
-  --success:#48cae4;--danger:#e76f51;--warning:#f4a261;
-  --shadow-sm:0 1px 3px rgba(0,180,216,0.06);
-  --shadow-md:0 4px 16px rgba(0,180,216,0.10);
-  --shadow-lg:0 8px 32px rgba(0,180,216,0.12);
-  --glass-bg:rgba(255,255,255,0.78);--success-bg:rgba(72,202,228,0.14);
-  --page-bg:linear-gradient(135deg,#d7f1fa 0%,#f0f7fa 50%,#d6e9f5 100%);
+  --bg:#0c1620;
+  --bg-card:#132330;
+  --bg-hover:#1c3142;
+  --border:#274256;
+  --text-primary:#e6f3fa;
+  --text-secondary:#86a6ba;
+  --accent:#00b4d8;
+  --accent-2:#0077b6;
+  --accent-light:rgba(0,180,216,0.20);
+  --accent-soft:rgba(0,180,216,0.12);
+  --accent-dark:#0092b0;
+  --success:#48cae4;
+  --danger:#e76f51;
+  --warning:#f4a261;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.35);
+  --shadow-md:0 4px 16px rgba(0,0,0,0.40);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.55);
+  --glass-bg:rgba(19,35,48,0.94);
+  --success-bg:rgba(72,202,228,0.16);
+  --page-bg:#12212e;
   --cover-1:#2193b0;--cover-2:#0077b6;
+  --rail-bg:#070f16;
+  --rail-hover:#182b3a;
+  --rail-active:#00b4d8;
+  --rail-text:#cfe6f3;
+  --rail-divider:#182b3a;
+  --channel-bg:#0f1c27;
+  --channel-hover:#182b3a;
+  --channel-active:#213b4f;
+  --channel-text:#86a6ba;
+  --channel-border:#070f16;
+  --chat-bg:#12212e;
+  --chat-header-bg:#12212e;
+  --composer-bg:#1a2e3f;
+  --member-bg:#0f1c27;
+  --code-bg:#070f16;
+  --link:#5fd4f0;
 }
+

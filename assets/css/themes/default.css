@@ -1,24 +1,42 @@
-/* 默认主题 */
+/* 默认主题 · Discord 风格 */
 :root{
-  --bg:#ffffff;
-  --bg-card:#ffffff;
-  --bg-hover:#f4f6fb;
-  --border:#e2e6ef;
-  --text-primary:#16182c;
-  --text-secondary:#6b7089;
-  --accent:#5b6cf7;
-  --accent-2:#8b5cf6;
-  --accent-light:rgba(91,108,247,0.12);
-  --accent-soft:rgba(91,108,247,0.08);
-  --accent-dark:#3d4bd8;
-  --success:#16a34a;
-  --danger:#dc2626;
-  --warning:#d97706;
-  --shadow-sm:0 1px 3px rgba(20,25,60,0.06);
-  --shadow-md:0 4px 16px rgba(20,25,60,0.08);
-  --shadow-lg:0 12px 40px rgba(20,25,60,0.10);
-  --glass-bg:rgba(255,255,255,0.78);
-  --success-bg:rgba(22,163,74,0.10);
-  --page-bg:linear-gradient(160deg,#eef2ff 0%,#f8fafc 48%,#e0f2fe 100%);
-  --cover-1:#5b6cf7;--cover-2:#8b5cf6;
+  --bg:#1e1f22;
+  --bg-card:#2b2d31;
+  --bg-hover:#35373c;
+  --border:#3f4147;
+  --text-primary:#f2f3f5;
+  --text-secondary:#949ba4;
+  --accent:#5865f2;
+  --accent-2:#7c8cff;
+  --accent-light:rgba(88,101,242,0.20);
+  --accent-soft:rgba(88,101,242,0.12);
+  --accent-dark:#4752c4;
+  --success:#23a55a;
+  --danger:#f23f43;
+  --warning:#f0b232;
+  --shadow-sm:0 1px 2px rgba(0,0,0,0.30);
+  --shadow-md:0 4px 14px rgba(0,0,0,0.35);
+  --shadow-lg:0 12px 40px rgba(0,0,0,0.50);
+  --glass-bg:rgba(43,45,49,0.94);
+  --success-bg:rgba(35,165,90,0.14);
+  --page-bg:#313338;
+  --cover-1:#5865f2;--cover-2:#8134af;
+  /* Discord 表面层 */
+  --rail-bg:#1e1f22;
+  --rail-hover:#35373c;
+  --rail-active:#5865f2;
+  --rail-text:#dbdee1;
+  --rail-divider:#35373c;
+  --channel-bg:#2b2d31;
+  --channel-hover:#35373c;
+  --channel-active:#404249;
+  --channel-text:#949ba4;
+  --channel-border:#1f2023;
+  --chat-bg:#313338;
+  --chat-header-bg:#313338;
+  --composer-bg:#383a40;
+  --member-bg:#2b2d31;
+  --code-bg:#1e1f22;
+  --link:#00a8fc;
 }
+
