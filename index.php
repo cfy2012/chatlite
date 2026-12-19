@@ -202,6 +202,28 @@ input,textarea,select{font-family:inherit}
 .me-avatar-lg img{width:100%;height:100%;object-fit:cover}
 .me-avatar-lg .upload-hint{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
 .me-avatar-lg:hover .upload-hint{opacity:1}
+
+/* 头像模式（预设 / 自定义上传 / 本机图片） */
+.avatar-mode-tabs{display:flex;gap:6px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:4px;margin-bottom:12px}
+.avatar-mode-tab{flex:1;padding:7px 4px;border-radius:7px;font-size:12px;font-weight:600;color:var(--text-secondary);transition:all .15s;cursor:pointer;background:transparent;border:none}
+.avatar-mode-tab.active{background:var(--accent);color:#fff}
+.avatar-mode-pane[hidden]{display:none}
+.avatar-opt-row{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.avatar-opt{width:52px;height:52px;border-radius:50%;overflow:hidden;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:18px;border:2px solid transparent;cursor:pointer;padding:0}
+.avatar-opt img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-opt.active{border-color:var(--accent);box-shadow:0 0 0 2px rgba(88,101,242,.35)}
+.avatar-mode-hint{font-size:11.5px;color:var(--text-secondary);line-height:1.5}
+.avatar-drop{display:flex;align-items:center;gap:12px;padding:12px;border:1.5px dashed var(--border);border-radius:12px;cursor:pointer;transition:border-color .15s,background .15s}
+.avatar-drop:hover,.avatar-drop.dragover{border-color:var(--accent);background:rgba(88,101,242,.08)}
+.avatar-drop-preview{width:56px;height:56px;border-radius:14px;background:var(--bg);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:24px;overflow:hidden;flex-shrink:0}
+.avatar-drop-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.avatar-drop-text{min-width:0}
+.avatar-drop-text b{display:block;font-size:13px;color:var(--text-primary);margin-bottom:3px}
+.avatar-drop-text small{font-size:11px;color:var(--text-secondary);line-height:1.45;display:block}
+.avatar-custom-actions{display:flex;gap:8px;margin-top:10px}
+.avatar-mini-btn{flex:1;padding:8px;border-radius:9px;font-size:12px;font-weight:600;background:var(--bg);border:1px solid var(--border);color:var(--text-primary);cursor:pointer;transition:filter .15s}
+.avatar-mini-btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.avatar-mini-btn:hover{filter:brightness(1.1)}
 .me-name-lg{font-size:18px;font-weight:700;color:var(--text-primary)}
 .me-meta{font-size:11.5px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace;text-align:center;line-height:1.6}
 .section-title{font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 8px}
@@ -831,18 +853,49 @@ input,textarea,select{font-family:inherit}
           </div>
         </div>
 
-        <!-- 预设头像（可直接选用，不占服务器上传空间） -->
-        <div class="section-title">头像</div>
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
-          <div onclick="setPresetAvatar('')" title="默认（首字母）" style="width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;cursor:pointer;border:2px solid transparent;<?php echo empty($user['avatar']) ? 'border-color:var(--accent)' : ''; ?>"><?php echo mb_substr($user['name'], 0, 1); ?></div>
-          <img src="assets/avatars/preset_bear.png" onclick="setPresetAvatar('preset_bear.png')" title="🐻 小熊" style="width:46px;height:46px;border-radius:50%;object-fit:cover;cursor:pointer;border:2px solid transparent;<?php echo $user['avatar'] === 'preset_bear.png' ? 'border-color:var(--accent)' : ''; ?>">
+        <!-- 头像模式：预设 / 自定义上传 / 本机图片 -->
+        <div class="section-title">头像模式</div>
+        <div class="avatar-mode-tabs" id="avatarModeTabs">
+          <button type="button" class="avatar-mode-tab" data-avmode="preset" onclick="switchAvatarMode('preset')">预设头像</button>
+          <button type="button" class="avatar-mode-tab" data-avmode="custom" onclick="switchAvatarMode('custom')">自定义头像</button>
+          <button type="button" class="avatar-mode-tab" data-avmode="local" onclick="switchAvatarMode('local')">本机图片</button>
         </div>
 
-        <!-- 本机图片(仅存浏览器 localStorage,不占服务器) -->
-        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
-          <div onclick="document.getElementById('avatarLocalUpload').click()" title="本机图片(仅存你浏览器,不占服务器)" style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;cursor:pointer;border:2px solid transparent">🖼️</div>
+        <div class="avatar-mode-pane" id="avPane-preset">
+          <div class="avatar-opt-row">
+            <button type="button" class="avatar-opt" data-av="" onclick="setPresetAvatar('')" title="默认（名字首字）"><?php echo htmlspecialchars(mb_substr($user['name'], 0, 1)); ?></button>
+            <button type="button" class="avatar-opt" data-av="preset_bear.png" onclick="setPresetAvatar('preset_bear.png')" title="🐻 小熊"><img src="assets/avatars/preset_bear.png" alt="小熊"></button>
+          </div>
+          <div class="avatar-mode-hint">系统自带头像，不占服务器空间，所有设备可见。</div>
+        </div>
+
+        <div class="avatar-mode-pane" id="avPane-custom" hidden>
+          <div class="avatar-drop" id="avatarDrop" onclick="document.getElementById('avatarUploadDrawer').click()">
+            <div class="avatar-drop-preview" id="avatarCustomPreview">📷</div>
+            <div class="avatar-drop-text">
+              <b>点击上传 / 把图片拖到这里</b>
+              <small>支持 JPG / PNG / GIF / WebP，不超过 2MB<br>静态图自动居中裁成方形，GIF 保留动图</small>
+            </div>
+          </div>
+          <input type="file" id="avatarUploadDrawer" accept="image/*" style="display:none" onchange="uploadAvatar(this)">
+          <div class="avatar-custom-actions">
+            <button type="button" class="avatar-mini-btn primary" onclick="document.getElementById('avatarUploadDrawer').click()">选择图片</button>
+            <button type="button" class="avatar-mini-btn" onclick="setPresetAvatar('')">恢复默认</button>
+          </div>
+        </div>
+
+        <div class="avatar-mode-pane" id="avPane-local" hidden>
+          <div class="avatar-drop" id="avatarLocalDrop" onclick="document.getElementById('avatarLocalUpload').click()">
+            <div class="avatar-drop-preview" id="avatarLocalPreview">🖼️</div>
+            <div class="avatar-drop-text">
+              <b>选择本机图片</b>
+              <small>只保存在你的浏览器（localStorage），不上传服务器，别人看不到</small>
+            </div>
+          </div>
           <input type="file" id="avatarLocalUpload" accept="image/*" style="display:none" onchange="uploadLocalAvatar(this)">
-          <div class="local-avatar-hint" style="flex:1;min-width:200px">本机图片：仅存在你的浏览器(localStorage)，不上传服务器。清除浏览器数据后会丢失。</div>
+          <div class="avatar-custom-actions">
+            <button type="button" class="avatar-mini-btn" onclick="clearLocalAvatar();updateAvatarPickers();">清除本机图片</button>
+          </div>
         </div>
 
         <div class="field">
@@ -1307,7 +1360,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220c"></script>
+<script src="assets/js/chat.js?v=20261220d"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
 <script src="assets/js/discord.js?v=20261220d"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>

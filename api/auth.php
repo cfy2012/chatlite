@@ -355,6 +355,7 @@ function handle_set_avatar() {
         echo json_encode(['error' => '非法的头像']); return;
     }
     $users = read_json('users.json');
+    $old = $_SESSION['user']['avatar'] ?? '';
     foreach ($users as &$u) {
         if ($u['id'] === $_SESSION['user']['id']) {
             $u['avatar'] = $avatar;
@@ -363,6 +364,11 @@ function handle_set_avatar() {
     }
     unset($u);
     write_json('users.json', $users);
+    // 切回预设/默认头像时，顺手删掉之前上传的自定义头像文件
+    if ($old && $old !== $avatar && strpos($old, 'preset_') !== 0 && strpos($old, '..') === false) {
+        $oldFile = UPLOAD_DIR . '/' . basename($old);
+        if (is_file($oldFile)) @unlink($oldFile);
+    }
     $_SESSION['user']['avatar'] = $avatar;
     echo json_encode(['success' => true, 'avatar' => $avatar]);
 }

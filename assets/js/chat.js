@@ -113,7 +113,14 @@ function uploadLocalAvatar(input) {
       try { localStorage.setItem(LOCAL_AVATAR_KEY, data); }
       catch (er2) { toast('存储失败，图片可能太大'); return; }
       const wrap = document.querySelector('.me-avatar-lg');
-      if (wrap) wrap.innerHTML = '<img src="' + data + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+      if (wrap && _drawerAvatarOriginal === null) {
+        const origUrl = avatarSrc((typeof USER !== 'undefined' && USER && USER.avatar) || '');
+        const initCh = ((typeof USER !== 'undefined' && USER && USER.name) || '?').charAt(0);
+        _drawerAvatarOriginal = (origUrl ? '<img src="' + origUrl + '" alt="">' : '<span>' + escapeHtml(initCh) + '</span>') + '<div class="upload-hint">点击更换</div>';
+      }
+      applyDrawerLocalAvatar();
+      updateAvatarPickers();
+      if (document.getElementById('avatarModeTabs')) switchAvatarMode('local');
       refreshOwnAvatars();
       toast('已设置本机头像（仅你浏览器可见）');
     };
@@ -127,6 +134,8 @@ function clearLocalAvatar() {
   try { localStorage.removeItem(LOCAL_AVATAR_KEY); } catch (e) {}
   applyDrawerLocalAvatar();
   refreshOwnAvatars();
+  updateAvatarPickers();
+  if (document.getElementById('avatarModeTabs')) switchAvatarMode(avatarModeNow());
   toast('已清除本机头像');
 }
 // 抽屉大头像：优先显示本机上传（localStorage），无则还原服务器头像
@@ -411,6 +420,7 @@ function loadProfileData() {
   renderBgActive();
   // 本机头像：优先显示在抽屉大头像
   applyDrawerLocalAvatar();
+  if (document.getElementById('avatarModeTabs')) switchAvatarMode(avatarModeNow());
 }
 async function saveProfile() {
   const profile = {
@@ -2124,24 +2134,130 @@ async function sendVoiceMsg(url, duration) {
   } catch (e) { toast('发送失败'); }
   finally { sendBtn.disabled = false; msgInput.focus(); }
 }
-async function uploadAvatar(input) {
-  const file = input.files[0];
+// ====== 头像模式：预设 / 自定义上传 / 本机图片 ======
+function clearLocalAvatarSilent() {
+  try { localStorage.removeItem(LOCAL_AVATAR_KEY); } catch (e) {}
+  _drawerAvatarOriginal = null;
+}
+function avatarModeNow() {
+  if (getLocalAvatar()) return 'local';
+  const a = (typeof USER !== 'undefined' && USER && USER.avatar) ? USER.avatar : '';
+  return (a && a.indexOf('preset_') !== 0) ? 'custom' : 'preset';
+}
+function switchAvatarMode(mode) {
+  if (['preset','custom','local'].indexOf(mode) < 0) mode = 'preset';
+  try { localStorage.setItem('cl_avatar_mode', mode); } catch (e) {}
+  document.querySelectorAll('.avatar-mode-tab').forEach(b => b.classList.toggle('active', b.dataset.avmode === mode));
+  document.querySelectorAll('.avatar-mode-pane').forEach(p => { p.hidden = p.id !== ('avPane-' + mode); });
+  updateAvatarPickers();
+}
+function updateAvatarPickers() {
+  const cur = (typeof USER !== 'undefined' && USER && USER.avatar) ? USER.avatar : '';
+  const local = getLocalAvatar();
+  document.querySelectorAll('.avatar-opt').forEach(b => {
+    const on = !local && ((b.dataset.av === '' && !cur) || (b.dataset.av && b.dataset.av === cur));
+    b.classList.toggle('active', !!on);
+  });
+  const prev = document.getElementById('avatarCustomPreview');
+  if (prev) {
+    const u = (cur && cur.indexOf('preset_') !== 0) ? (avatarSrc(cur) + '?t=' + Date.now()) : '';
+    prev.innerHTML = u ? '<img src="' + u + '" alt="">' : '📷';
+  }
+  const lp = document.getElementById('avatarLocalPreview');
+  if (lp) lp.innerHTML = local ? '<img src="' + local + '" alt="">' : '🖼️';
+}
+// 本地即时替换头像（侧栏、资料抽屉、自己发的消息），无需刷新页面
+function applyOwnAvatar(name) {
+  name = name || '';
+  if (typeof USER !== 'undefined' && USER) USER.avatar = name;
+  if (typeof avatarCache === 'object') { if (name) avatarCache[USER.id] = name; else delete avatarCache[USER.id]; }
+  _drawerAvatarOriginal = null;
+  const url = avatarSrc(name);
+  const initial = ((typeof USER !== 'undefined' && USER && USER.name) || '?').charAt(0);
+  const bust = url ? (url + '?t=' + Date.now()) : '';
+  const meAv = document.querySelector('.sidebar-footer .me-avatar');
+  if (meAv) meAv.innerHTML = bust ? '<img src="' + bust + '" alt="">' : initial;
+  const lg = document.querySelector('.me-avatar-lg');
+  if (lg) lg.innerHTML = (bust ? '<img src="' + bust + '" alt="">' : '<span>' + escapeHtml(initial) + '</span>') + '<div class="upload-hint">点击更换</div>';
+  document.querySelectorAll('.msg-row.self .msg-avatar').forEach(el => {
+    if (bust) el.innerHTML = '<img src="' + bust + '" alt="">';
+    else el.textContent = initial;
+  });
+  updateAvatarPickers();
+}
+function initAvatarMode() {
+  if (!document.getElementById('avatarModeTabs')) return;
+  switchAvatarMode(avatarModeNow());
+  const drop = document.getElementById('avatarDrop');
+  if (drop) {
+    ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('dragover'); }));
+    ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('dragover'); }));
+    drop.addEventListener('drop', e => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) uploadAvatarFile(f);
+    });
+  }
+  const ldrop = document.getElementById('avatarLocalDrop');
+  if (ldrop) {
+    ['dragenter','dragover'].forEach(ev => ldrop.addEventListener(ev, e => { e.preventDefault(); ldrop.classList.add('dragover'); }));
+    ['dragleave','drop'].forEach(ev => ldrop.addEventListener(ev, e => { e.preventDefault(); ldrop.classList.remove('dragover'); }));
+    ldrop.addEventListener('drop', e => {
+      const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (f) uploadLocalAvatar({ files: [f], value: '' });
+    });
+  }
+}
+// 上传前处理：GIF 原样保留动图；静态图居中裁成 256x256 方图后再传
+function prepareAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    if (file.type === 'image/gif' || /\.gif$/i.test(file.name || '')) { resolve(file); return; }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('图片读取失败'));
+    reader.onload = e => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('浏览器无法识别这张图片，请换成 JPG/PNG/WebP/GIF'));
+      img.onload = () => {
+        try {
+          const size = 256;
+          const c = document.createElement('canvas'); c.width = size; c.height = size;
+          const ctx = c.getContext('2d');
+          const ratio = Math.max(size / img.width, size / img.height);
+          const w = img.width * ratio, h = img.height * ratio;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          const keepPng = /png/i.test(file.type || '') || /\.png$/i.test(file.name || '');
+          c.toBlob(b => b ? resolve(b) : reject(new Error('图片处理失败')), keepPng ? 'image/png' : 'image/jpeg', 0.88);
+        } catch (er) { reject(new Error('图片处理失败')); }
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+async function uploadAvatarFile(file) {
   if (!file) return;
-  if (file.size > 2 * 1024 * 1024) { toast('头像不能超过 2MB'); return; }
-  const fd = new FormData();
-  fd.append('avatar', file);
-  toast('上传头像...');
+  if (!/^image\//.test(file.type || '') && !/\.(jpe?g|png|gif|webp|bmp)$/i.test(file.name || '')) { toast('请选择图片文件'); return; }
+  if (file.size > 4 * 1024 * 1024) { toast('图片太大了，请选 2MB 以内的图片'); return; }
+  toast('正在处理头像...');
   try {
+    const blob = await prepareAvatarFile(file);
+    if (blob.size > 2 * 1024 * 1024) { toast('处理后的头像仍超过 2MB，请换一张小一点的图'); return; }
+    const ext = blob.type === 'image/png' ? 'png' : (blob.type === 'image/gif' ? 'gif' : 'jpg');
+    const fd = new FormData();
+    fd.append('avatar', blob, 'avatar.' + ext);
     const res = await fetch('api/upload.php?action=avatar', { method: 'POST', body: fd });
     const data = await res.json();
     if (data.error) { toast(data.error); return; }
-    const url = 'uploads/avatars/' + data.avatar + '?t=' + Date.now();
-    document.querySelectorAll('.me-avatar img, .me-avatar-lg img').forEach(img => {
-      img.src = url;
-    });
-    toast('头像已更新，对方刷新后可见');
+    clearLocalAvatarSilent();
+    applyOwnAvatar(data.avatar);
+    switchAvatarMode('custom');
+    toast('自定义头像已更新，所有人可见');
     refreshAvatarCache();
-  } catch (e) { toast('上传失败'); }
+  } catch (e) { toast(e.message || '上传失败'); }
+}
+async function uploadAvatar(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  await uploadAvatarFile(file);
   input.value = '';
 }
 
@@ -2154,14 +2270,11 @@ async function setPresetAvatar(avatar) {
     });
     const d = await r.json();
     if (d.error) { toast(d.error); return; }
-    toast(avatar ? '已选用小熊头像 🐻' : '已恢复默认头像');
-    const url = avatar ? ('assets/avatars/' + avatar + '?t=' + Date.now()) : '';
-    document.querySelectorAll('.me-avatar img, .me-avatar-lg img').forEach(img => {
-      img.src = url;
-      img.onerror = () => { img.style.display = 'none'; };
-    });
-    // 刷新页面让服务端渲染的头像一致
-    setTimeout(() => location.reload(), 600);
+    clearLocalAvatarSilent();
+    applyOwnAvatar(avatar);
+    switchAvatarMode('preset');
+    toast(avatar ? '已切换为小熊头像 🐻' : '已恢复默认头像');
+    refreshAvatarCache();
   } catch (e) { toast('设置失败'); }
 }
 
@@ -2479,6 +2592,7 @@ document.addEventListener('DOMContentLoaded', () => {
   refreshAvatarCache();    // 拉取最新头像映射，保证对方换头像后可见
   setInterval(refreshAvatarCache, 60000); // 每分钟同步一次头像
   loadProfileData();
+  initAvatarMode();
   // 桌面端默认进大厅；手机端先停留在会话列表（微信式一级页）
   const initParams = new URLSearchParams(location.search);
   const lobby = document.querySelector('[data-room="lobby"]');

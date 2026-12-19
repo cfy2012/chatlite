@@ -78,13 +78,22 @@ if ($action === 'avatar') {
         }
     }
     $user_id = $_SESSION['user']['id'];
+    // 真图片校验：防止把非图片文件改名成 .jpg 冒充头像（HEIC 浏览器端少见，交给 finfo）
+    if (!in_array($mime, ['image/heic', 'image/heif'])) {
+        $imgInfo = @getimagesize($file['tmp_name']);
+        if (!$imgInfo) {
+            echo json_encode(['error' => '文件不是有效的图片']);
+            exit;
+        }
+    }
     $filename = $user_id . '_' . time() . '.' . $ext;
     $dest = UPLOAD_DIR . '/' . $filename;
 
-    // 删除旧头像
+    // 删除旧头像（只允许删除上传目录下的文件）
     $old_avatar = $_SESSION['user']['avatar'] ?? '';
-    if ($old_avatar && file_exists(UPLOAD_DIR . '/' . $old_avatar)) {
-        @unlink(UPLOAD_DIR . '/' . $old_avatar);
+    if ($old_avatar && strpos($old_avatar, 'preset_') !== 0 && strpos($old_avatar, '..') === false) {
+        $oldPath = UPLOAD_DIR . '/' . basename($old_avatar);
+        if (file_exists($oldPath)) @unlink($oldPath);
     }
 
     if (move_uploaded_file($file['tmp_name'], $dest)) {
