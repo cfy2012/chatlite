@@ -831,6 +831,7 @@ function doEnterRoom(roomId, el) {
   loadRoomBg(roomId);
   document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
   if (el) el.classList.add('active');
+  if (typeof window.syncRailRoom === 'function') window.syncRailRoom(roomId);
   // 移动端：标记已选房间，CSS 切换到主区显示
   if (window.innerWidth <= 880) {
     document.body.classList.add('mobile-room-selected');

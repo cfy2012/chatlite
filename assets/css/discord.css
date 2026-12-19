@@ -57,6 +57,27 @@
 .rail-gh:hover{background:var(--rail-hover);color:#fff}
 .rail-gh svg{fill:currentColor;stroke:none;width:26px;height:26px}
 
+/* 图标栏里的聊天频道 */
+.rail-rooms{display:flex;flex-direction:column;align-items:center;gap:8px}
+.rail-room{
+  background:var(--channel-bg);color:var(--rail-text);
+  font-weight:700;border-radius:16px;position:relative;
+}
+.rail-room .rail-room-letter{font-size:16px;line-height:1;display:flex;align-items:center;justify-content:center;font-weight:700}
+.rail-room[data-rail-room="lobby"] .rail-room-letter{font-size:21px;font-weight:400}
+.rail-room:hover,.rail-room.active{background:var(--rail-active);color:#fff;border-radius:14px}
+.rail-room .rail-lock{
+  position:absolute;right:-2px;bottom:-2px;width:17px;height:17px;border-radius:50%;
+  background:var(--rail-bg);border:1px solid var(--channel-border);
+  font-size:9px;line-height:1;display:flex;align-items:center;justify-content:center;
+}
+@media (max-height:780px){
+  .rail{gap:6px;padding:8px 0 10px}
+  .rail-btn{width:44px;height:44px;min-height:44px}
+  .rail-rooms{gap:6px}
+  .rail-sep{margin:0}
+}
+
 /* ---------- 频道栏（左二） ---------- */
 .sidebar{
   background:var(--channel-bg);

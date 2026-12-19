@@ -458,7 +458,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220b">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220c">
 </head>
 <body class="page-gradient">
 
@@ -479,9 +479,22 @@ input,textarea,select{font-family:inherit}
 <div class="app" id="appRoot">
   <!-- ============ 服务器栏（Discord 风格最左侧） ============ -->
   <nav class="rail" id="rail" aria-label="服务器切换">
-    <button class="rail-btn rail-brand active" id="rail-chat" data-tip="ChatLite 聊天" onclick="closeAppView()">
+    <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
       <img src="assets/logo.jpg?v=20260822i" alt="ChatLite">
     </button>
+    <div class="rail-sep"></div>
+    <!-- 聊天频道直接集成在图标栏 -->
+    <div class="rail-rooms" id="railRooms">
+      <?php foreach ($rooms as $r):
+        $rLocked = !empty($r['password']);
+        $rInitial = $r['id'] === 'lobby' ? '🏠' : mb_substr($r['name'] ?? '?', 0, 1);
+      ?>
+      <button class="rail-btn rail-room" data-rail-room="<?php echo htmlspecialchars($r['id']); ?>" data-tip="<?php echo htmlspecialchars($r['name']); ?><?php echo $rLocked ? ' · 🔒 加密' : ''; ?>" onclick="openRoomFromRail('<?php echo htmlspecialchars($r['id']); ?>')">
+        <span class="rail-room-letter"><?php echo htmlspecialchars($rInitial); ?></span>
+        <?php if ($rLocked): ?><span class="rail-lock">🔒</span><?php endif; ?>
+      </button>
+      <?php endforeach; ?>
+    </div>
     <div class="rail-sep"></div>
     <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -1294,9 +1307,9 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220b"></script>
+<script src="assets/js/chat.js?v=20261220c"></script>
 <script src="assets/js/social.js?v=20261220a"></script>
-<script src="assets/js/discord.js?v=20261220c"></script>
+<script src="assets/js/discord.js?v=20261220d"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件
