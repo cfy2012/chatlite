@@ -1,0 +1,711 @@
+<?php
+/**
+ * 聊天 API - 消息收发
+ */
+require_once __DIR__ . '/../config.php';
+header('Content-Type: application/json; charset=utf-8');
+require_login();
+
+$action = $_GET['action'] ?? $_POST['action'] ?? '';
+
+switch ($action) {
+    case 'send':      handle_send(); break;
+    case 'fetch':     handle_fetch(); break;
+    case 'history':   handle_history(); break;
+    case 'delete':    handle_delete(); break;
+    case 'rooms':     handle_rooms(); break;
+    case 'join':      handle_join(); break;
+    case 'create':    handle_create(); break;
+    case 'members':   handle_members(); break;
+    case 'search':    handle_search(); break;
+    case 'notice':    handle_notice(); break;
+    case 'delete_room': handle_delete_room(); break;
+    case 'clear_messages': handle_clear_messages(); break; // 仅清空消息（保留房间）
+    case 'recall':     handle_recall(); break;          // 撤回消息（本人 2 分钟内 / 管理员任意）
+    case 'heartbeat':  handle_heartbeat(); break;       // 上报在线心跳
+    case 'online_list':handle_online_list(); break;     // 在线用户列表
+    case 'read':       handle_read(); break;            // 上报已读
+    case 'typing':     handle_typing(); break;          // 上报正在输入
+    case 'typing_list':handle_typing_list(); break;     // 拉取正在输入列表
+    case 'mute':       handle_mute(); break;            // 禁言（管理员）
+    case 'kick':       handle_kick(); break;            // 移出房间（管理员）
+    case 'search_global': handle_search_global(); break; // 全局搜索消息
+    case 'forward':    handle_forward(); break;      // 转发图片/语音/文件到其它房间
+    default:          echo json_encode(['error' => '未知操作']); break;
+}
+
+// 删除房间（仅群主/管理员/超管；大厅不可删）
+function handle_delete_room() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim($input['room'] ?? '');
+    if ($room === '' || $room === 'lobby') {
+        echo json_encode(['error' => '不能删除大厅']);
+        return;
+    }
+    $rooms = read_json('rooms.json');
+    $target = null;
+    foreach ($rooms as $r) {
+        if (($r['id'] ?? '') === $room) { $target = $r; break; }
+    }
+    if (!$target) { echo json_encode(['error' => '房间不存在']); return; }
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $is_super = ($role === ROLE_SUPER);
+    $is_owner = (($target['owner_id'] ?? '') === ($_SESSION['user']['id'] ?? ''));
+    if (!$is_owner && !$is_super) {
+        echo json_encode(['error' => '仅群主或超管可删除房间']);
+        return;
+    }
+    $rooms = array_values(array_filter($rooms, function ($r) use ($room) { return ($r['id'] ?? '') !== $room; }));
+    write_json('rooms.json', $rooms);
+    // 同时清理该房间消息与公告
+    $messages = read_json('messages.json');
+    $messages = array_values(array_filter($messages, function ($m) use ($room) { return ($m['room'] ?? '') !== $room; }));
+    write_json('messages.json', $messages);
+    $notices = read_json('notices.json');
+    $notices = array_values(array_filter($notices, function ($n) use ($room) { return ($n['room_id'] ?? '') !== $room; }));
+    write_json('notices.json', $notices);
+    echo json_encode(['success' => true]);
+}
+
+// 仅清空指定房间的消息（管理员/群主可用）。大厅仅超管可清。
+function handle_clear_messages() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim($input['room'] ?? '');
+    if ($room === '') { echo json_encode(['error' => '房间参数缺失']); return; }
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $uid = $_SESSION['user']['id'];
+
+    if ($room === 'lobby') {
+        // 大厅：仅超管
+        if ($role !== ROLE_SUPER) {
+            echo json_encode(['error' => '仅超管可清空大厅消息']);
+            return;
+        }
+    } else {
+        // 其它房间：超管 / 群主
+        $rooms = read_json('rooms.json');
+        $is_owner = false;
+        foreach ($rooms as $r) {
+            if (($r['id'] ?? '') === $room && ($r['owner_id'] ?? '') === $uid) { $is_owner = true; break; }
+        }
+        if ($role !== ROLE_SUPER && !$is_owner) {
+            echo json_encode(['error' => '仅群主或超管可清空消息']);
+            return;
+        }
+    }
+
+    $messages = read_json('messages.json');
+    $count = 0;
+    foreach ($messages as $m) if (($m['room'] ?? '') === $room) $count++;
+    $messages = array_values(array_filter($messages, function ($m) use ($room) { return ($m['room'] ?? '') !== $room; }));
+    write_json('messages.json', $messages);
+
+    // 同时清空该房间的公告
+    $notices = read_json('notices.json');
+    $notices = array_values(array_filter($notices, function ($n) use ($room) { return ($n['room_id'] ?? '') !== $room; }));
+    write_json('notices.json', $notices);
+
+    echo json_encode(['success' => true, 'cleared' => $count]);
+}
+
+function handle_send() {
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg = trim($input['msg'] ?? '');
+    $room = $input['room'] ?? 'lobby';
+    $type = $input['type'] ?? 'text'; // text, image, voice, system
+    $duration = intval($input['duration'] ?? 0); // 语音时长(秒)
+
+    // 禁言 / 封禁检查（管理员及以上豁免）
+    $u = $_SESSION['user'];
+    if (($u['role'] ?? ROLE_USER) > ROLE_ADMIN) {
+        $mutes = read_json('mutes.json');
+        $exp = $mutes[$room][$u['id']] ?? 0;
+        if ($exp > time()) {
+            $left = ($exp >= PHP_INT_MAX) ? '（永久）' : ('（剩余 ' . ceil(($exp - time()) / 60) . ' 分钟）');
+            echo json_encode(['error' => '你已被禁言，无法发言' . $left]);
+            return;
+        }
+    }
+
+    if (empty($msg) && $type === 'text') {
+        echo json_encode(['error' => '消息不能为空']);
+        return;
+    }
+    if (mb_strlen($msg) > 2000) {
+        echo json_encode(['error' => '消息过长（最多 2000 字）']);
+        return;
+    }
+
+    $messages = read_json('messages.json');
+    $user = $_SESSION['user'];
+
+    $new_msg = [
+        'id' => 'm_' . uniqid(),
+        'user_id' => $user['id'],
+        'name' => $user['name'],
+        'avatar' => $user['avatar'] ?? '',
+        'role' => $user['role'],
+        'room' => $room,
+        'type' => $type,
+        'content' => $msg,
+        'duration' => intval($input['duration'] ?? 0),
+        'time' => date('Y-m-d H:i:s'),
+        'timestamp' => time()
+    ];
+
+    $messages[] = $new_msg;
+
+    // 数据分流：大厅全量保留；其他房间服务器只保留最近 100 条，
+    // 更早的消息由各用户本地缓存保存（chat.js localStorage），
+    // 避免小容量虚拟主机被房间消息撑爆。
+    if ($room !== 'lobby') {
+        $room_msgs = array_filter($messages, function ($m) use ($room) { return $m['room'] === $room; });
+        if (count($room_msgs) > 100) {
+            $keep = array_slice($room_msgs, -100);
+            $keep_keys = [];
+            foreach ($keep as $k) $keep_keys[$k['id']] = true;
+            $messages = array_values(array_filter($messages, function ($m) use ($room, $keep_keys) {
+                return $m['room'] !== $room || isset($keep_keys[$m['id']]);
+            }));
+        }
+    } elseif (count($messages) > 2000) {
+        // 大厅极大数据时也做兜底裁剪
+        $messages = array_slice($messages, -2000);
+    }
+
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'msg' => $new_msg]);
+}
+
+function handle_fetch() {
+    $since = intval($_GET['since'] ?? 0);
+    $room = $_GET['room'] ?? 'lobby';
+    $messages = read_json('messages.json');
+
+    $result = [];
+    foreach ($messages as $m) {
+        if ($m['room'] === $room && $m['timestamp'] > $since) {
+            $result[] = $m;
+        }
+    }
+
+    // 只返回最新 50 条
+    $result = array_slice($result, -50);
+    // 返回本房间各用户的「最近已读时间戳」，供前端计算已读回执
+    $reads = read_json('reads.json');
+    $room_reads = $reads[$room] ?? [];
+    echo json_encode(['messages' => $result, 'server_time' => time(), 'reads' => $room_reads]);
+}
+
+function handle_history() {
+    $room = $_GET['room'] ?? 'lobby';
+    $page = max(1, intval($_GET['page'] ?? 1));
+    $per_page = 30;
+    $messages = read_json('messages.json');
+
+    $room_msgs = array_values(array_filter($messages, function ($m) use ($room) { return $m['room'] === $room; }));
+    $total = count($room_msgs);
+    $room_msgs = array_reverse($room_msgs);
+    $offset = ($page - 1) * $per_page;
+    $result = array_slice($room_msgs, $offset, $per_page);
+    $result = array_reverse($result);
+
+    echo json_encode([
+        'messages' => $result,
+        'total' => $total,
+        'page' => $page,
+        'has_more' => ($offset + $per_page) < $total
+    ]);
+}
+
+function handle_delete() {
+    require_role(ROLE_MOD);
+    $input = json_decode(file_get_contents('php://input'), true);
+    $msg_id = $input['id'] ?? '';
+
+    $messages = read_json('messages.json');
+    $messages = array_values(array_filter($messages, function ($m) use ($msg_id) { return $m['id'] !== $msg_id; }));
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true]);
+}
+
+function handle_rooms() {
+    $rooms = read_json('rooms.json');
+    $result = [];
+    foreach ($rooms as $r) {
+        // 不向前端泄露明文密码，仅暴露是否加锁；暴露群主便于前端显示权限
+        $result[] = [
+            'id' => $r['id'] ?? '',
+            'name' => $r['name'] ?? '',
+            'desc' => $r['desc'] ?? '',
+            'created_at' => $r['created_at'] ?? '',
+            'locked' => !empty($r['password']),
+            'owner_id' => $r['owner_id'] ?? '',
+            'owner_name' => $r['owner_name'] ?? '',
+            'invite_code' => $r['id'] ?? ''
+        ];
+    }
+    echo json_encode(['rooms' => $result]);
+}
+
+// 加入加锁房间时校验密码
+function handle_join() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim($input['room'] ?? '');
+    $pwd = $input['password'] ?? '';
+
+    $rooms = read_json('rooms.json');
+    $found = null;
+    foreach ($rooms as $r) {
+        if (($r['id'] ?? '') === $room) { $found = $r; break; }
+    }
+    if (!$found) {
+        echo json_encode(['error' => '房间不存在']);
+        return;
+    }
+    if (!empty($found['password']) && $found['password'] !== $pwd) {
+        echo json_encode(['error' => '房间密码错误']);
+        return;
+    }
+    echo json_encode(['success' => true]);
+}
+
+// 创建房间（普通用户也可创建自己的房间；管理员可设置密码）
+function handle_create() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $name = trim($input['name'] ?? '');
+    $desc = trim($input['desc'] ?? '');
+    $pwd  = $input['password'] ?? '';
+
+    if (empty($name) || mb_strlen($name) > 20) {
+        echo json_encode(['error' => '房间名 1-20 字符']);
+        return;
+    }
+    if (mb_strlen($pwd) > 30) {
+        echo json_encode(['error' => '密码不能超过 30 字符']);
+        return;
+    }
+
+    $rooms = read_json('rooms.json');
+    $id = 'room_' . substr(bin2hex(random_bytes(4)), 0, 8);
+    $new = [
+        'id'         => $id,
+        'name'       => $name,
+        'desc'       => $desc,
+        'password'   => $pwd,
+        'owner_id'   => $_SESSION['user']['id'],
+        'owner_name' => $_SESSION['user']['name'] ?? '',
+        'created_at' => date('Y-m-d H:i:s')
+    ];
+    $rooms[] = $new;
+    write_json('rooms.json', $rooms);
+
+    // 系统消息：欢迎
+    $messages = read_json('messages.json');
+    $messages[] = [
+        'id' => 'sys_' . uniqid(),
+        'user_id' => 'system',
+        'name' => '系统',
+        'room' => $id,
+        'type' => 'system',
+        'content' => $_SESSION['user']['name'] . ' 创建了房间：' . $name,
+        'time' => date('Y-m-d H:i:s'),
+        'timestamp' => time()
+    ];
+    write_json('messages.json', $messages);
+
+    echo json_encode(['success' => true, 'room' => ['id' => $id, 'name' => $name, 'desc' => $desc, 'locked' => !empty($pwd)]]);
+}
+
+// 房间成员（大厅返回全部在线用户；其它房间返回曾经发过消息的人）
+function handle_members() {
+    require_login();
+    $room = $_GET['room'] ?? 'lobby';
+    $mutes = read_json('mutes.json');
+    $room_mutes = $mutes[$room] ?? [];
+    $mk = function ($u) use ($room_mutes) {
+        return [
+            'id'   => $u['id'],
+            'name' => $u['name'],
+            'code' => $u['code'] ?? '',
+            'role' => $u['role'] ?? 4,
+            'avatar' => $u['avatar'] ?? '',
+            'muted' => isset($room_mutes[$u['id']]) && $room_mutes[$u['id']] > time()
+        ];
+    };
+    if ($room === 'lobby') {
+        $users = read_json('users.json');
+        $members = array_map($mk, array_values(array_filter($users, function ($u) { return ($u['status'] ?? 1) == 1; })));
+        echo json_encode(['members' => $members]);
+        return;
+    }
+    // 其它房间：从消息中聚合
+    $messages = read_json('messages.json');
+    $user_ids = [];
+    foreach ($messages as $m) {
+        if ($m['room'] === $room && ($m['type'] ?? '') !== 'system' && !empty($m['user_id'])) {
+            $user_ids[$m['user_id']] = true;
+        }
+    }
+    $users = read_json('users.json');
+    $members = [];
+    foreach ($users as $u) {
+        if (isset($user_ids[$u['id']])) {
+            $members[] = $mk($u);
+        }
+    }
+    // 加上 owner（标记 is_owner）
+    $rooms = read_json('rooms.json');
+    foreach ($rooms as $r) {
+        if (($r['id'] ?? '') === $room && !empty($r['owner_id'])) {
+            foreach ($users as $u) {
+                if ($u['id'] === $r['owner_id']) {
+                    $om = $mk($u); $om['is_owner'] = true;
+                    array_unshift($members, $om);
+                    break;
+                }
+            }
+            break;
+        }
+    }
+    echo json_encode(['members' => $members]);
+}
+
+// 搜索房间内消息
+function handle_search() {
+    require_login();
+    $room = $_GET['room'] ?? 'lobby';
+    $q = trim($_GET['q'] ?? '');
+    if (mb_strlen($q) < 1) { echo json_encode(['messages' => []]); return; }
+    $messages = read_json('messages.json');
+    $result = [];
+    foreach ($messages as $m) {
+        if (($m['room'] ?? '') !== $room) continue;
+        if (mb_stripos($m['content'] ?? '', $q) !== false) {
+            $result[] = $m;
+        }
+    }
+    $result = array_slice($result, -50);
+    echo json_encode(['messages' => $result, 'server_time' => time()]);
+}
+
+// 拉取某房间的群公告（任何登录用户）
+function handle_notice() {
+    $room = $_GET['room'] ?? 'lobby';
+    $notices = read_json('notices.json');
+    foreach ($notices as $n) {
+        if (($n['room_id'] ?? '') === $room) {
+            echo json_encode(['notice' => $n]);
+            return;
+        }
+    }
+    echo json_encode(['notice' => null]);
+}
+
+// 撤回消息：本人 2 分钟内可撤回；管理员/版主可撤回任意消息
+function handle_recall() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim($input['id'] ?? '');
+    if ($msg_id === '') { echo json_encode(['error' => '消息 ID 无效']); return; }
+
+    $messages = read_json('messages.json');
+    $target = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') === $msg_id) { $target = &$m; break; }
+    }
+    if (!$target) { echo json_encode(['error' => '消息不存在']); return; }
+
+    $user = $_SESSION['user'];
+    $is_self = (($target['user_id'] ?? '') === ($user['id'] ?? ''));
+    $is_admin = (($user['role'] ?? ROLE_USER) <= ROLE_MOD);
+
+    if (!$is_self && !$is_admin) {
+        echo json_encode(['error' => '只能撤回自己发送的消息']);
+        return;
+    }
+    if ($is_self && !$is_admin) {
+        $ts = intval($target['timestamp'] ?? 0);
+        if (time() - $ts > 120) { // 2 分钟
+            echo json_encode(['error' => '消息已超过 2 分钟，无法撤回']);
+            return;
+        }
+    }
+    if (($target['type'] ?? '') === 'system') {
+        echo json_encode(['error' => '系统消息不可撤回']);
+        return;
+    }
+
+    $target['recalled'] = true;
+    $target['content'] = '';
+    $target['recalled_by'] = $user['name'];
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id]);
+    unset($target);
+}
+
+// 转发图片/语音/文件到其它房间：把 uploads/images/voice/files 里的实体文件复制到目标目录，
+// 然后按 handle_send 一样的流程在目标房间落一条新消息。
+function handle_forward() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['msg_id'] ?? ''));
+    $to_room = trim((string)($input['room'] ?? ''));
+    if ($msg_id === '' || $to_room === '') { echo json_encode(['error' => '参数缺失']); return; }
+
+    $messages = read_json('messages.json');
+    $src = null;
+    foreach ($messages as $m) {
+        if (($m['id'] ?? '') === $msg_id) { $src = $m; break; }
+    }
+    if (!$src) { echo json_encode(['error' => '原消息不存在']); return; }
+    if (!in_array($src['type'] ?? '', ['image','voice','file'], true)) {
+        echo json_encode(['error' => '此类型不支持转发（请用文字/表情直接重发）']);
+        return;
+    }
+    if (!empty($src['recalled'])) { echo json_encode(['error' => '原消息已撤回']); return; }
+
+    // 定位源文件目录
+    $type = $src['type'];
+    $srcDir = ($type === 'image') ? CHAT_IMG_DIR : (($type === 'voice') ? VOICE_DIR : (__DIR__ . '/../uploads/files'));
+    if (!is_dir($srcDir)) mkdir($srcDir, 0755, true);
+    $name = basename((string)($src['content'] ?? ''));
+    if ($name === '') { echo json_encode(['error' => '原消息内容缺失']); return; }
+    $srcPath = $srcDir . '/' . $name;
+    if (!is_file($srcPath)) { echo json_encode(['error' => '原文件已不存在（可能已被清理）']); return; }
+
+    // 复制到目标目录（同名）；如果重名则加时间戳后缀
+    $newName = $name;
+    $dstPath = $srcDir . '/' . $newName;
+    if (file_exists($dstPath)) {
+        $ext = pathinfo($name, PATHINFO_EXTENSION);
+        $stem = pathinfo($name, PATHINFO_FILENAME);
+        $newName = $stem . '_' . date('His') . ($ext ? '.' . $ext : '');
+        $dstPath = $srcDir . '/' . $newName;
+    }
+    if (!@copy($srcPath, $dstPath)) { echo json_encode(['error' => '复制文件失败']); return; }
+
+    // 落新消息到目标房间
+    $user = $_SESSION['user'];
+    $forwardMeta = '↪ 转发自 ' . ($src['name'] ?? '匿名') . '：';
+    $new = [
+        'id'        => uniqid('m_', true),
+        'room'      => $to_room,
+        'user_id'   => $user['id'],
+        'name'      => $user['name'],
+        'avatar'    => $user['avatar'] ?? '',
+        'role'      => $user['role'] ?? ROLE_USER,
+        'type'      => $type,
+        'content'   => $newName,
+        'duration'  => $src['duration'] ?? '',
+        'size'      => $src['size'] ?? '',
+        'time'      => date('H:i'),
+        'timestamp' => time(),
+        'forwarded' => true,
+        'forward_tag' => $forwardMeta,
+    ];
+    $messages[] = $new;
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $new['id'], 'new_name' => $newName, 'room' => $to_room]);
+}
+
+// 在线心跳：记录用户最近活跃时间，用于判断在线状态
+function handle_heartbeat() {
+    require_login();
+    $user = $_SESSION['user'];
+    $online = read_json('online.json');
+    $online[$user['id']] = [
+        'name' => $user['name'],
+        'avatar' => $user['avatar'] ?? '',
+        'ts' => time()
+    ];
+    // 清理 5 分钟以上无心跳的会话（视为离线）
+    $cut = time() - 300;
+    foreach ($online as $k => $v) {
+        if (($v['ts'] ?? 0) < $cut) unset($online[$k]);
+    }
+    write_json('online.json', $online);
+    echo json_encode(['success' => true, 'server_time' => time()]);
+}
+
+// 在线用户列表（返回 5 分钟内心跳过的用户 id 列表）
+function handle_online_list() {
+    require_login();
+    $online = read_json('online.json');
+    $cut = time() - 300;
+    $ids = [];
+    foreach ($online as $uid => $v) {
+        if (($v['ts'] ?? 0) >= $cut) $ids[] = $uid;
+    }
+    echo json_encode(['online' => $ids, 'server_time' => time()]);
+}
+
+// 全局搜索消息（跨所有房间，按内容、昵称、房间名匹配）
+function handle_search_global() {
+    require_login();
+    $q = trim($_GET['q'] ?? '');
+    if (mb_strlen($q) < 1) { echo json_encode(['messages' => []]); return; }
+    $messages = read_json('messages.json');
+    $rooms = read_json('rooms.json');
+    $room_map = [];
+    foreach ($rooms as $r) $room_map[$r['id'] ?? ''] = $r['name'] ?? $r['id'] ?? '';
+    $result = [];
+    foreach ($messages as $m) {
+        $content = $m['content'] ?? '';
+        $name = $m['name'] ?? '';
+        if (mb_stripos($content, $q) !== false || mb_stripos($name, $q) !== false) {
+            $copy = $m;
+            $copy['room_name'] = $room_map[$m['room'] ?? ''] ?? $m['room'] ?? '';
+            $result[] = $copy;
+        }
+    }
+    $result = array_slice($result, -100);
+    echo json_encode(['messages' => $result, 'server_time' => time()]);
+}
+
+// ====== 已读回执 ======
+// 上报：user 在本房间已读到时间戳 ts 的消息
+function handle_read() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = $input['room'] ?? 'lobby';
+    $ts = intval($input['ts'] ?? 0);
+    if ($ts <= 0) { echo json_encode(['success' => true]); return; }
+    $uid = $_SESSION['user']['id'];
+    $reads = read_json('reads.json');
+    if (!isset($reads[$room])) $reads[$room] = [];
+    if ($ts > ($reads[$room][$uid] ?? 0)) $reads[$room][$uid] = $ts;
+    write_json('reads.json', $reads);
+    echo json_encode(['success' => true]);
+}
+
+// ====== 正在输入 ======
+function handle_typing() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = $input['room'] ?? 'lobby';
+    $on = intval($input['on'] ?? 0);
+    $uid = $_SESSION['user']['id'];
+    $typing = read_json('typing.json');
+    if (!isset($typing[$room])) $typing[$room] = [];
+    if ($on) {
+        $typing[$room][$uid] = time() + 4; // 4 秒有效期，前端需持续上报
+    } else {
+        unset($typing[$room][$uid]);
+    }
+    write_json('typing.json', $typing);
+    echo json_encode(['success' => true]);
+}
+function handle_typing_list() {
+    require_login();
+    $room = $_GET['room'] ?? 'lobby';
+    $typing = read_json('typing.json');
+    $now = time();
+    $out = [];
+    foreach (($typing[$room] ?? []) as $uid => $exp) {
+        if ($exp >= $now && $uid !== $_SESSION['user']['id']) $out[] = $uid;
+    }
+    echo json_encode(['typing' => $out, 'server_time' => $now]);
+}
+
+// 写入系统消息（群管理操作通知：禁言 / 移出 / 解除等）
+function append_system_msg($room, $content) {
+    $messages = read_json('messages.json');
+    $new_msg = [
+        'id' => 'sys_' . uniqid(),
+        'user_id' => 'system',
+        'name' => '系统',
+        'avatar' => '',
+        'role' => 0,
+        'room' => $room,
+        'type' => 'system',
+        'content' => $content,
+        'duration' => 0,
+        'time' => date('Y-m-d H:i:s'),
+        'timestamp' => time()
+    ];
+    $messages[] = $new_msg;
+    if ($room !== 'lobby') {
+        $room_msgs = array_filter($messages, function ($m) use ($room) { return $m['room'] === $room; });
+        if (count($room_msgs) > 100) {
+            $keep = array_slice($room_msgs, -100);
+            $keep_keys = [];
+            foreach ($keep as $k) $keep_keys[$k['id']] = true;
+            $messages = array_values(array_filter($messages, function ($m) use ($room, $keep_keys) {
+                return $m['room'] !== $room || isset($keep_keys[$m['id']]);
+            }));
+        }
+    } elseif (count($messages) > 2000) {
+        $messages = array_slice($messages, -2000);
+    }
+    write_json('messages.json', $messages);
+}
+
+// ====== 群管理：禁言 / 移出 ======
+// 禁言：minutes>0 临时禁言；minutes=0 永久；minutes<0 解除
+function handle_mute() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim($input['room'] ?? '');
+    $uid  = trim($input['uid'] ?? '');
+    $minutes = intval($input['minutes'] ?? 0);
+    if ($room === '' || $uid === '') { echo json_encode(['error' => '参数缺失']); return; }
+    if (!can_manage_room($room)) { echo json_encode(['error' => '仅管理员或群主可操作']); return; }
+    if ($uid === $_SESSION['user']['id']) { echo json_encode(['error' => '不能对自己操作']); return; }
+    // 不能禁言管理员及以上
+    $target = get_user('id', $uid);
+    if ($target && ($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
+        echo json_encode(['error' => '不能禁言管理员']); return;
+    }
+    $mutes = read_json('mutes.json');
+    if (!isset($mutes[$room])) $mutes[$room] = [];
+    if ($minutes < 0) {
+        unset($mutes[$room][$uid]);
+    } else if ($minutes === 0) {
+        $mutes[$room][$uid] = PHP_INT_MAX; // 永久
+    } else {
+        $mutes[$room][$uid] = time() + $minutes * 60;
+    }
+    write_json('mutes.json', $mutes);
+    $tname = $target['name'] ?? $uid;
+    if ($minutes < 0) append_system_msg($room, "已解除 {$tname} 的禁言");
+    else if ($minutes === 0) append_system_msg($room, "{$tname} 已被永久禁言");
+    else append_system_msg($room, "{$tname} 已被禁言 {$minutes} 分钟");
+    echo json_encode(['success' => true, 'message' => $minutes < 0 ? '已解除禁言' : '已禁言']);
+}
+
+// 是否有权管理该房间：管理员及以上，或该房间的群主
+function can_manage_room($room) {
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    if ($role <= ROLE_ADMIN) return true; // 超管/管理
+    $rooms = read_json('rooms.json');
+    foreach ($rooms as $r) {
+        if (($r['id'] ?? '') === $room && ($r['owner_id'] ?? '') === ($_SESSION['user']['id'] ?? '')) return true;
+    }
+    return false;
+}
+
+// 移出房间：封禁该房间发言权限 30 天（公开房间无"加入列表"，以禁言封禁替代）
+function handle_kick() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim($input['room'] ?? '');
+    $uid  = trim($input['uid'] ?? '');
+    if ($room === '' || $room === 'lobby' || $uid === '') { echo json_encode(['error' => '不能移出大厅']); return; }
+    if ($uid === $_SESSION['user']['id']) { echo json_encode(['error' => '不能移出自己']); return; }
+    if (!can_manage_room($room)) { echo json_encode(['error' => '仅管理员或群主可操作']); return; }
+    $target = get_user('id', $uid);
+    if ($target && ($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
+        echo json_encode(['error' => '不能移出管理员']); return;
+    }
+    $mutes = read_json('mutes.json');
+    if (!isset($mutes[$room])) $mutes[$room] = [];
+    $mutes[$room][$uid] = time() + 30 * 86400;
+    write_json('mutes.json', $mutes);
+    append_system_msg($room, ($target['name'] ?? $uid) . " 已被移出房间（30 天内无法在此房间发言）");
+    echo json_encode(['success' => true, 'message' => '已将该成员移出房间（30 天内无法发言）']);
+}

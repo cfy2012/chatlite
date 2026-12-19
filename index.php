@@ -1,0 +1,1303 @@
+<?php
+require_once 'config.php';
+if (empty($_SESSION['user'])) { header('Location: login.php'); exit; }
+$user = $_SESSION['user'];
+$rooms = read_json('rooms.json');
+$roleNames = ['超级管理员','管理员','版主','VIP','用户','访客'];
+$roleName = $roleNames[$user['role']] ?? '用户';
+$isAdmin = ($user['role'] <= ROLE_ADMIN);
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>ChatLite · <?php echo htmlspecialchars($user['name']); ?></title>
+<link rel="stylesheet" href="assets/css/style.css?v=20260822i">
+<link rel="stylesheet" href="assets/css/app.css?v=20261213e">
+<link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
+<link rel="manifest" href="manifest.json?v=20260822h">
+<link rel="apple-touch-icon" href="assets/icons/icon-512.png?v=20260822h">
+<meta name="theme-color" content="#5a8cff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ChatLite">
+<meta name="application-name" content="ChatLite">
+<meta name="format-detection" content="telephone=no">
+<meta name="msapplication-TileColor" content="#5a8cff">
+<meta name="msapplication-TileImage" content="assets/logo.jpg?v=20260822i">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20260822i">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20260822i">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20260822i">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20260822i">
+<link rel="apple-touch-icon" sizes="152x152" href="assets/logo.jpg?v=20260822i">
+<link rel="apple-touch-icon" sizes="167x167" href="assets/logo.jpg?v=20260822i">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/logo.jpg?v=20260822i">
+<style>
+/* ===== 基础重置 ===== */
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'PingFang SC','Microsoft YaHei',sans-serif;-webkit-font-smoothing:antialiased}
+body{overflow:hidden;color:var(--text-primary);background:var(--page-bg)}
+button{font-family:inherit;cursor:pointer;border:none;background:none;color:inherit;padding:0}
+input,textarea,select{font-family:inherit}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.28)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ===== 顶部 PWA 横幅 ===== */
+.pwa-banner{position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:200;display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:var(--shadow-lg);font-size:13px;color:var(--text-primary);max-width:92vw}
+.pwa-banner button{padding:5px 12px;border-radius:8px;background:var(--accent);color:#fff;font-weight:600;font-size:12px}
+.pwa-banner .ghost{background:transparent;color:var(--text-secondary);border:1px solid var(--border)}
+.pwa-banner .close{background:transparent;color:var(--text-secondary);padding:0 6px;font-size:16px}
+
+/* ===== 总体三栏布局 ===== */
+.app{display:grid;grid-template-columns:280px 1fr;height:100vh;height:100dvh;width:100vw;width:100dvw}
+.app.with-drawer{grid-template-columns:280px 1fr 380px}
+
+/* ===== 侧栏 ===== */
+.sidebar{background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-right:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;overflow:hidden}
+.brand{padding:18px 18px 14px;display:flex;align-items:center;gap:12px;border-bottom:1px solid rgba(255,255,255,.12)}
+.brand-logo{width:38px;height:38px;border-radius:11px;background:var(--page-bg);display:flex;align-items:center;justify-content:center;flex-shrink:0;overflow:hidden}
+.brand-logo img{width:100%;height:100%;object-fit:cover}
+.brand-text{display:flex;flex-direction:column;min-width:0}
+.brand-name{font-weight:700;font-size:16px;color:var(--text-primary);line-height:1.1}
+.brand-sub{font-size:11px;color:var(--text-secondary);margin-top:2px;letter-spacing:.3px}
+
+.search{padding:12px 16px 8px}
+.search-inner{display:flex;align-items:center;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:8px 12px;transition:border .15s}
+.search-inner:focus-within{border-color:var(--accent)}
+.search-inner svg{width:14px;height:14px;color:var(--text-secondary);flex-shrink:0}
+.search-inner input{flex:1;background:transparent;border:none;outline:none;color:var(--text-primary);font-size:13px;min-width:0}
+.search-inner input::placeholder{color:var(--text-secondary)}
+
+.actions{display:flex;gap:8px;padding:4px 16px 12px}
+.actions button{flex:1;padding:8px 0;border-radius:10px;font-size:12.5px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:5px;transition:transform .12s,opacity .15s}
+.actions button:active{transform:scale(.96)}
+.btn-create{background:var(--accent);color:#fff}
+.btn-join{background:var(--bg);border:1px solid var(--border);color:var(--text-primary)}
+.btn-create:hover{filter:brightness(1.08)}
+.btn-join:hover{background:var(--bg-hover)}
+
+.panel-section{padding:6px 14px 6px;font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:1.5px;text-transform:uppercase;display:flex;align-items:center;justify-content:space-between}
+.panel-section .count-pill{background:var(--accent-light);color:var(--accent);padding:1px 8px;border-radius:10px;font-size:11px;letter-spacing:0}
+
+.room-list{flex:1;overflow-y:auto;padding:0 8px 8px}
+.sidebar-tabs{display:flex;border-bottom:1px solid var(--border);background:rgba(0,0,0,.04)}
+.sidebar-tab{flex:1;padding:10px 4px 8px;text-align:center;font-size:11.5px;font-weight:600;color:var(--text-secondary);cursor:pointer;border-bottom:2px solid transparent;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:4px}
+.sidebar-tab.active{color:var(--accent);border-bottom-color:var(--accent);background:rgba(255,255,255,.06)}
+.sidebar-tab:hover:not(.active){color:var(--text-primary);background:rgba(255,255,255,.04)}
+.sidebar-pane{display:none;flex:1;flex-direction:column;overflow:hidden}
+.sidebar-pane.active{display:flex}
+.room-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:12px;cursor:pointer;transition:background .15s;margin-bottom:2px;position:relative}
+.room-item:hover{background:var(--bg-hover)}
+.room-item.active{background:var(--accent-light)}
+.room-item.active .room-icon{box-shadow:0 0 0 2px var(--accent)}
+.room-icon{width:42px;height:42px;border-radius:11px;background:var(--page-bg);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0;position:relative;overflow:hidden}
+.room-icon .lock{position:absolute;bottom:-2px;right:-2px;background:var(--danger);color:#fff;font-size:10px;width:16px;height:16px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg-card)}
+.room-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.room-name{font-size:14px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.room-sub{font-size:11.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px;flex-shrink:0}
+.room-badge{font-size:10px;background:var(--accent);color:#fff;padding:2px 7px;border-radius:10px;font-weight:600;min-width:20px;text-align:center}
+.room-online{font-size:10.5px;color:var(--text-secondary);display:flex;align-items:center;gap:3px}
+.room-online::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--success)}
+
+.sidebar-footer{padding:10px 12px;border-top:1px solid rgba(255,255,255,.12);display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.06)}
+.sidebar-footer .me{display:flex;align-items:center;gap:10px;flex:1;min-width:0;cursor:pointer;border-radius:10px;padding:4px;transition:background .15s}
+.sidebar-footer .me:hover{background:var(--bg-hover)}
+.me-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0;overflow:hidden}
+.me-avatar img{width:100%;height:100%;object-fit:cover}
+.me-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.me-name{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.me-code{font-size:10.5px;color:var(--text-secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-family:'SF Mono',Consolas,monospace}
+.me-icon{padding:8px;color:var(--text-secondary);border-radius:10px;transition:background .15s,color .15s}
+.me-icon:hover{background:var(--bg-hover);color:var(--accent)}
+.me-icon svg{width:18px;height:18px}
+.sidebar-gh{width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);flex-shrink:0;transition:background .15s,color .15s}
+.sidebar-gh:hover{background:var(--bg-hover);color:var(--text-primary)}
+.sidebar-gh svg{width:19px;height:19px;fill:currentColor}
+
+/* ===== 主区 ===== */
+.main{display:flex;flex-direction:column;min-width:0;background:transparent;position:relative;overflow:hidden}
+.chat-header{padding:14px 24px;background:var(--glass-bg);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);border-bottom:1px solid rgba(255,255,255,.15);display:flex;align-items:center;gap:14px;flex-shrink:0}
+.room-info{display:flex;align-items:center;gap:12px;flex:1;min-width:0}
+.room-info .room-icon{width:42px;height:42px;font-size:20px}
+.room-titles{display:flex;flex-direction:column;min-width:0;gap:2px}
+.room-titles .title{font-size:15px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.room-titles .subtitle{font-size:11.5px;color:var(--text-secondary);letter-spacing:.4px;text-transform:uppercase;font-weight:500}
+.room-actions{display:flex;gap:4px;align-items:center}
+.icon-btn{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:all .15s}
+.icon-btn:hover{background:var(--bg-hover);color:var(--accent)}
+.icon-btn.active{background:var(--accent-light);color:var(--accent)}
+.icon-btn svg{width:18px;height:18px}
+.icon-btn.divider{position:relative;margin-left:6px}
+.icon-btn.divider::before{content:"";position:absolute;left:-5px;top:25%;height:50%;width:1px;background:var(--border)}
+
+.messages{flex:1;overflow-y:auto;padding:20px 28px;display:flex;flex-direction:column;gap:14px;scroll-behavior:smooth}
+.msg-row{display:flex;gap:11px;max-width:78%;animation:msgIn .25s ease}
+.msg-row.self{flex-direction:row-reverse;align-self:flex-end}
+.msg-avatar{width:38px;height:38px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:15px;flex-shrink:0;overflow:hidden;align-self:flex-end;position:relative}
+.msg-avatar img{width:100%;height:100%;object-fit:cover}
+.msg-online{position:absolute;bottom:0;right:0;width:11px;height:11px;border-radius:50%;background:var(--success);border:2px solid var(--bg-card);display:none}
+.msg-row .msg-body{display:flex;flex-direction:column;gap:4px;min-width:0;max-width:100%}
+.msg-row.self .msg-body{align-items:flex-end}
+.msg-meta{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--text-secondary);padding:0 4px}
+.msg-row.self .msg-meta{flex-direction:row-reverse}
+.msg-name{font-weight:600;color:var(--text-primary);font-size:13px}
+.msg-time{font-variant-numeric:tabular-nums}
+.msg-bubble{background:rgba(255,255,255,.85);padding:10px 14px;border-radius:18px;font-size:14px;line-height:1.55;word-break:break-word;border:1px solid rgba(255,255,255,.6);position:relative;max-width:100%;white-space:pre-wrap;color:var(--text-primary);box-shadow:0 2px 8px rgba(15,23,42,.06);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.msg-bubble.bubble-image{padding:4px;background:transparent;border:none;box-shadow:none}
+.msg-bubble.bubble-image img{max-width:280px;max-height:320px;border-radius:10px;display:block;cursor:zoom-in}
+.voice-wrap{display:inline-flex;align-items:center;gap:8px}
+.voice-wrap audio{height:34px;max-width:200px}
+.voice-dur{font-size:11px;opacity:.75;white-space:nowrap}
+.msg-row.self .msg-bubble{background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(99,102,241,.25)}
+.msg-bubble.tail-left::before{content:"";position:absolute;left:-6px;bottom:6px;width:12px;height:12px;background:inherit;border-left:1px solid rgba(255,255,255,.6);border-bottom:1px solid rgba(255,255,255,.6);border-bottom-left-radius:11px;transform:rotate(45deg)}
+.msg-row.self .msg-bubble::after{content:"";position:absolute;right:-6px;bottom:6px;width:12px;height:12px;background:inherit;border-bottom-right-radius:11px;transform:rotate(45deg)}
+
+@keyframes msgIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* 系统消息 */
+.system-msg{align-self:center;display:flex;align-items:center;gap:8px;padding:5px 14px;border-radius:14px;background:var(--bg);font-size:12px;color:var(--text-secondary);border:1px dashed var(--border)}
+
+/* 角色徽章 */
+.role-badge{font-size:9.5px;padding:2px 7px;border-radius:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase}
+.role-0{background:linear-gradient(135deg,#e84393,#fd79a8);color:#fff}
+.role-1{background:linear-gradient(135deg,#ff4757,#ff6b81);color:#fff}
+.role-2{background:linear-gradient(135deg,#ffa502,#ff7f50);color:#fff}
+.role-3{background:linear-gradient(135deg,#7bed9f,#2ed573);color:#1e272e}
+.role-4{background:rgba(255,255,255,.15);color:var(--text-secondary)}
+.role-5{background:rgba(255,255,255,.1);color:var(--text-secondary)}
+
+/* ===== 输入区 ===== */
+.input-area{padding:12px 24px 16px;background:var(--glass-bg);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);border-top:1px solid rgba(255,255,255,.15);flex-shrink:0}
+.input-toolbar{display:flex;align-items:center;gap:4px;margin-bottom:6px;padding:0 4px}
+.input-toolbar .icon-btn{width:34px;height:34px;border-radius:9px}
+.input-row{display:flex;gap:10px;align-items:flex-end}
+.input-row textarea{flex:1;padding:11px 16px;border:1px solid var(--border);border-radius:14px;font-size:14px;background:var(--bg);color:var(--text-primary);resize:none;max-height:140px;min-height:44px;line-height:1.5;outline:none;transition:border .15s,box-shadow .15s;font-family:inherit}
+.input-row textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.send-btn{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-light,#22d3ee));display:flex;align-items:center;justify-content:center;color:#fff;flex-shrink:0;transition:transform .12s,opacity .15s,filter .15s}
+.send-btn:hover{filter:brightness(1.1)}
+.send-btn:active{transform:scale(.94)}
+.send-btn:disabled{opacity:.4;cursor:not-allowed;filter:grayscale(.5)}
+.send-btn svg{width:20px;height:20px}
+
+/* ===== 抽屉（设置/好友） ===== */
+.drawer{background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border-left:1px solid rgba(255,255,255,.18);display:flex;flex-direction:column;overflow:hidden;animation:drawerIn .25s ease}
+@keyframes drawerIn{from{transform:translateX(20px);opacity:0}to{transform:translateX(0);opacity:1}}
+.drawer-header{padding:18px 20px 14px;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;justify-content:space-between}
+.drawer-title{font-size:17px;font-weight:700;color:var(--text-primary);display:flex;align-items:center;gap:10px}
+.drawer-close{padding:6px;border-radius:8px;color:var(--text-secondary);transition:background .15s}
+.drawer-close:hover{background:var(--bg-hover);color:var(--text-primary)}
+.drawer-tabs{display:flex;padding:0 16px;border-bottom:1px solid var(--border)}
+.drawer-tab{flex:1;padding:10px;text-align:center;font-size:13px;font-weight:600;color:var(--text-secondary);border-bottom:2px solid transparent;transition:all .15s;cursor:pointer}
+.drawer-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+.drawer-body{flex:1;overflow-y:auto;padding:18px 20px}
+
+/* 我的资料 */
+.me-hero{display:flex;flex-direction:column;align-items:center;gap:10px;padding:8px 0 18px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.me-avatar-lg{width:84px;height:84px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:32px;position:relative;overflow:hidden;cursor:pointer}
+.me-avatar-lg img{width:100%;height:100%;object-fit:cover}
+.me-avatar-lg .upload-hint{position:absolute;inset:0;background:rgba(0,0,0,.45);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .15s}
+.me-avatar-lg:hover .upload-hint{opacity:1}
+.me-name-lg{font-size:18px;font-weight:700;color:var(--text-primary)}
+.me-meta{font-size:11.5px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace;text-align:center;line-height:1.6}
+.section-title{font-size:11px;font-weight:700;color:var(--text-secondary);letter-spacing:1.5px;text-transform:uppercase;margin:14px 0 8px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:12px;color:var(--text-secondary);font-weight:600}
+.field input,.field textarea{padding:9px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:13px;outline:none;transition:border .15s;font-family:inherit}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:60px;line-height:1.5}
+
+.toggle-row{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border);cursor:pointer}
+.toggle-row:last-child{border-bottom:none}
+.toggle-row .label-main{font-size:13.5px;color:var(--text-primary);font-weight:500}
+.toggle-row .label-sub{font-size:11px;color:var(--text-secondary);margin-top:2px}
+.toggle{position:relative;width:40px;height:22px;background:var(--bg);border-radius:11px;border:1px solid var(--border);transition:background .2s;cursor:pointer;flex-shrink:0}
+.toggle::after{content:"";position:absolute;top:1px;left:1px;width:18px;height:18px;background:#fff;border-radius:50%;transition:transform .2s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.toggle.on{background:var(--accent)}
+.toggle.on::after{transform:translateX(18px)}
+
+.seg{display:flex;gap:0;border:1px solid var(--border);border-radius:10px;overflow:hidden;margin-top:6px}
+.seg button{flex:1;padding:8px 4px;font-size:12px;color:var(--text-secondary);background:var(--bg);border-right:1px solid var(--border);transition:all .15s}
+.seg button:last-child{border-right:none}
+.seg button.active{background:var(--accent);color:#fff;font-weight:600}
+
+.logout-btn{width:100%;margin-top:18px;padding:12px;border-radius:11px;background:rgba(255,71,87,.12);color:var(--danger);font-size:14px;font-weight:600;border:1px solid rgba(255,71,87,.3);transition:all .15s}
+.logout-btn:hover{background:rgba(255,71,87,.22)}
+
+/* 好友 tab */
+.friend-list{display:flex;flex-direction:column;gap:6px}
+.friend-row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;background:var(--bg);transition:background .15s}
+.friend-row:hover{background:var(--bg-hover)}
+.friend-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0}
+.friend-info{flex:1;min-width:0;display:flex;flex-direction:column}
+.friend-name{font-size:13px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.friend-code{font-size:10.5px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace}
+.friend-actions{display:flex;gap:5px}
+.friend-actions button{padding:5px 10px;border-radius:8px;font-size:11.5px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary)}
+.friend-actions .remove{color:var(--danger);border-color:rgba(255,71,87,.35)}
+.empty-hint{text-align:center;color:var(--text-secondary);font-size:12.5px;padding:24px 0}
+
+/* ===== 模态框 ===== */
+.modal-overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;z-index:1000;padding:20px;opacity:0;pointer-events:none;transition:opacity .2s}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal-box{background:var(--glass-bg);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);border:1px solid rgba(255,255,255,.3);border-radius:22px;padding:24px;width:100%;max-width:440px;box-shadow:var(--shadow-lg);transform:scale(.95);transition:transform .2s;color:var(--text-primary)}
+.modal-overlay.show .modal-box{transform:scale(1)}
+.modal-box h3{margin:0 0 16px;font-size:17px;font-weight:700;display:flex;align-items:center;gap:9px}
+.modal-box .form-group{margin-bottom:14px}
+.modal-box label{display:block;margin-bottom:6px;font-size:12.5px;font-weight:600;color:var(--text-secondary)}
+.modal-box input,.modal-box textarea,.modal-box select{width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box;font-family:inherit}
+.modal-box input:focus,.modal-box textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-light)}
+.modal-box .btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.modal-box .btn-cancel{padding:9px 18px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-weight:600}
+.modal-box .btn-confirm{padding:9px 18px;border:none;border-radius:10px;background:var(--accent);color:#fff;font-weight:600}
+.modal-box .btn-danger{background:var(--danger);color:#fff}
+
+/* 表情选择器 */
+/* 表情选择器 - 固定在输入区上方居中浮起 */
+.emoji-pop{position:fixed;background:var(--glass-bg);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:10px;box-shadow:var(--shadow-lg);display:grid;grid-template-columns:repeat(8,1fr);gap:4px;max-width:340px;z-index:500}
+.emoji-pop button{padding:6px;border-radius:8px;font-size:22px;line-height:1;transition:background .12s,transform .12s}
+.emoji-pop button:hover{background:var(--accent-light);transform:scale(1.15)}
+@media (max-width:880px){
+  .emoji-pop{grid-template-columns:repeat(6,1fr);max-width:92vw;padding:8px;gap:3px}
+  .emoji-pop button{font-size:20px;padding:5px}
+}
+
+/* 群详情 */
+.room-detail-hero{display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 0 16px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.room-detail-hero .room-icon{width:64px;height:64px;font-size:30px;border-radius:18px}
+.room-detail-hero .name{font-size:17px;font-weight:700}
+.room-detail-hero .desc{font-size:12.5px;color:var(--text-secondary);text-align:center;line-height:1.5;max-width:300px}
+.member-list{display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto}
+.member-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:var(--bg)}
+.member-avatar{width:36px;height:36px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:14px;flex-shrink:0}
+
+/* 导出 */
+.export-card{display:flex;flex-direction:column;gap:14px}
+.export-tip{padding:12px;border-radius:11px;background:rgba(255,166,2,.12);border:1px solid rgba(255,166,2,.3);font-size:12.5px;color:var(--text-primary);line-height:1.55}
+.export-tip b{color:#ffa502}
+.export-btn{padding:14px;border-radius:12px;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;border:none;color:#fff}
+.export-current{background:var(--accent)}
+.export-all{background:rgba(255,255,255,.1);border:1px solid var(--border);color:var(--text-primary)}
+
+/* 危险操作提示 */
+.danger-card{padding:14px;border-radius:11px;background:rgba(255,71,87,.1);border:1px solid rgba(255,71,87,.35);font-size:13px;line-height:1.6;color:var(--text-primary);margin-bottom:14px}
+.danger-card b{color:var(--danger)}
+
+/* Empty state */
+.empty-state{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text-secondary);gap:10px;padding:40px}
+.empty-state .emoji{font-size:48px;opacity:.7}
+.empty-state .hint{font-size:13px}
+
+/* Toast */
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--glass-bg);backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,.3);padding:10px 18px;border-radius:12px;font-size:13px;color:var(--text-primary);box-shadow:var(--shadow-lg);opacity:0;transition:all .25s;pointer-events:none;z-index:2000}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* 响应式 */
+@media (max-width: 880px){
+  .app,.app.with-drawer{grid-template-columns:1fr;height:100dvh;height:100vh}
+  /* 移动端：未选房间时侧栏占满整个视口（避免下半屏露出 body 绿色背景"下巴"） */
+  body:not(.mobile-room-selected) .sidebar{
+    display:flex;position:relative;border-right:none;border-bottom:1px solid rgba(255,255,255,.15);
+    height:100dvh;height:100vh;max-height:none;overflow-y:auto;-webkit-overflow-scrolling:touch
+  }
+  .sidebar-footer{position:sticky;bottom:0;background:var(--glass-bg)}
+  .chat-header{padding:10px 12px;min-height:54px}
+  .chat-header h2{font-size:16px}
+  .messages{padding:12px 14px;gap:12px}
+  .input-area{padding:8px 10px 10px}
+  .icon-btn,.icon-btn.divider{display:flex;width:42px;height:42px;min-width:42px;min-height:42px}
+  .send-btn{width:42px;height:42px;min-width:42px;min-height:42px}
+  .drawer{position:fixed;right:0;top:0;bottom:0;width:90vw;max-width:380px;z-index:100;box-shadow:var(--shadow-lg)}
+  /* 移动端选中房间后切换 */
+  body.mobile-room-selected .sidebar{display:none}
+  body.mobile-room-selected .main{display:flex;height:100dvh;height:100vh}
+  body:not(.mobile-room-selected) .main{display:none}
+  body.mobile-room-selected .mobile-back{display:flex !important}
+  .msg-bubble.bubble-image img{max-width:200px;max-height:240px}
+  /* 防止 iOS 双击放大、橡皮筋 */
+  html{ touch-action:manipulation; -webkit-text-size-adjust:100% }
+  body{ overscroll-behavior-y:contain }
+}
+/* PWA 安装提示横幅：移动端顶部留出空间 */
+@media (max-width: 880px){
+  .pwa-banner{max-width:90vw;font-size:12px;padding:8px 12px}
+}
+
+/* ===== 撤回 / @提醒 ===== */
+.msg-recall{font-size:11px;color:var(--danger);cursor:pointer;margin-left:6px;opacity:.75}
+.msg-recall:hover{opacity:1;text-decoration:underline}
+.system-msg.recalled{color:var(--text-secondary);font-style:italic;font-size:12px}
+.msg-bubble.mentioned{box-shadow:0 0 0 2px var(--accent);background:var(--accent-soft)}
+.mention{display:inline-block;padding:1px 8px;margin:0 2px;border-radius:10px;background:rgba(99,102,241,.18);color:var(--accent);font-weight:600;font-size:13px;line-height:1.4}
+.msg-row.self .msg-bubble .mention{background:rgba(255,255,255,.28);color:#fff;font-weight:700}
+
+/* ===== 个人资料卡 ===== */
+.profile-card{width:300px;max-width:90vw;text-align:center;padding:26px 22px}
+.profile-card-avatar{width:84px;height:84px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent-2));overflow:hidden}
+.profile-card-avatar img{width:100%;height:100%;object-fit:cover}
+.profile-card-name{font-size:19px;font-weight:700}
+.profile-card-code{font-size:12.5px;color:var(--text-secondary);margin-top:2px}
+.profile-status{display:inline-block;margin-top:8px;font-size:12.5px;padding:2px 10px;border-radius:20px}
+.profile-status.online{color:#16a34a;background:rgba(22,163,74,.12)}
+.profile-status.offline{color:var(--text-secondary);background:rgba(128,128,128,.12)}
+.profile-card-bio{margin:14px 0 18px;font-size:13.5px;color:var(--text-secondary);line-height:1.6;word-break:break-word}
+.profile-card .btn-primary,.profile-card .btn-cancel{width:100%;margin-top:8px}
+
+/* ===== 搜索结果 ===== */
+.search-row{display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap}
+.search-row input[type=text]{flex:1;min-width:160px}
+.search-results{max-height:300px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.search-item{padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)}
+.search-item .sr-meta{font-size:12px;color:var(--text-secondary);margin-bottom:3px}
+.search-item .sr-room{color:var(--accent);font-size:11.5px;margin-left:6px}
+.search-item .sr-content{font-size:13.5px;line-height:1.5;word-break:break-word}
+.search-empty{padding:20px;text-align:center;color:var(--text-secondary);font-size:13px}
+
+/* ===== @选人列表 ===== */
+.mention-list{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:6px}
+.mention-item{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;cursor:pointer;background:var(--bg)}
+.mention-item:hover{background:var(--accent-soft)}
+.mention-item .m-avatar{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600}
+
+/* ===== 正在输入 / 已读回执 ===== */
+.typing-indicator{font-size:12.5px;color:var(--text-secondary);padding:2px 4px 6px;margin-left:8px;min-height:16px;display:flex;align-items:center;gap:6px}
+.typing-indicator::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--accent);animation:typingBlink 1s infinite}
+@keyframes typingBlink{0%,100%{opacity:.3}50%{opacity:1}}
+.msg-receipt{font-size:11px;color:var(--text-secondary);margin-top:2px;text-align:right;opacity:.7}
+.msg-receipt.read{color:var(--accent)}
+
+/* ===== 聊天背景选择 ===== */
+.bg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px}
+.bg-swatch{height:46px;border-radius:10px;cursor:pointer;border:2px solid transparent;position:relative;overflow:hidden}
+.bg-swatch.active{border-color:var(--accent)}
+.bg-swatch span{position:absolute;right:3px;bottom:2px;font-size:11px;color:#fff;text-shadow:0 1px 2px rgba(0,0,0,.4)}
+.bg-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+
+/* ===== 成员管理按钮 ===== */
+.member-actions{display:flex;gap:6px;margin-top:6px}
+.mini-btn{font-size:11.5px;padding:3px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text);cursor:pointer}
+
+/* ===== 侧栏"应用"tab 入口 ===== */
+.app-link{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--border);text-decoration:none;color:var(--text-primary);transition:all .15s}
+.app-link:hover{background:var(--accent-soft);border-color:var(--accent);transform:translateX(2px)}
+.app-link .al-icon{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--glass-bg);flex-shrink:0}
+.app-link .al-info{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
+.app-link .al-info b{font-size:13.5px;font-weight:600}
+.app-link .al-info small{font-size:11.5px;color:var(--text-secondary)}
+.app-link .al-arrow{font-size:18px;color:var(--text-secondary);opacity:.5;flex-shrink:0}
+@media (max-width:880px){
+  .app-link{padding:10px}
+  .app-link .al-icon{width:34px;height:34px;font-size:20px}
+  .app-link .al-info b{font-size:13px}
+}
+
+/* ===== 房间设置按钮（侧栏房间项内） ===== */
+.room-settings-btn{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.08);display:none;align-items:center;justify-content:center;font-size:13px;cursor:pointer;border:none;color:var(--text-secondary);transition:all .15s}
+.room-settings-btn:hover{background:var(--accent);color:#fff}
+.room-item:hover .room-settings-btn{display:flex}
+@media (max-width:880px){.room-settings-btn{display:flex}}
+.mini-btn:hover{background:var(--accent-soft)}
+.mini-btn.danger{color:var(--danger);border-color:var(--danger)}
+.mini-btn.danger:hover{background:rgba(255,71,87,.12)}
+/* v=20260822g 新增 */
+.chat-bg-layer{position:absolute;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;transition:filter .2s}
+.chat-header,.input-area,.typing-indicator,.messages{position:relative;z-index:1}
+.avatar-popover{position:fixed;z-index:1500;width:240px;background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:14px;box-shadow:var(--shadow-lg);color:var(--text-primary);text-align:center;animation:popIn .15s ease}
+.avatar-popover .popover-avatar{width:56px;height:56px;border-radius:50%;margin:0 auto 8px;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;overflow:hidden}
+.avatar-popover .popover-avatar img{width:100%;height:100%;object-fit:cover}
+.avatar-popover .popover-name{font-size:14px;font-weight:700;margin-bottom:2px}
+.avatar-popover .popover-code{font-size:11px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace;margin-bottom:6px}
+.avatar-popover .popover-status{font-size:11.5px;margin-bottom:8px}
+.avatar-popover .popover-status.online{color:#22c55e}
+.avatar-popover .popover-status.offline{color:var(--text-secondary)}
+.avatar-popover .popover-bio{font-size:11.5px;color:var(--text-secondary);line-height:1.5;margin-bottom:10px;max-height:50px;overflow:hidden}
+.avatar-popover .popover-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.avatar-popover .popover-actions button{padding:6px 10px;border-radius:8px;font-size:11.5px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-primary)}
+.avatar-popover .popover-actions .primary{background:var(--accent);color:#fff;border-color:transparent}
+.avatar-popover .popover-actions .danger{color:var(--danger);border-color:rgba(255,71,87,.35)}
+@keyframes popIn{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+.bg-blur-row{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--text-secondary)}
+.bg-blur-row input[type=range]{flex:1;accent-color:var(--accent)}
+.owner-badge{display:inline-block;background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#fff;font-size:10px;padding:2px 6px;border-radius:6px;margin-left:4px;font-weight:700}
+.group-info-panel{background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:14px;font-size:12.5px;line-height:1.7}
+.group-info-panel .gi-row{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.group-info-panel .gi-label{color:var(--text-secondary);flex-shrink:0}
+.group-info-panel .gi-val{color:var(--text-primary);font-family:'SF Mono',Consolas,monospace;word-break:break-all;text-align:right}
+.group-info-panel .gi-input{flex:1;min-width:0;background:var(--bg-card);border:1px solid var(--border);border-radius:8px;padding:5px 8px;color:var(--text-primary);font-family:'SF Mono',Consolas,monospace;font-size:11px}
+.group-info-panel .gi-copy{cursor:pointer;color:var(--accent);font-size:11px;margin-left:4px}
+.muted-badge{display:inline-block;background:rgba(255,71,87,.15);color:var(--danger);font-size:9.5px;padding:1px 5px;border-radius:5px;margin-left:4px;font-weight:600}
+.local-avatar-hint{font-size:10.5px;color:var(--text-secondary);margin-top:6px;line-height:1.4}
+
+/* 语音通话 */
+.voice-call-modal{max-width:340px;text-align:center;color:var(--text-primary);padding:22px 22px 16px}
+.voice-call-header{padding-bottom:14px;border-bottom:1px dashed var(--border);margin-bottom:14px}
+.voice-call-avatar{width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 10px;animation:vcPulse 1.8s ease-in-out infinite}
+@keyframes vcPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 rgba(99,102,241,.45)}50%{transform:scale(1.05);box-shadow:0 0 0 14px rgba(99,102,241,0)}}
+.voice-call-name{font-size:16px;font-weight:700;margin-bottom:4px}
+.voice-call-status{font-size:12px;color:var(--text-secondary)}
+.voice-call-timer{font-size:13px;color:var(--accent);font-family:'SF Mono',Consolas,monospace;font-weight:600;margin-top:6px}
+.voice-call-body{min-height:70px;display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--text-secondary)}
+.voice-call-body .voice-call-hint{opacity:.85}
+.voice-call-controls{display:flex;gap:14px;justify-content:center;margin:18px 0 12px}
+.vc-btn{width:50px;height:50px;border-radius:50%;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:all .15s}
+.vc-btn svg{width:22px;height:22px}
+.vc-mic{background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border)}
+.vc-mic:hover{background:var(--accent-light);color:var(--accent)}
+.vc-mic.on{background:var(--accent);color:#fff;border-color:transparent;animation:vcPulse 1.6s infinite}
+.vc-mute{background:var(--bg-card);color:var(--text-primary);border:1px solid var(--border)}
+.vc-mute.muted{background:rgba(255,71,87,.15);color:var(--danger);border-color:rgba(255,71,87,.3)}
+.vc-end{background:var(--danger);color:#fff;transform:rotate(135deg)}
+.vc-end:hover{background:#e63946}
+.voice-call-note{font-size:10.5px;color:var(--text-secondary);line-height:1.4;background:var(--bg);border:1px dashed var(--border);border-radius:8px;padding:8px 10px}
+.voice-call-btn{color:var(--accent) !important}
+@media (max-width:880px){.voice-call-modal{max-width:92vw}}
+.vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
+.vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
+</style>
+</head>
+<body class="page-gradient">
+
+<!-- PWA 横幅 -->
+<div id="pwaBanner" class="pwa-banner" style="display:none">
+  <span id="pwaBannerText">新版本已就绪</span>
+  <button onclick="applyPwaUpdate()">立即更新</button>
+  <button class="ghost" onclick="dismissPwaBanner()">稍后</button>
+  <button class="close" onclick="dismissPwaBanner()">×</button>
+</div>
+<div id="pwaInstallBanner" class="pwa-banner" style="display:none">
+  <span id="installBannerText">把 ChatLite 装到桌面 🚀</span>
+  <button id="installBannerBtn" onclick="installPwaFromBanner()">立即安装</button>
+  <button class="ghost" onclick="dismissInstallBanner()">稍后</button>
+  <button class="close" onclick="dismissInstallBanner()">×</button>
+</div>
+
+<div class="app" id="appRoot">
+  <!-- ============ 左侧栏 ============ -->
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-logo"><img src="assets/logo.jpg?v=20260822i" alt="ChatLite"></div>
+      <div class="brand-text">
+        <div class="brand-name">ChatLite</div>
+        <div class="brand-sub"><?php echo htmlspecialchars($roleName); ?> · 清新聊天</div>
+      </div>
+    </div>
+
+    <div class="search">
+      <div class="search-inner">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+        <input type="text" placeholder="搜索会话" id="roomSearch">
+      </div>
+    </div>
+
+    <div class="actions">
+      <button class="btn-create" onclick="openCreateRoomModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><path d="M12 5v14M5 12h14"/></svg>
+        新建房间
+      </button>
+      <button class="btn-join" onclick="openJoinRoomModal()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 11h-6M19 8v6"/><circle cx="9" cy="7" r="4"/></svg>
+        加入房间
+      </button>
+    </div>
+
+    <div class="sidebar-tabs">
+      <div class="sidebar-tab active" data-pane="rooms" onclick="switchSidePane('rooms',this)">
+        <span>💬 房间</span>
+        <span class="count-pill" id="roomCount"><?php echo count($rooms); ?></span>
+      </div>
+      <div class="sidebar-tab" data-pane="notices" onclick="switchSidePane('notices',this)">
+        <span>🔔 通知</span>
+        <span class="count-pill" id="noticeUnreadCount" style="display:none">0</span>
+      </div>
+      <div class="sidebar-tab" data-pane="apps" onclick="switchSidePane('apps',this)">
+        <span>📇 应用</span>
+      </div>
+    </div>
+
+    <div class="sidebar-pane active" id="pane-rooms">
+      <div class="room-list" id="roomList">
+        <?php foreach ($rooms as $r):
+          $locked = !empty($r['password']);
+          $active = ($r['id'] === 'lobby');
+          $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
+        ?>
+        <div class="room-item <?php echo $active?'active':''; ?>"
+             data-room="<?php echo htmlspecialchars($r['id']); ?>"
+             data-locked="<?php echo $locked?'1':'0'; ?>"
+             data-name="<?php echo htmlspecialchars($r['name']); ?>"
+             data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
+             data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
+             data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
+             onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
+          <div class="room-icon"><?php echo $icon; ?><?php if($locked): ?><span class="lock">🔒</span><?php endif; ?></div>
+          <div class="room-body">
+            <div class="room-name"><?php echo htmlspecialchars($r['name']); ?></div>
+            <div class="room-sub"><?php echo $r['id']==='lobby'?'公开大厅 · 已加入':($locked?'加密房间 · 需密码':'PUBLIC · 已加入'); ?></div>
+          </div>
+          <div class="room-right">
+            <span class="room-badge"><?php echo max(1, rand(1,4)); ?></span>
+            <span class="room-online">在线</span>
+          </div>
+          <?php if($r['id']==='lobby' || !empty($r['owner_id'])): ?>
+          <button class="room-settings-btn" onclick="event.stopPropagation();location.href='room_settings.php?room=<?php echo htmlspecialchars($r['id']); ?>'" title="房间设置">⚙</button>
+          <?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+
+    <div class="sidebar-pane" id="pane-notices">
+      <div style="padding:8px 12px;display:flex;gap:6px;border-bottom:1px solid var(--border)">
+        <button class="btn-sm primary" style="flex:1" onclick="requestNotificationPermission()">🔔 开启桌面通知</button>
+      </div>
+      <div class="room-list" id="sideNoticeList">
+        <div class="empty-hint" style="padding:30px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>
+      </div>
+    </div>
+
+    <!-- 「应用」tab：独立页面入口（已合并验证/加好友等弹窗到独立页） -->
+    <div class="sidebar-pane" id="pane-apps">
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+        <button class="app-link" onclick="openAppView('moments')">
+          <span class="al-icon">🖼️</span>
+          <span class="al-info"><b>朋友圈</b><small>好友动态 · 点赞评论</small></span>
+          <span class="al-arrow">›</span>
+        </button>
+        <button class="app-link" onclick="openAppView('contacts')">
+          <span class="al-icon">👥</span>
+          <span class="al-info"><b>通讯录</b><small>好友 / 申请 / 发消息</small></span>
+          <span class="al-arrow">›</span>
+        </button>
+        <button class="app-link" onclick="openAppView('games')">
+          <span class="al-icon">🎮</span>
+          <span class="al-info"><b>游戏中心</b><small>GitHub Pages 开源游戏</small></span>
+          <span class="al-arrow">›</span>
+        </button>
+        <button class="app-link" onclick="openAppView('community')">
+          <span class="al-icon">🌐</span>
+          <span class="al-info"><b>社区广场</b><small>发布你的 GitHub Pages</small></span>
+          <span class="al-arrow">›</span>
+        </button>
+        <a href="favorites.html?v=20260822k" class="app-link" target="_blank">
+          <span class="al-icon">⭐</span>
+          <span class="al-info"><b>我的收藏</b><small>收藏的消息、文件、图片</small></span>
+          <span class="al-arrow">›</span>
+        </a>
+        <a href="room_settings.php?room=lobby" class="app-link" target="_blank">
+          <span class="al-icon">⚙️</span>
+          <span class="al-info"><b>大厅设置</b><small>背景、屏蔽、清空记录</small></span>
+          <span class="al-arrow">›</span>
+        </a>
+      </div>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="me" onclick="openDrawer('me')">
+        <?php
+          $me_avatar_src = '';
+          if (!empty($user['avatar'])) {
+            $me_avatar_src = (strpos($user['avatar'], 'preset_') === 0)
+              ? 'assets/avatars/' . $user['avatar']
+              : 'uploads/avatars/' . $user['avatar'];
+          }
+        ?>
+        <?php if ($me_avatar_src && file_exists(__DIR__ . '/' . $me_avatar_src)): ?>
+          <div class="me-avatar"><img src="<?php echo $me_avatar_src; ?>" alt=""></div>
+        <?php else: ?>
+          <div class="me-avatar" id="meAvatarFallback"><?php echo mb_substr($user['name'], 0, 1); ?></div>
+        <?php endif; ?>
+        <div class="me-info">
+          <div class="me-name"><?php echo htmlspecialchars($user['name']); ?></div>
+          <div class="me-code">ID: <?php echo htmlspecialchars($user['code']); ?></div>
+        </div>
+      </div>
+      <button class="me-icon" onclick="openDrawer('me');event.stopPropagation()" title="设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      </button>
+      <a class="sidebar-gh" href="<?php echo GITHUB_URL; ?>" target="_blank" rel="noopener" title="GitHub · @<?php echo GITHUB_USER; ?>">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      </a>
+    </div>
+  </aside>
+
+  <!-- ============ 主区 ============ -->
+  <main class="main">
+    <div class="chat-header">
+      <button class="icon-btn mobile-back" title="返回房间列表" onclick="backToRoomList()" style="display:none">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>
+      </button>
+      <div class="room-info">
+        <div class="room-icon" id="headerIcon">🏠</div>
+        <div class="room-titles">
+          <div class="title" id="currentRoomName">大厅</div>
+          <div class="subtitle" id="currentRoomSub">PUBLIC · 公开大厅</div>
+        </div>
+      </div>
+      <div class="room-actions">
+        <button class="icon-btn voice-call-btn" id="voiceCallBtn" title="语音通话" onclick="startVoiceCall()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </button>
+        <button class="icon-btn voice-call-btn" id="videoCallBtn" title="视频通话" onclick="startVideoCall()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+        </button>
+        <button class="icon-btn" title="搜索消息" onclick="openMessageSearch()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
+        </button>
+        <button class="icon-btn" title="固定" onclick="togglePin()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76V6.41a1 1 0 0 1 .7-.95 1 1 0 0 0 .7-.95V4M14 4v.51a1 1 0 0 0 .7.95 1 1 0 0 1 .7.95v4.35M15 12c-.83 1.33-2 2.6-3 4-1 1.5-1 4 0 5 1.5 1 5 1 5-1V12"/></svg>
+        </button>
+        <button class="icon-btn" title="主题" onclick="cycleTheme()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="13.5" cy="6.5" r=".5"/><circle cx="17.5" cy="10.5" r=".5"/><circle cx="8.5" cy="7.5" r=".5"/><circle cx="6.5" cy="12.5" r=".5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        </button>
+        <button class="icon-btn divider" title="群详情" onclick="openRoomDetail()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z"/></svg>
+        </button>
+        <button class="icon-btn" title="朋友圈" onclick="openAppView('moments')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14z"/><path d="M8 7h8M8 11h8M8 15h4"/></svg>
+        </button>
+        <button class="icon-btn" title="游戏中心" onclick="openAppView('games')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4m-2-2v4M15 11h.01M18 13h.01"/></svg>
+        </button>
+        <button class="icon-btn" title="通知" onclick="toggleMute()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        </button>
+        <button class="icon-btn" title="导出聊天记录" onclick="openExportModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></svg>
+        </button>
+        <button class="icon-btn" title="成员" onclick="openRoomDetail()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        </button>
+        <?php if ($isAdmin): ?>
+        <button class="icon-btn" title="管理后台" onclick="location.href='admin.php'">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+        <?php endif; ?>
+        <button class="icon-btn" title="退出" onclick="doLogout()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="chat-bg-layer" id="chatBgLayer"></div>
+    <div class="typing-indicator" id="typingIndicator" style="display:none"></div>
+    <div class="messages" id="messages">
+      <div class="empty-state">
+        <div class="emoji">💬</div>
+        <div>还没有消息，来发第一条吧～</div>
+        <div class="hint">按 Enter 发送 · Shift+Enter 换行</div>
+      </div>
+    </div>
+
+    <div class="input-area" style="position:relative">
+      <div class="input-toolbar">
+        <button class="icon-btn" title="表情" onclick="toggleEmoji()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+        </button>
+        <button class="icon-btn" title="发送图片" onclick="document.getElementById('imgUpload').click()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        </button>
+        <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadImage(this)">
+        <button class="icon-btn" title="附件">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+        </button>
+        <button class="icon-btn" id="voiceBtn" title="按住说话" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></svg>
+        </button>
+        <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+        </button>
+        <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+        </button>
+        <button class="icon-btn" id="searchBtn" title="搜索聊天记录" onclick="openSearchModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+        </button>
+      </div>
+      <div class="input-row">
+        <textarea id="msgInput" rows="1" placeholder="输入消息... (Enter 发送, Shift+Enter 换行)"></textarea>
+        <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ============ 右抽屉 ============ -->
+  <aside class="drawer" id="drawer" style="display:none">
+    <div class="drawer-header">
+      <div class="drawer-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        我的 ChatLite
+      </div>
+      <button class="drawer-close" onclick="closeDrawer()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" width="20" height="20"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="drawer-tabs">
+      <div class="drawer-tab active" data-tab="me" onclick="switchDrawerTab('me',this)">个人资料</div>
+      <div class="drawer-tab" data-tab="friends" onclick="switchDrawerTab('friends',this)">好友与申请</div>
+    </div>
+
+    <div class="drawer-body">
+      <!-- 个人资料 tab -->
+      <div class="drawer-pane" id="pane-me">
+        <div class="me-hero">
+          <div class="me-avatar-lg" onclick="document.getElementById('avatarUploadDrawer').click()">
+            <?php
+              $avatar_src = '';
+              if (!empty($user['avatar'])) {
+                $avatar_src = (strpos($user['avatar'], 'preset_') === 0)
+                  ? 'assets/avatars/' . $user['avatar']
+                  : 'uploads/avatars/' . $user['avatar'];
+              }
+            ?>
+            <?php if ($avatar_src && file_exists(__DIR__ . '/' . $avatar_src)): ?>
+              <img id="drawerAvatarImg" src="<?php echo $avatar_src; ?>" alt="">
+            <?php else: ?>
+              <span id="drawerAvatarFallback"><?php echo mb_substr($user['name'], 0, 1); ?></span>
+            <?php endif; ?>
+            <div class="upload-hint">点击上传/选择</div>
+          </div>
+          <input type="file" id="avatarUploadDrawer" accept="image/*" style="display:none" onchange="uploadAvatar(this)">
+          <div class="me-name-lg" id="drawerName"><?php echo htmlspecialchars($user['name']); ?></div>
+          <div class="me-meta">
+            好友号: <?php echo htmlspecialchars($user['code']); ?><br>
+            邮箱: <?php echo htmlspecialchars($user['email'] ?? '—'); ?>
+          </div>
+        </div>
+
+        <!-- 预设头像（可直接选用，不占服务器上传空间） -->
+        <div class="section-title">头像</div>
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px">
+          <div onclick="setPresetAvatar('')" title="默认（首字母）" style="width:46px;height:46px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:16px;cursor:pointer;border:2px solid transparent;<?php echo empty($user['avatar']) ? 'border-color:var(--accent)' : ''; ?>"><?php echo mb_substr($user['name'], 0, 1); ?></div>
+          <img src="assets/avatars/preset_bear.png" onclick="setPresetAvatar('preset_bear.png')" title="🐻 小熊" style="width:46px;height:46px;border-radius:50%;object-fit:cover;cursor:pointer;border:2px solid transparent;<?php echo $user['avatar'] === 'preset_bear.png' ? 'border-color:var(--accent)' : ''; ?>">
+        </div>
+
+        <!-- 本机图片(仅存浏览器 localStorage,不占服务器) -->
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+          <div onclick="document.getElementById('avatarLocalUpload').click()" title="本机图片(仅存你浏览器,不占服务器)" style="width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#a78bfa,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:20px;cursor:pointer;border:2px solid transparent">🖼️</div>
+          <input type="file" id="avatarLocalUpload" accept="image/*" style="display:none" onchange="uploadLocalAvatar(this)">
+          <div class="local-avatar-hint" style="flex:1;min-width:200px">本机图片：仅存在你的浏览器(localStorage)，不上传服务器。清除浏览器数据后会丢失。</div>
+        </div>
+
+        <div class="field">
+          <label>显示名称</label>
+          <input type="text" id="profileName" value="<?php echo htmlspecialchars($user['name']); ?>" maxlength="20">
+        </div>
+        <div class="field">
+          <label>个人简介</label>
+          <textarea id="profileBio" maxlength="120" placeholder="介绍一下自己..."></textarea>
+        </div>
+        <div class="field">
+          <label>QQ 号</label>
+          <input type="text" id="profileQQ" maxlength="15" placeholder="QQ 号（可选）">
+        </div>
+
+        <div class="section-title">🔑 修改密码</div>
+        <div class="field">
+          <label>当前密码</label>
+          <input type="password" id="pwdOld" maxlength="64" placeholder="输入当前密码" autocomplete="current-password">
+        </div>
+        <div class="field">
+          <label>新密码</label>
+          <input type="password" id="pwdNew" maxlength="64" placeholder="至少 4 个字符" autocomplete="new-password">
+        </div>
+        <div class="field">
+          <label>确认新密码</label>
+          <input type="password" id="pwdNew2" maxlength="64" placeholder="再输一遍新密码" autocomplete="new-password">
+        </div>
+        <button class="mini-btn" style="width:100%;padding:11px;margin-top:4px" onclick="changePassword()">修改密码</button>
+
+        <div class="section-title">主题</div>
+        <div class="bg-grid" id="themeGrid">
+          <div class="bg-swatch" data-theme="default" style="background:linear-gradient(135deg,#6366f1,#8b5cf6)" onclick="switchTheme('default');renderThemeActive()"><span>默认</span></div>
+          <div class="bg-swatch" data-theme="dark" style="background:linear-gradient(135deg,#1e293b,#0f172a)" onclick="switchTheme('dark');renderThemeActive()"><span>暗黑</span></div>
+          <div class="bg-swatch" data-theme="warm" style="background:linear-gradient(135deg,#f59e0b,#ef4444)" onclick="switchTheme('warm');renderThemeActive()"><span>暖阳</span></div>
+          <div class="bg-swatch" data-theme="nature" style="background:linear-gradient(135deg,#10b981,#059669)" onclick="switchTheme('nature');renderThemeActive()"><span>自然</span></div>
+          <div class="bg-swatch" data-theme="ocean" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)" onclick="switchTheme('ocean');renderThemeActive()"><span>海洋</span></div>
+          <div class="bg-swatch" data-theme="sunset" style="background:linear-gradient(135deg,#fb7185,#f43f5e)" onclick="switchTheme('sunset');renderThemeActive()"><span>日落</span></div>
+        </div>
+
+        <div class="section-title">聊天背景</div>
+        <div class="bg-grid" id="bgGrid">
+          <div class="bg-swatch" data-bg="none" style="background:var(--bg)" onclick="setChatBg('none')"><span>默认</span></div>
+          <div class="bg-swatch" data-bg="grad1" style="background:linear-gradient(135deg,#e0e7ff,#fce7f3)" onclick="setChatBg('grad1')"><span>淡紫</span></div>
+          <div class="bg-swatch" data-bg="grad2" style="background:linear-gradient(135deg,#d1fae5,#e0f2fe)" onclick="setChatBg('grad2')"><span>清新</span></div>
+          <div class="bg-swatch" data-bg="grad3" style="background:linear-gradient(135deg,#fef3c7,#ffe4e6)" onclick="setChatBg('grad3')"><span>暖黄</span></div>
+          <div class="bg-swatch" data-bg="dots" style="background:#f8fafc url('data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"20\" height=\"20\"><circle cx=\"3\" cy=\"3\" r=\"1.5\" fill=\"%23cbd5e1\"/></svg>')" onclick="setChatBg('dots')"><span>圆点</span></div>
+          <div class="bg-swatch" data-bg="bird" style="background:url('assets/backgrounds/bg_bird_pattern.jpg') center/cover" onclick="setChatBg('bird')"><span>小鸟</span></div>
+          <div class="bg-swatch" data-bg="custom" style="background:linear-gradient(135deg,#94a3b8,#64748b);display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px" onclick="document.getElementById('bgUpload').click()">＋自定义</div>
+        </div>
+        <input type="file" id="bgUpload" accept="image/*" style="display:none" onchange="uploadChatBg(this)">
+        <div class="bg-actions">
+          <button class="mini-btn" onclick="setChatBg('none')">恢复默认背景</button>
+        </div>
+        <div class="bg-blur-row">
+          <span>背景模糊</span>
+          <input type="range" id="bgBlurRange" min="0" max="10" step="1" value="0" oninput="setChatBgBlur(this.value)">
+          <span id="bgBlurVal" style="min-width:22px;text-align:right">0</span>
+        </div>
+
+        <div class="section-title">偏好设置</div>
+        <div class="toggle-row" onclick="togglePref('magnetic')">
+          <div>
+            <div class="label-main">磁流体暗效果</div>
+            <div class="label-sub">关闭后将使用纯色背景</div>
+          </div>
+          <div class="toggle" id="toggle-magnetic"></div>
+        </div>
+        <div class="toggle-row" onclick="togglePref('fastlogin')">
+          <div>
+            <div class="label-main">快捷登录设置</div>
+            <div class="label-sub">自动登录免输入密码</div>
+          </div>
+          <div class="toggle" id="toggle-fastlogin"></div>
+        </div>
+
+        <div class="section-title">安全等级</div>
+        <div class="seg" id="safetySeg">
+          <button data-level="easy" onclick="setSafety('easy',this)">便捷</button>
+          <button data-level="standard" class="active" onclick="setSafety('standard',this)">标准</button>
+          <button data-level="strict" onclick="setSafety('strict',this)">严格</button>
+        </div>
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:6px;line-height:1.5">
+          便捷不验证，标准滑块验证，严格滑块+邮箱双验证
+        </div>
+
+        <button class="logout-btn" onclick="doLogout()">🚪 退出登录</button>
+      </div>
+
+      <!-- 好友与申请 tab -->
+      <div class="drawer-pane" id="pane-friends" style="display:none">
+        <button class="add-btn" style="width:100%;justify-content:center;margin-bottom:14px" onclick="openAddFriendModal()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="14" height="14"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+          添加好友
+        </button>
+        <button class="add-btn" style="width:100%;justify-content:center;margin-bottom:14px;background:var(--bg);color:var(--text-primary);border:1px solid var(--border)" onclick="openAppView('contacts')">
+          👥 打开通讯录
+        </button>
+
+        <div class="section-title">我的好友 <span id="friendCount" style="font-size:11px;color:var(--accent);text-transform:none;letter-spacing:0;margin-left:4px">0</span></div>
+        <div class="friend-list" id="friendList"></div>
+
+        <div class="section-title">收到的申请 <span id="recvCount" style="font-size:11px;color:var(--accent);text-transform:none;letter-spacing:0;margin-left:4px">0</span></div>
+        <div class="friend-list" id="recvList"></div>
+
+        <div class="section-title">已发送的申请 <span id="sentCount" style="font-size:11px;color:var(--accent);text-transform:none;letter-spacing:0;margin-left:4px">0</span></div>
+        <div class="friend-list" id="sentList"></div>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- ============ 微信式底部导航（移动端） ============ -->
+<nav class="tabbar" id="tabbar" aria-label="主导航">
+  <button class="tabbar-btn active" data-tab="chat" onclick="appSwitchTab('chat')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+    <span>消息</span>
+  </button>
+  <button class="tabbar-btn" data-tab="contacts" onclick="appSwitchTab('contacts')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+    <span>通讯录</span>
+  </button>
+  <button class="tabbar-btn" data-tab="discover" onclick="appSwitchTab('discover')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg>
+    <span>发现</span>
+  </button>
+  <button class="tabbar-btn" data-tab="me" onclick="appSwitchTab('me')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <span>我</span>
+  </button>
+</nav>
+
+<!-- ============ 社交视图层（朋友圈 / 发现 / 通讯录 / 我 / 游戏 / 社区） ============ -->
+<div class="view-layer" id="viewLayer" hidden>
+  <div class="view-head" id="viewHead"></div>
+  <div class="view-body" id="viewBody"></div>
+</div>
+
+<!-- ============ 游戏运行层 ============ -->
+<div class="game-overlay" id="gameOverlay" hidden>
+  <div class="game-bar">
+    <button onclick="closeGameOverlay()" title="关闭游戏">✕</button>
+    <div class="gb-title" id="gameTitle">游戏</div>
+    <button onclick="reloadGame()" title="重新加载">↻</button>
+    <button onclick="toggleGameFullscreen()" title="全屏">⛶</button>
+    <a id="gameRepoLink" href="#" target="_blank" rel="noopener" title="查看源码" style="display:none">源</a>
+    <a id="gameOpenLink" href="#" target="_blank" rel="noopener" title="新窗口打开">↗</a>
+  </div>
+  <div class="game-frame-wrap">
+    <div class="game-loading" id="gameLoading">
+      <div class="spinner"></div>
+      <span>正在加载游戏…</span>
+      <span style="font-size:11px;opacity:.7">打不开就点右上角 ↗ 新窗口运行</span>
+    </div>
+    <iframe id="gameFrame" src="about:blank" allow="fullscreen; autoplay; gamepad; clipboard-write" referrerpolicy="no-referrer" title="游戏画面"></iframe>
+  </div>
+</div>
+
+<!-- ============ GitHub 小猫入口 ============ -->
+<a class="github-cat" href="<?php echo GITHUB_URL; ?>" target="_blank" rel="noopener" title="GitHub 开源主页">
+  <span class="gh-tip">GitHub · @<?php echo GITHUB_USER; ?></span>
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+</a>
+
+<!-- 添加好友弹窗 -->
+<div class="modal-overlay" id="addFriendModal">
+  <div class="modal-box" style="max-width:420px">
+    <h3>👥 添加好友</h3>
+    <div style="position:relative;margin-bottom:10px">
+      <input type="text" id="addFriendSearch" placeholder="搜索好友号或昵称…" maxlength="20"
+             style="width:100%;padding:11px 13px 11px 38px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box"
+             oninput="searchAddFriend()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" width="16" height="16" style="position:absolute;left:12px;top:50%;transform:translateY(-50%)"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+    </div>
+    <div class="hint-line" style="margin-bottom:8px">以下为当前可添加的用户（已是好友的不会显示）</div>
+    <div id="addFriendList" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px"></div>
+    <div class="btn-row" style="margin-top:14px">
+      <button class="btn-cancel" onclick="closeModal('addFriendModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- 联机对战邀请弹窗 -->
+<div class="modal-overlay" id="inviteModal">
+  <div class="modal-box">
+    <h3>⚔️ 发起联机对战</h3>
+    <div class="form-group">
+      <label>选择对手（好友）</label>
+      <select id="inviteFriendSel" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box"><option value="">加载中…</option></select>
+    </div>
+    <div class="form-group">
+      <label>游戏类型</label>
+      <select id="inviteTypeSel" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box">
+        <option value="gomoku">五子棋</option>
+        <option value="reversi">黑白棋</option>
+        <option value="chess">国际象棋</option>
+      </select>
+    </div>
+    <div class="hint-line">对方同意后自动开局，双方轮流落子</div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('inviteModal')">取消</button>
+      <button class="btn-confirm" onclick="sendInvite()">发送邀请</button>
+    </div>
+  </div>
+</div>
+
+<!-- 收到的对战邀请弹窗 -->
+<div class="modal-overlay" id="inviteInModal">
+  <div class="modal-box">
+    <h3>⚔️ 对战邀请</h3>
+    <p id="inviteInText" style="font-size:14px;color:var(--text-primary);line-height:1.6;margin:0 0 8px">收到对战邀请</p>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="declineInvite()">拒绝</button>
+      <button class="btn-confirm" onclick="acceptInvite()">同意开战</button>
+    </div>
+  </div>
+</div>
+
+<!-- 联机对局视图 -->
+<div class="modal-overlay" id="onlineGameModal">
+  <div class="modal-box" style="max-width:520px">
+    <h3>⚔️ <span id="ogTitle">联机对局</span></h3>
+    <div id="ogStage" style="display:flex;justify-content:center;min-height:120px"></div>
+    <div id="ogStatus" style="font-size:13px;color:var(--text-secondary);margin-top:10px;text-align:center;line-height:1.6"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeOnlineGame()">退出对局</button>
+      <button class="btn-confirm btn-danger" style="background:var(--danger)" onclick="resignOnlineGame()">认输</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：新建房间 ============ -->
+<div class="modal-overlay" id="createRoomModal">
+  <div class="modal-box">
+    <h3>➕ 新建房间</h3>
+    <div class="form-group">
+      <label>房间名称</label>
+      <input type="text" id="newRoomName" maxlength="20" placeholder="例如：技术交流">
+    </div>
+    <div class="form-group">
+      <label>房间描述（可选）</label>
+      <textarea id="newRoomDesc" maxlength="80" placeholder="简单介绍一下这个房间..." style="min-height:60px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text-primary);font-family:inherit;width:100%;box-sizing:border-box;outline:none"></textarea>
+    </div>
+    <div class="form-group">
+      <label>访问密码（可选，留空则公开）</label>
+      <input type="text" id="newRoomPwd" maxlength="30" placeholder="留空则不需要密码">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('createRoomModal')">取消</button>
+      <button class="btn-confirm" onclick="submitCreateRoom()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：加入房间 ============ -->
+<div class="modal-overlay" id="joinRoomModal">
+  <div class="modal-box">
+    <h3>🚪 加入房间</h3>
+    <div class="form-group">
+      <label>房间 ID</label>
+      <input type="text" id="joinRoomId" placeholder="请输入房间 ID" maxlength="40">
+    </div>
+    <div class="form-group">
+      <label>房间密码（如有）</label>
+      <input type="password" id="joinRoomPwd" placeholder="密码" maxlength="30">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('joinRoomModal')">取消</button>
+      <button class="btn-confirm" onclick="submitJoinRoom()">加入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：房间密码（已存在加锁房间） ============ -->
+<div class="modal-overlay" id="roomPwdModal">
+  <div class="modal-box">
+    <h3>🔒 房间已加锁</h3>
+    <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px">该房间需要密码才能加入，请输入访问密码。</p>
+    <input type="password" id="roomPwdInput" placeholder="房间密码" maxlength="30" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box">
+    <div id="roomPwdErr" style="color:var(--danger);font-size:12px;margin-top:6px;display:none"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('roomPwdModal')">取消</button>
+      <button class="btn-confirm" onclick="submitRoomPwd()">加入</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：群详情 ============ -->
+<div class="modal-overlay" id="roomDetailModal">
+  <div class="modal-box" style="max-width:520px">
+    <h3>📌 详情管理</h3>
+    <div class="room-detail-hero">
+      <div class="room-icon" id="detailIcon">🏠</div>
+      <div class="name" id="detailName">大厅</div>
+      <div class="desc" id="detailDesc">所有用户会自动加入此聊天室</div>
+      <div style="font-size:11px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace">ID: <span id="detailId">lobby</span></div>
+    </div>
+    <!-- 群信息 / 分享：所有成员可见 -->
+    <div class="group-info-panel" id="groupInfoPanel" style="margin-top:12px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)">
+      <div class="section-title" style="margin-top:0">🔗 群信息 / 分享</div>
+      <div class="gi-row"><span class="gi-label">群 ID</span><span class="gi-val" id="detailId2">—</span></div>
+      <div class="gi-row" id="giInviteRow"><span class="gi-label">邀请码</span><span class="gi-val" id="detailInvite">—</span><button class="mini-btn" onclick="copyText(document.getElementById('detailInvite').textContent)">复制</button></div>
+      <div class="gi-row" id="giShareRow"><span class="gi-label">分享链接</span><input class="gi-input" id="detailShare" readonly value="—"><button class="mini-btn" onclick="copyText(document.getElementById('detailShare').value)">复制</button></div>
+      <div class="gi-row"><span class="gi-label">👑 群主</span><span class="gi-val" id="detailOwnerAll">—</span></div>
+      <div id="groupInfoHint" style="font-size:11px;color:var(--text-secondary);margin-top:6px"></div>
+    </div>
+    <div class="section-title" style="margin-top:14px">群公告</div>
+    <div id="detailNotice" style="padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px">还没有群公告</div>
+    <div id="detailNoticeEdit" style="display:none;margin-bottom:14px">
+      <textarea id="detailNoticeInput" maxlength="500" placeholder="输入群公告（500 字以内，留空可清除）" style="width:100%;min-height:80px;padding:10px 12px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:13px;font-family:inherit;resize:vertical;box-sizing:border-box"></textarea>
+      <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end">
+        <button class="btn-cancel" onclick="cancelEditNotice()">取消</button>
+        <button class="btn-confirm" onclick="saveNotice()">💾 保存</button>
+      </div>
+    </div>
+    <button id="detailNoticeEditBtn" class="btn-sm" style="display:none;margin-bottom:14px" onclick="editNotice()">✏️ 编辑公告</button>
+    <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+      <span>群成员 <span id="detailMemberCount" style="font-size:11px;color:var(--accent);margin-left:4px">4</span></span>
+    </div>
+    <div class="member-list" id="detailMembers"></div>
+    <div style="margin-top:14px;padding:12px;border-radius:10px;background:rgba(255,71,87,.08);border:1px solid rgba(255,71,87,.25);display:none" id="detailOwnerBox">
+      <div style="font-size:12.5px;color:var(--text-primary);line-height:1.6">👑 群主：<b id="detailOwnerName">—</b><br><span style="color:var(--text-secondary);font-size:11.5px">仅群主/管理员可删除本房间</span></div>
+      <button class="btn-sm danger" style="margin-top:10px" onclick="deleteCurrentRoom()">🗑️ 删除本房间</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('roomDetailModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：导出聊天记录 ============ -->
+<div class="modal-overlay" id="exportModal">
+  <div class="modal-box">
+    <h3>📥 导出聊天记录</h3>
+    <div class="export-card">
+      <div class="export-tip">
+        <b>📌 保存到本地后将永久保留</b><br>
+        已导出的数据过了天，导出的 TXT 可使用纯备份信息，请不要上传到公开网络或转发给无关人员。
+      </div>
+      <button class="export-btn export-current" onclick="exportCurrentRoom()">📄 导出当前聊天室</button>
+      <button class="export-btn export-all" onclick="exportAllRooms()">📚 导出全部可见会话</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('exportModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 个人资料卡 ============ -->
+<div class="modal-overlay" id="profileCard" style="display:none;align-items:center;justify-content:center" onclick="if(event.target===this)closeProfileCard()">
+  <div class="profile-card glass">
+    <div class="profile-card-avatar" id="profileCardAvatar">?</div>
+    <div class="profile-card-name" id="profileCardName">用户</div>
+    <div class="profile-card-code" id="profileCardCode"></div>
+    <div class="profile-status offline" id="profileCardStatus">⚪ 离线</div>
+    <div class="profile-card-bio" id="profileCardBio"></div>
+    <button class="btn-primary" id="profileCardAction" onclick="">发送消息</button>
+    <button class="btn-cancel" onclick="closeProfileCard()">关闭</button>
+  </div>
+</div>
+
+<!-- ============ 头像小型弹窗(QQ风格) ============ -->
+<div class="avatar-popover" id="avatarPopover" style="display:none" onclick="event.stopPropagation()">
+  <div class="popover-avatar" id="popoverAvatar">?</div>
+  <div class="popover-name" id="popoverName">用户</div>
+  <div class="popover-code" id="popoverCode"></div>
+  <div class="popover-status offline" id="popoverStatus">⚪ 离线</div>
+  <div class="popover-bio" id="popoverBio"></div>
+  <div class="popover-actions" id="popoverActions"></div>
+</div>
+
+<!-- ============ 搜索聊天记录 ============ -->
+<div class="modal-overlay" id="searchModal" style="display:none" onclick="if(event.target===this)closeModal('searchModal')">
+  <div class="modal glass">
+    <div class="modal-header">
+      <h3>🔍 搜索聊天记录</h3>
+      <button class="modal-close" onclick="closeModal('searchModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="search-row">
+        <input type="text" id="searchInput" placeholder="输入关键词（内容或昵称）…" oninput="debouncedSearch()">
+        <label style="font-size:12.5px;color:var(--text-secondary)">
+          <input type="checkbox" id="searchGlobal" onchange="doSearch()"> 全局（所有房间）
+        </label>
+      </div>
+      <div id="searchResults" class="search-results"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ @ 提醒选人 ============ -->
+<div class="modal-overlay" id="mentionModal" style="display:none" onclick="if(event.target===this)closeModal('mentionModal')">
+  <div class="modal glass" style="max-width:380px">
+    <div class="modal-header">
+      <h3>@ 提醒</h3>
+      <button class="modal-close" onclick="closeModal('mentionModal')">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="search-row">
+        <input type="text" id="mentionSearchInput" placeholder="搜索成员昵称…" oninput="renderMentionList()">
+      </div>
+      <div id="mentionList" class="mention-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 表情选择器 ============ -->
+<div class="emoji-pop" id="emojiPop" style="display:none"></div>
+
+<!-- ============ 语音通话 / 视频通话 ============ -->
+<div class="modal-overlay" id="voiceCallModal" style="display:none" onclick="if(event.target===this)endVoiceCall()">
+  <div class="modal glass voice-call-modal">
+    <div class="voice-call-header">
+      <!-- 视频通话时本地画面会替换 avatar 显示 -->
+      <div class="voice-call-avatar" id="vcAvatar">📞</div>
+      <div class="vc-video-wrap" id="vcVideoWrap" style="display:none">
+        <video id="vcVideo" autoplay muted playsinline style="width:240px;height:180px;border-radius:14px;background:#000;object-fit:cover;border:2px solid rgba(255,255,255,.2)"></video>
+      </div>
+      <div class="voice-call-name" id="vcName">语音通话</div>
+      <div class="voice-call-status" id="vcStatus">正在连接…</div>
+      <div class="voice-call-timer" id="vcTimer" style="display:none">00:00</div>
+    </div>
+    <div class="voice-call-body" id="vcBody">
+      <div class="voice-call-hint">🎙️ 点击下方按钮开始说话</div>
+    </div>
+    <div class="voice-call-controls">
+      <button class="vc-btn vc-mic" id="vcMicBtn" onclick="toggleVcMic()" title="麦克风">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 19v3"/></svg>
+      </button>
+      <button class="vc-btn vc-video" id="vcVideoBtn" onclick="toggleVcCam()" title="摄像头">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      </button>
+      <button class="vc-btn vc-end" id="vcEndBtn" onclick="endVoiceCall()" title="挂断">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.12.94.34 1.88.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.93.36 1.87.58 2.81.7A2 2 0 0 1 22 16.92z" transform="rotate(135 12 12)"/></svg>
+      </button>
+      <button class="vc-btn vc-mute" id="vcMuteBtn" onclick="toggleVcMute()" title="静音">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+      </button>
+    </div>
+    <div class="voice-call-note" id="vcNote">🔧 语音通话为 1v1，需要对方在线接受。下版本将支持多人会议。</div>
+  </div>
+</div>
+
+<!-- ============ Toast ============ -->
+<div class="toast" id="toast"></div>
+
+<script>
+const USER = {
+  id: '<?php echo $user['id']; ?>',
+  name: <?php echo json_encode($user['name'], JSON_UNESCAPED_UNICODE); ?>,
+  avatar: <?php echo json_encode($user['avatar'] ?? '', JSON_UNESCAPED_UNICODE); ?>,
+  role: <?php echo (int)$user['role']; ?>,
+  code: <?php echo json_encode($user['code'], JSON_UNESCAPED_UNICODE); ?>,
+  bio: <?php echo json_encode($user['bio'] ?? '', JSON_UNESCAPED_UNICODE); ?>,
+  isAdmin: <?php echo $isAdmin ? 'true' : 'false'; ?>
+};
+window.GITHUB_URL = <?php echo json_encode(GITHUB_URL); ?>;
+window.GITHUB_USER = <?php echo json_encode(GITHUB_USER); ?>;
+window.REPO_URL = <?php echo json_encode(REPO_URL); ?>;
+window.APP_VERSION = <?php echo json_encode(APP_VERSION); ?>;
+const API = 'api/chat.php';
+const AUTH_API = 'api/auth.php';
+</script>
+<script src="assets/js/pwd.js?v=20261213c"></script>
+<script src="assets/js/chat.js?v=20261213d"></script>
+<script src="assets/js/social.js?v=20261213c"></script>
+<script src="assets/js/pwa.js?v=20260822e"></script>
+<script>
+// PWA：监听安装可用事件
+window.addEventListener('pwa:installable', () => {
+  if (!localStorage.getItem('pwa_install_dismissed')) {
+    const banner = document.getElementById('pwaInstallBanner');
+    const btn = document.getElementById('installBannerBtn');
+    const txt = document.getElementById('installBannerText');
+    if (window.__pwaIos) {
+      // iOS Safari 无原生安装弹窗，引导「添加到主屏幕」
+      txt.innerHTML = '点 Safari 底部「分享」→「添加到主屏幕」📲';
+      btn.style.display = 'none';
+    }
+    banner.style.display = 'flex';
+  }
+});
+window.addEventListener('pwa:installed', () => {
+  document.getElementById('pwaInstallBanner').style.display = 'none';
+  toast('已安装到桌面 🎉');
+});
+window.addEventListener('pwa:update-ready', () => {
+  document.getElementById('pwaBanner').style.display = 'flex';
+});
+function installPwaFromBanner(){
+  if (window.__pwaPromptEvent) {
+    window.__pwaPromptEvent.prompt();
+    window.__pwaPromptEvent.userChoice.then(c => {
+      if (c.outcome === 'accepted') console.log('PWA 安装已接受');
+      window.__pwaPromptEvent = null;
+    });
+  } else if (window.__pwaIos) {
+    toast('请点 Safari 底部「分享」按钮，选「添加到主屏幕」');
+  } else {
+    toast('当前环境暂不支持一键安装：请用 Chrome/Edge 桌面或 Android Chrome，且需通过 https 或 localhost 访问');
+  }
+}
+function dismissInstallBanner(){
+  document.getElementById('pwaInstallBanner').style.display = 'none';
+  localStorage.setItem('pwa_install_dismissed', '1');
+}
+function applyPwaUpdate(){
+  if (navigator.serviceWorker.controller) {
+    navigator.serviceWorker.controller.postMessage({type: 'SKIP_WAITING'});
+    location.reload();
+  }
+}
+function dismissPwaBanner(){
+  document.getElementById('pwaBanner').style.display = 'none';
+}
+</script>
+</body>
+</html>

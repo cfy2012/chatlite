@@ -1,0 +1,24 @@
+/* 暗黑主题 */
+:root{
+  --bg:#141730;
+  --bg-card:#1c2040;
+  --bg-hover:#262b52;
+  --border:#2f3568;
+  --text-primary:#e8ecff;
+  --text-secondary:#8b92c0;
+  --accent:#8e9aff;
+  --accent-2:#c084fc;
+  --accent-light:rgba(142,154,255,0.18);
+  --accent-soft:rgba(142,154,255,0.10);
+  --accent-dark:#6b76e0;
+  --success:#4ade80;
+  --danger:#f87171;
+  --warning:#fbbf24;
+  --shadow-sm:0 1px 3px rgba(0,0,0,0.5);
+  --shadow-md:0 6px 20px rgba(0,0,0,0.45);
+  --shadow-lg:0 18px 60px rgba(0,0,0,0.55);
+  --glass-bg:rgba(20,23,48,0.70);
+  --success-bg:rgba(74,222,128,0.12);
+  --page-bg:radial-gradient(1200px 600px at 10% -10%,#24306e 0%,#0b0f22 55%,#070a18 100%);
+  --cover-1:#3b4a9e;--cover-2:#7c3aed;
+}

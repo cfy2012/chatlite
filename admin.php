@@ -1,0 +1,334 @@
+<?php
+require_once 'config.php';
+if (empty($_SESSION['user']) || $_SESSION['user']['role'] > ROLE_ADMIN) {
+    header('Location: login.php'); exit;
+}
+$user = $_SESSION['user'];
+?>
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>管理面板 - 轻量聊天室</title>
+<link rel="stylesheet" href="assets/css/style.css?v=20260822k">
+<link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20260822g">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20260822g">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20260822g">
+<style>
+.admin-layout{max-width:1200px;margin:0 auto;padding:24px}
+.admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
+.admin-header h1{font-size:24px;color:var(--text-primary);margin:0;display:flex;align-items:center;gap:10px}
+.admin-header .nav{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.admin-header .nav a,.admin-header .nav button{padding:8px 16px;border-radius:10px;font-size:13px;text-decoration:none;border:1px solid var(--border);background:var(--bg);color:var(--text-primary);cursor:pointer;transition:all .15s}
+.admin-header .nav a:hover,.admin-header .nav button:hover{background:var(--bg-hover)}
+/* 仪表盘 */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px;margin-bottom:24px}
+.stat-card{background:var(--glass-bg);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,0.28);border-radius:18px;padding:18px 20px;display:flex;align-items:center;gap:14px;box-shadow:var(--shadow-lg)}
+.stat-icon{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.stat-body{display:flex;flex-direction:column;min-width:0}
+.stat-num{font-size:26px;font-weight:700;color:var(--text-primary);line-height:1.1}
+.stat-label{font-size:12px;color:var(--text-secondary);margin-top:3px}
+/* 面板 */
+.panel-card{background:var(--glass-bg);backdrop-filter:blur(16px) saturate(160%);-webkit-backdrop-filter:blur(16px) saturate(160%);border:1px solid rgba(255,255,255,0.28);border-radius:18px;padding:22px;margin-bottom:20px;box-shadow:var(--shadow-lg)}
+.panel-card h3{margin:0 0 16px;font-size:16px;color:var(--text-primary);display:flex;align-items:center;gap:8px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.panel-head h3{margin:0}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--border)}
+th{color:var(--text-secondary);font-weight:600;font-size:12px}
+td{color:var(--text-primary)}
+.role-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;display:inline-block}
+.role-0{background:#e84393;color:#fff}
+.role-1{background:#ff4757;color:#fff}
+.role-2{background:#ffa502;color:#fff}
+.role-3{background:#7bed9f;color:#333}
+.role-4{background:#dfe6e9;color:#333}
+.role-5{background:#b2bec3;color:#fff}
+.status-active{color:var(--success);font-weight:600}
+.status-banned{color:var(--danger);font-weight:600}
+.btn-sm{padding:6px 12px;border-radius:8px;font-size:12px;border:1px solid var(--border);background:var(--bg);color:var(--text-primary);cursor:pointer;margin:2px;transition:all .15s}
+.btn-sm:hover{background:var(--bg-hover)}
+.btn-sm.danger{color:var(--danger);border-color:var(--danger)}
+.btn-sm.danger:hover{background:var(--danger);color:#fff}
+.btn-sm.primary{background:var(--accent);color:#fff;border:none}
+.btn-sm.primary:hover{opacity:.9}
+select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px solid var(--border);background:var(--bg);color:var(--text-primary)}
+.form-inline{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.form-inline input{padding:9px 12px;border:1px solid var(--border);border-radius:9px;font-size:13px;background:var(--bg);color:var(--text-primary);flex:1;min-width:140px}
+.form-inline input.pwd{flex:0 1 200px}
+/* Tab */
+.tab-bar{display:flex;gap:4px;margin-bottom:20px;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.tab-btn{padding:10px 20px;border:none;background:none;color:var(--text-secondary);font-size:14px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.tab-content{display:none}
+.tab-content.active{display:block}
+/* 系统工具 */
+.tool-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-bottom:16px}
+.tool-item{background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:16px}
+.tool-title{font-size:14px;font-weight:600;color:var(--text-primary);margin-bottom:6px}
+.tool-desc{font-size:12px;color:var(--text-secondary);line-height:1.5;margin-bottom:12px}
+.danger-zone{background:rgba(255,71,87,.08);border:1px solid rgba(255,71,87,.35);border-radius:14px;padding:16px}
+/* 模态 */
+.modal-overlay{position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(15,23,42,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:1000;display:none;padding:20px}
+.modal-overlay.show{display:flex;animation:fade .2s ease}
+.modal-box{background:var(--glass-bg);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);border:1px solid rgba(255,255,255,0.3);border-radius:20px;padding:24px;width:90%;max-width:420px;box-shadow:var(--shadow-lg)}
+.modal-box h3{margin:0 0 18px;color:var(--text-primary)}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;margin-bottom:6px;font-size:13px;font-weight:600;color:var(--text-secondary)}
+.form-group input,.form-group select{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;background:var(--bg);color:var(--text-primary);box-sizing:border-box}
+.btn-row{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}
+.btn-cancel{padding:9px 20px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);cursor:pointer}
+.btn-confirm{padding:9px 20px;border:none;border-radius:10px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+</style>
+</head>
+<body class="page-gradient">
+<div class="admin-layout">
+  <div class="admin-header">
+    <h1>⚙️ 管理面板</h1>
+    <div class="nav">
+      <a href="index.php">← 返回聊天</a>
+      <select id="adminTheme" onchange="switchTheme(this.value)" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;background:var(--bg);color:var(--text-primary)">
+        <option value="default">🎨 默认</option><option value="dark">🌙 暗黑</option><option value="warm">☀️ 暖色</option>
+        <option value="nature">🌿 自然</option><option value="ocean">🌊 海洋</option><option value="sunset">🌅 日落</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- 仪表盘 -->
+  <div class="stats-grid" id="statsGrid">
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(34,211,238,.18)">👥</div><div class="stat-body"><div class="stat-num" data-k="user_count">-</div><div class="stat-label">用户总数</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(129,140,248,.18)">💬</div><div class="stat-body"><div class="stat-num" data-k="msg_count">-</div><div class="stat-label">消息总数</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(126,237,159,.18)">📅</div><div class="stat-body"><div class="stat-num" data-k="today_msg">-</div><div class="stat-label">今日消息</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(255,166,2,.18)">🏠</div><div class="stat-body"><div class="stat-num" data-k="room_count">-</div><div class="stat-label">房间数</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(255,71,87,.18)">🚫</div><div class="stat-body"><div class="stat-num" data-k="banned_count">-</div><div class="stat-label">禁用用户</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:rgba(255,255,255,.18)">💾</div><div class="stat-body"><div class="stat-num" data-k="data_size">-</div><div class="stat-label">数据占用</div></div></div>
+  </div>
+
+  <div class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('users', this)">👥 用户管理</button>
+    <button class="tab-btn" onclick="switchTab('rooms', this)">🏠 房间管理</button>
+    <button class="tab-btn" onclick="switchTab('logs', this)">📋 登录日志</button>
+    <button class="tab-btn" onclick="switchTab('tools', this)">🔧 系统工具</button>
+    <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ 关于系统</button>
+  </div>
+
+  <!-- 用户管理 -->
+  <div class="tab-content active" id="tab-users">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（超级管理员可修改角色和删除）</span></h3>
+        <button class="btn-sm primary" onclick="openCreateUser()">＋ 创建用户</button>
+      </div>
+      <table>
+        <thead><tr><th>头像</th><th>昵称</th><th>编码</th><th>邮箱</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+        <tbody id="userTableBody"><tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 房间管理 -->
+  <div class="tab-content" id="tab-rooms">
+    <div class="panel-card">
+      <h3>🏠 房间管理</h3>
+      <div class="form-inline" style="margin-bottom:16px">
+        <input type="text" id="newRoomName" placeholder="新房间名称" maxlength="20">
+        <input type="text" id="newRoomPwd" class="pwd" placeholder="访问密码（可选，留空则公开）" maxlength="30">
+        <button class="btn-sm primary" onclick="addRoom()">＋ 创建房间</button>
+      </div>
+      <table>
+        <thead><tr><th>房间名</th><th>ID</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
+        <tbody id="roomTableBody"><tr><td colspan="5" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
+      </table>
+    </div>
+
+    <!-- 群公告管理 -->
+    <div class="panel-card">
+      <h3>📢 群公告</h3>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px">选择一个房间，输入或修改公告内容，会员在该房间聊天页可见。</p>
+      <div class="form-inline" style="margin-bottom:12px">
+        <select id="noticeRoomSelect" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:13px;background:var(--bg);color:var(--text-primary)"></select>
+        <input type="text" id="noticeContent" placeholder="公告内容（500 字以内，留空清除）" maxlength="500" style="flex:1">
+        <button class="btn-sm primary" onclick="setNotice()">💾 保存公告</button>
+      </div>
+      <div id="noticeCurrent" style="font-size:12px;color:var(--text-secondary);line-height:1.5"></div>
+    </div>
+  </div>
+
+  <!-- 登录日志 -->
+  <div class="tab-content" id="tab-logs">
+    <div class="panel-card">
+      <h3>📋 最近登录日志（50条）</h3>
+      <table>
+        <thead><tr><th>用户</th><th>时间</th><th>IP</th></tr></thead>
+        <tbody id="logTableBody"><tr><td colspan="3" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 系统工具 -->
+  <div class="tab-content" id="tab-tools">
+    <div class="panel-card">
+      <h3>🔧 数据迁移 / 维护</h3>
+      <div class="tool-row">
+        <div class="tool-item">
+          <div class="tool-title">⬇️ 导出数据</div>
+          <div class="tool-desc">将用户、房间、消息、日志打包成一个 JSON 文件，方便迁移到其它服务器。</div>
+          <a class="btn-sm primary" href="api/admin.php?action=export">下载备份</a>
+        </div>
+        <div class="tool-item">
+          <div class="tool-title">⬆️ 导入数据</div>
+          <div class="tool-desc">从备份 JSON 恢复数据（将覆盖当前所有数据）。</div>
+          <input type="file" id="importFile" accept="application/json,.json" style="font-size:12px;margin-bottom:10px;width:100%">
+          <button class="btn-sm primary" onclick="importData()">选择文件并导入</button>
+        </div>
+      </div>
+      <div class="tool-row">
+        <div class="tool-item">
+          <div class="tool-title">🧹 清理过期临时文件</div>
+          <div class="tool-desc">聊天图片与语音消息默认 6 小时后自动删除。可在此手动立即清理一次。</div>
+          <button class="btn-sm primary" onclick="runCleanup()">立即清理</button>
+        </div>
+      </div>
+      <div class="danger-zone">
+        <div class="tool-title" style="color:var(--danger)">⚠️ 危险区域</div>
+        <div class="tool-desc">清空网站全部数据（用户、房间、消息、日志），操作不可撤销，需要反复确认。清空后会重建默认管理员 ADMIN001。</div>
+        <button class="btn-sm danger" onclick="clearAll()">🗑️ 清空所有数据</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 关于系统 -->
+  <div class="tab-content" id="tab-about">
+    <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
+      <img src="assets/icons/bird-logo.png?v=20260822l" alt="ChatLite Logo"
+           onerror="this.onerror=null;this.src='assets/logo.jpg';"
+           style="width:140px;height:140px;border-radius:32px;object-fit:cover;
+                  box-shadow:0 14px 40px rgba(20,30,60,.18);
+                  background:linear-gradient(135deg,#5a8cff,#7ed3ff);">
+      <div style="margin-top:14px;font-size:24px;font-weight:800;letter-spacing:.5px">ChatLite</div>
+      <div style="margin-top:4px;font-size:12.5px;color:var(--text-secondary)">轻量聊天室 · 清新聊天</div>
+      <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
+                  background:var(--accent-light);color:var(--accent);
+                  padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
+        🐦 v2026.08.22 <span style="opacity:.5">·</span> build 20260822l
+      </div>
+      <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
+        ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
+        支持公开大厅/加密房间/联机游戏/朋友圈/收藏/文件快传，<br>
+        单机或低成本 PHP 主机即可部署，所有数据保存在 JSON 文件。
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <h3>🖥️ 客户端与运行环境</h3>
+      <table id="clientInfoTable">
+        <tbody>
+          <tr><th style="width:140px">当前用户</th><td><?php echo htmlspecialchars($user['name']); ?> <span style="color:var(--text-secondary)">（ID: <?php echo htmlspecialchars($user['id']); ?>）</span></td></tr>
+          <tr><th>浏览器</th><td id="ci-ua">—</td></tr>
+          <tr><th>屏幕</th><td id="ci-screen">—</td></tr>
+          <tr><th>网络</th><td id="ci-net">—</td></tr>
+          <tr><th>PWA 状态</th><td id="ci-pwa">—</td></tr>
+          <tr><th>通知权限</th><td id="ci-notify">—</td></tr>
+          <tr><th>SW 版本</th><td id="ci-sw">—</td></tr>
+        </tbody>
+      </table>
+      <script>
+        (function(){
+          const ua=navigator.userAgent;
+          let br='未知';
+          if(/Edg\//.test(ua)) br='Microsoft Edge';
+          else if(/Chrome\//.test(ua)) br='Google Chrome';
+          else if(/Firefox\//.test(ua)) br='Mozilla Firefox';
+          else if(/Safari\//.test(ua)&&!/Chrome/.test(ua)) br='Apple Safari';
+          else if(/MicroMessenger/i.test(ua)) br='微信内置';
+          const os=/Windows/.test(ua)?'Windows':(/Mac/.test(ua)?'macOS':(/Android/.test(ua)?'Android':(/iPhone|iPad|iPod/.test(ua)?'iOS':'其它')));
+          document.getElementById('ci-ua').textContent=br+' · '+os;
+          document.getElementById('ci-screen').textContent=screen.width+'×'+screen.height+'（视口 '+window.innerWidth+'×'+window.innerHeight+'，DPR '+window.devicePixelRatio+'）';
+          const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+          document.getElementById('ci-net').textContent=conn?(conn.effectiveType||'?')+' · 下行 '+(conn.downlink||'?')+'Mbps':'navigator.connection 不可用';
+          document.getElementById('ci-pwa').textContent=('standalone' in navigator&&(navigator.standalone||window.matchMedia('(display-mode:standalone)').matches))?'已安装为 PWA':'浏览器中运行';
+          document.getElementById('ci-notify').textContent='Notification.permission='+(Notification&&Notification.permission||'不支持');
+          if('serviceWorker' in navigator){
+            navigator.serviceWorker.getRegistration().then(r=>{
+              document.getElementById('ci-sw').textContent=r?(r.active?'已激活 ('+r.scope+')':'已注册,激活中'):'未注册';
+            });
+          }else{
+            document.getElementById('ci-sw').textContent='不支持';
+          }
+        })();
+      </script>
+    </div>
+
+    <div class="panel-card">
+      <h3>🔗 快捷入口</h3>
+      <div class="tool-row">
+        <div class="tool-item">
+          <div class="tool-title">💬 回到聊天</div>
+          <div class="tool-desc">返回主界面继续聊天 / 玩游戏 / 发朋友圈。</div>
+          <a class="btn-sm primary" href="index.php">打开 ChatLite</a>
+        </div>
+        <div class="tool-item">
+          <div class="tool-title">⭐ 我的收藏</div>
+          <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
+          <a class="btn-sm primary" href="favorites.html?v=20260822k" target="_blank">打开收藏页</a>
+        </div>
+        <div class="tool-item">
+          <div class="tool-title">📖 朋友圈</div>
+          <div class="tool-desc">看好友动态、点赞、评论。</div>
+          <a class="btn-sm primary" href="moments.html" target="_blank">打开朋友圈</a>
+        </div>
+        <div class="tool-item">
+          <div class="tool-title">👥 好友</div>
+          <div class="tool-desc">添加好友、查看申请、好友列表。</div>
+          <a class="btn-sm primary" href="friends.html" target="_blank">打开好友页</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel-card">
+      <h3>📜 版本历史</h3>
+      <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.08.22 build j</b> · 收藏页上线 / 消息菜单接入收藏 / 管理面板新增「关于系统」</li>
+        <li><b>v2026.08.22 build i</b> · 移动端布局修复（退出全屏后绿色「下巴」消失） / 废墟生存联机自动重试</li>
+        <li><b>v2026.08.22 build h</b> · 朋友圈独立页 / PWA 安装横幅 / 6 小时文件自动清理 / 头像双向同步</li>
+        <li><b>v2026.08.22 build g</b> · 废墟深空生存 2D 版 / 系统通知接入 / 房间设置</li>
+        <li><b>v2026.08.22 build f</b> · 群公告 / 已读回执 / 正在输入</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- 创建用户模态 -->
+<div class="modal-overlay" id="createUserModal" onclick="if(event.target===this)closeCreateUser()">
+  <div class="modal-box">
+    <h3>➕ 创建用户</h3>
+    <div class="form-group"><label>昵称</label><input type="text" id="cuName" maxlength="20" placeholder="用户昵称"></div>
+    <div class="form-group"><label>邮箱</label><input type="email" id="cuEmail" placeholder="user@example.com"></div>
+    <div class="form-group"><label>角色</label>
+      <select id="cuRole">
+        <option value="4">普通用户</option>
+        <option value="3">VIP</option>
+        <option value="2">版主</option>
+        <option value="1">管理员</option>
+        <option value="0">超级管理员</option>
+      </select>
+    </div>
+    <div class="form-group"><label>用户编码（留空自动生成）</label><input type="text" id="cuCode" maxlength="20" placeholder="留空则系统生成"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeCreateUser()">取消</button>
+      <button class="btn-confirm" onclick="submitCreateUser()">创建</button>
+    </div>
+  </div>
+</div>
+
+<script src="assets/js/admin.js?v=20260822k"></script>
+<script src="assets/js/pwa.js?v=20260822a"></script>
+</body>
+</html>

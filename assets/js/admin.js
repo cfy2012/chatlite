@@ -1,0 +1,351 @@
+/**
+ * 管理面板模块
+ */
+let currentTab = 'users';
+
+// 主题切换
+function switchTheme(theme) {
+  const link = document.getElementById('theme-css');
+  if (link) link.href = 'assets/css/themes/' + theme + '.css';
+  localStorage.setItem('chat_theme', theme);
+}
+
+(function() {
+  const saved = localStorage.getItem('chat_theme');
+  if (saved) switchTheme(saved);
+  loadStats();
+  loadUsers();
+})();
+
+// 切换Tab
+function switchTab(tab, el) {
+  currentTab = tab;
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  if (el) el.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+
+  if (tab === 'users') loadUsers();
+  else if (tab === 'rooms') loadRooms();
+  else if (tab === 'logs') loadLogs();
+}
+
+// 加载统计（仪表盘）
+async function loadStats() {
+  try {
+    const res = await fetch('api/admin.php?action=stats');
+    const data = await res.json();
+    // 简单数字字段：严格按 data-k 取值，避免字段串位
+    ['user_count', 'msg_count', 'today_msg', 'room_count', 'banned_count'].forEach(k => {
+      const el = document.querySelector('#statsGrid [data-k="' + k + '"]');
+      if (el) el.textContent = (data[k] !== undefined && data[k] !== '') ? data[k] : '-';
+    });
+    // 数据大小：在前端按字节格式化（结构化字段，不会串位）
+    const sz = document.querySelector('#statsGrid [data-k="data_size"]');
+    if (sz && typeof data.data_size_bytes === 'number') {
+      const b = data.data_size_bytes;
+      let v, u;
+      if (b < 1024) { v = b; u = 'B'; }
+      else if (b < 1048576) { v = (b / 1024).toFixed(1); u = 'KB'; }
+      else { v = (b / 1048576).toFixed(2); u = 'MB'; }
+      sz.innerHTML = v + ' <span style="font-size:13px;font-weight:500;opacity:.75;margin-left:2px">' + u + '</span>';
+    }
+  } catch (e) { console.error(e); }
+}
+
+// 加载用户列表
+async function loadUsers() {
+  const tbody = document.getElementById('userTableBody');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr>';
+
+  try {
+    const res = await fetch('api/admin.php?action=users');
+    const data = await res.json();
+    if (!data.users || data.users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">暂无用户</td></tr>';
+      return;
+    }
+
+    const roleNames = ['超级管理员','管理员','版主','VIP','普通用户','访客'];
+    const roleClasses = ['role-0','role-1','role-2','role-3','role-4','role-5'];
+
+    tbody.innerHTML = data.users.map(u => {
+      const avatar = u.avatar
+        ? '<img src="uploads/avatars/' + u.avatar + '" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.style.display=\'none\'">'
+        : '<div style="width:30px;height:30px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700">' + (u.name||'?').charAt(0) + '</div>';
+
+      return '<tr>' +
+        '<td>' + avatar + '</td>' +
+        '<td>' + escapeHtml(u.name) + '</td>' +
+        '<td><code>' + (u.code || '-') + '</code></td>' +
+        '<td>' + (u.email || '-') + '</td>' +
+        '<td><span class="role-badge ' + (roleClasses[u.role] || 'role-4') + '">' + (roleNames[u.role] || '用户') + '</span></td>' +
+        '<td><span class="' + (u.status ? 'status-active' : 'status-banned') + '">' + (u.status ? '正常' : '禁用') + '</span></td>' +
+        '<td style="font-size:12px;color:var(--text-secondary)">' + (u.created_at || '-') + '</td>' +
+        '<td>' +
+        '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>' +
+        '<button class="btn-sm" onclick="changeRole(\'' + u.id + '\',' + u.role + ')">改角色</button>' +
+        '<button class="btn-sm danger" onclick="deleteUser(\'' + u.id + '\')">删除</button>' +
+        '</td></tr>';
+    }).join('');
+  } catch(e) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger)">加载失败</td></tr>';
+  }
+}
+
+// 创建用户：打开/关闭模态
+function openCreateUser() {
+  document.getElementById('createUserModal').classList.add('show');
+}
+function closeCreateUser() {
+  document.getElementById('createUserModal').classList.remove('show');
+}
+async function submitCreateUser() {
+  const name = document.getElementById('cuName').value.trim();
+  const email = document.getElementById('cuEmail').value.trim();
+  const role = parseInt(document.getElementById('cuRole').value);
+  const code = document.getElementById('cuCode').value.trim();
+  if (!name) { alert('请输入昵称'); return; }
+  if (!email) { alert('请输入邮箱'); return; }
+
+  try {
+    const res = await fetch('api/admin.php?action=create_user', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, email, role, code })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert(data.message || '创建成功');
+    closeCreateUser();
+    document.getElementById('cuName').value = '';
+    document.getElementById('cuEmail').value = '';
+    document.getElementById('cuCode').value = '';
+    document.getElementById('cuRole').value = '4';
+    loadUsers(); loadStats();
+  } catch(e) { alert('创建失败'); }
+}
+
+// 切换用户状态
+async function toggleUser(userId) {
+  if (!confirm('确定要切换该用户状态？')) return;
+  try {
+    const res = await fetch('api/admin.php?action=toggle_user', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: userId })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    loadUsers();
+  } catch(e) { alert('操作失败'); }
+}
+
+// 修改角色
+async function changeRole(userId, currentRole) {
+  const roleNames = ['超级管理员','管理员','版主','VIP','普通用户','访客'];
+  const options = roleNames.map((n, i) => i + ': ' + n).join('\n');
+  const newRole = prompt('选择新角色（输入数字 0-5）：\n' + options, currentRole);
+  if (newRole === null) return;
+  const role = parseInt(newRole);
+  if (isNaN(role) || role < 0 || role > 5) { alert('无效角色'); return; }
+
+  try {
+    const res = await fetch('api/admin.php?action=update_role', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: userId, role })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    loadUsers();
+  } catch(e) { alert('操作失败'); }
+}
+
+// 删除用户
+async function deleteUser(userId) {
+  if (!confirm('确定要删除该用户？此操作不可撤销！')) return;
+  try {
+    const res = await fetch('api/admin.php?action=delete_user', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: userId })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    loadUsers(); loadStats();
+  } catch(e) { alert('操作失败'); }
+}
+
+// 加载房间
+async function loadRooms() {
+  const tbody = document.getElementById('roomTableBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('api/chat.php?action=rooms');
+    const data = await res.json();
+    if (!data.rooms || data.rooms.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--text-secondary)">暂无房间</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.rooms.map(r =>
+      '<tr>' +
+      '<td>' + escapeHtml(r.name) + '</td>' +
+      '<td><code>' + r.id + '</code></td>' +
+      '<td>' + (r.locked ? '<span class="status-active">🔒 已加锁</span>' : '<span style="color:var(--text-secondary)">🔓 公开</span>') + '</td>' +
+      '<td style="font-size:12px;color:var(--text-secondary)">' + (r.created_at || '-') + '</td>' +
+      '<td><button class="btn-sm" onclick="setRoomPwd(\'' + r.id + '\')">重置密码</button></td>' +
+      '</tr>'
+    ).join('');
+    // 填充公告管理下拉框
+    const sel = document.getElementById('noticeRoomSelect');
+    if (sel) {
+      sel.innerHTML = data.rooms.map(r => '<option value="' + r.id + '">' + escapeHtml(r.name) + '（' + r.id + '）</option>').join('');
+      sel.onchange = loadCurrentNotice;
+      loadCurrentNotice();
+    }
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;color:var(--danger)">加载失败</td></tr>'; }
+}
+
+// 加载当前房间的公告到编辑框
+async function loadCurrentNotice() {
+  const room = document.getElementById('noticeRoomSelect')?.value;
+  if (!room) return;
+  try {
+    const r = await fetch('api/chat.php?action=notice&room=' + encodeURIComponent(room));
+    const d = await r.json();
+    const input = document.getElementById('noticeContent');
+    const cur = document.getElementById('noticeCurrent');
+    if (d.notice && d.notice.content) {
+      if (input) input.value = d.notice.content;
+      if (cur) cur.innerHTML = '<b>当前公告：</b>' + escapeHtml(d.notice.content) +
+        (d.notice.updated_at ? ' <span style="opacity:.7">（' + escapeHtml(d.notice.updated_at) + ' 更新）</span>' : '');
+    } else {
+      if (input) input.value = '';
+      if (cur) cur.innerHTML = '<span style="opacity:.6">该房间暂无公告</span>';
+    }
+  } catch(e) {}
+}
+
+// 保存公告
+async function setNotice() {
+  const room = document.getElementById('noticeRoomSelect')?.value;
+  const content = document.getElementById('noticeContent')?.value.trim();
+  if (!room) { alert('请选择房间'); return; }
+  try {
+    const r = await fetch('api/admin.php?action=set_notice', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ room, content })
+    });
+    const d = await r.json();
+    if (d.error) { alert(d.error); return; }
+    alert(content ? '✅ 公告已保存' : '✅ 公告已清除');
+    loadCurrentNotice();
+  } catch(e) { alert('保存失败'); }
+}
+
+// 添加房间（支持密码）
+async function addRoom() {
+  const name = document.getElementById('newRoomName').value.trim();
+  const password = document.getElementById('newRoomPwd').value;
+  if (!name) { alert('请输入房间名'); return; }
+  try {
+    const res = await fetch('api/admin.php?action=add_room', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ name, password })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    document.getElementById('newRoomName').value = '';
+    document.getElementById('newRoomPwd').value = '';
+    loadRooms(); loadStats();
+  } catch(e) { alert('创建失败'); }
+}
+
+// 设置/重置房间密码
+async function setRoomPwd(roomId) {
+  const pwd = prompt('设置房间「' + roomId + '」的访问密码：\n（留空则取消密码锁）');
+  if (pwd === null) return;
+  try {
+    const res = await fetch('api/admin.php?action=set_room_pwd', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ room: roomId, password: pwd.trim() })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert(data.locked ? '已设置密码锁' : '已取消密码锁');
+    loadRooms();
+  } catch(e) { alert('操作失败'); }
+}
+
+// 加载日志
+async function loadLogs() {
+  const tbody = document.getElementById('logTableBody');
+  if (!tbody) return;
+  try {
+    const res = await fetch('api/admin.php?action=logs');
+    const data = await res.json();
+    if (!data.logs || data.logs.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text-secondary)">暂无日志</td></tr>';
+      return;
+    }
+    tbody.innerHTML = data.logs.map(l =>
+      '<tr><td>' + escapeHtml(l.name) + '</td><td>' + l.time + '</td><td style="font-size:12px;color:var(--text-secondary)">' + (l.ip || '-') + '</td></tr>'
+    ).join('');
+  } catch(e) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--danger)">加载失败</td></tr>'; }
+}
+
+// 导入数据
+async function importData() {
+  const fileInput = document.getElementById('importFile');
+  if (!fileInput.files.length) { alert('请先选择备份 JSON 文件'); return; }
+  if (!confirm('导入将覆盖当前所有数据，确定继续？')) return;
+  const formData = new FormData();
+  formData.append('file', fileInput.files[0]);
+  try {
+    const res = await fetch('api/admin.php?action=import', { method: 'POST', body: formData });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert(data.message || '导入成功');
+    loadStats(); loadUsers(); loadRooms();
+  } catch(e) { alert('导入失败'); }
+}
+
+// 手动清理过期临时文件（聊天图片/语音 6 小时后自动删除）
+async function runCleanup() {
+  try {
+    const res = await fetch('api/cleanup.php', { cache: 'no-store' });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert('已清理 ' + (data.removed || 0) + ' 个过期文件（图片/语音，6 小时自动过期）');
+  } catch (e) { alert('清理失败'); }
+}
+
+// 清空所有数据（多次确认）
+async function clearAll() {
+  if (!confirm('⚠️ 此操作将清空网站全部数据（用户 / 房间 / 消息 / 日志）！\n此操作不可撤销，确定继续？')) return;
+  const phrase = prompt('为防止误操作，请输入大写 CONFIRM 以确认清空：');
+  if (phrase !== 'CONFIRM') { alert('确认短语不正确，已取消'); return; }
+  if (!confirm('最后一次确认：真的要清空所有数据吗？')) return;
+  try {
+    const res = await fetch('api/admin.php?action=clear_all', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: '{}'
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    alert(data.message || '已清空');
+    loadStats(); loadUsers(); loadRooms();
+  } catch(e) { alert('操作失败'); }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}

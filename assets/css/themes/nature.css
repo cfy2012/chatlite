@@ -1,0 +1,14 @@
+/* 自然清新 */
+:root{
+  --bg:#f2f7f2;--bg-card:#fff;--bg-hover:#eaf3ea;
+  --border:#c8e0c8;--text-primary:#2d4a2d;--text-secondary:#7a9a7a;
+  --accent:#4caf50;--accent-2:#2e9e8f;--accent-light:rgba(76,175,80,0.12);
+  --accent-soft:rgba(76,175,80,0.08);--accent-dark:#37833b;
+  --success:#43a047;--danger:#e57373;--warning:#ffb74d;
+  --shadow-sm:0 1px 3px rgba(76,175,80,0.06);
+  --shadow-md:0 4px 16px rgba(76,175,80,0.10);
+  --shadow-lg:0 8px 32px rgba(76,175,80,0.12);
+  --glass-bg:rgba(255,255,255,0.78);--success-bg:rgba(67,160,71,0.12);
+  --page-bg:linear-gradient(135deg,#d9f0d3 0%,#f2f7f2 50%,#d6efe7 100%);
+  --cover-1:#56ab2f;--cover-2:#2e9e8f;
+}

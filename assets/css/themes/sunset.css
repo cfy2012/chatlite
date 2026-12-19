@@ -1,0 +1,14 @@
+/* 日落黄昏 */
+:root{
+  --bg:#faf5f0;--bg-card:#fff;--bg-hover:#faf0e8;
+  --border:#e8d5c8;--text-primary:#4a2828;--text-secondary:#a08080;
+  --accent:#e07050;--accent-2:#b04a8a;--accent-light:rgba(224,112,80,0.12);
+  --accent-soft:rgba(224,112,80,0.08);--accent-dark:#c25a3c;
+  --success:#8bcf6e;--danger:#d46060;--warning:#e8a050;
+  --shadow-sm:0 1px 3px rgba(224,112,80,0.06);
+  --shadow-md:0 4px 16px rgba(224,112,80,0.10);
+  --shadow-lg:0 8px 32px rgba(224,112,80,0.12);
+  --glass-bg:rgba(255,255,255,0.82);--success-bg:rgba(139,207,110,0.14);
+  --page-bg:linear-gradient(135deg,#ffe3d7 0%,#faf5f0 50%,#ffd9e2 100%);
+  --cover-1:#ee9ca7;--cover-2:#b04a8a;
+}

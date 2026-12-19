@@ -1,0 +1,2709 @@
+/**
+ * ChatLite — 客户端脚本
+ * 主题/抽屉/好友(本地)/消息/房间密码/导出/群详情
+ */
+'use strict';
+
+// ====== 工具 ======
+const $ = id => document.getElementById(id);
+function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+const messagesEl = $('messages');
+const msgInput = $('msgInput');
+const sendBtn = $('sendBtn');
+const appRoot = $('appRoot');
+const drawer = $('drawer');
+const emojiPop = $('emojiPop');
+let currentRoom = 'lobby';
+let lastFetch = 0;
+
+// ====== 本地消息缓存（localStorage，按用户+房间分键）======
+// 即使服务器清空、换服务器、断网，本设备仍能查看自己收到的历史
+const CACHE_LIMIT = 500; // 每房间最多缓存 500 条
+function cacheKey(roomId) {
+  const uid = (window.USER && USER.id) || 'guest';
+  return 'chat_cache_' + uid + '_' + roomId;
+}
+function loadCachedMsgs(roomId) {
+  try {
+    const raw = localStorage.getItem(cacheKey(roomId));
+    if (!raw) return [];
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? arr : [];
+  } catch (e) { return []; }
+}
+function saveCachedMsgs(roomId, msgs) {
+  if (!Array.isArray(msgs) || !msgs.length) return;
+  try {
+    // 截取最后 CACHE_LIMIT 条，保留最新
+    const slice = msgs.slice(-CACHE_LIMIT);
+    localStorage.setItem(cacheKey(roomId), JSON.stringify(slice));
+  } catch (e) {
+    // localStorage 容量超限（5MB），清掉最早一半
+    try {
+      const slice = msgs.slice(-Math.floor(CACHE_LIMIT / 2));
+      localStorage.setItem(cacheKey(roomId), JSON.stringify(slice));
+    } catch (e2) {}
+  }
+}
+let polling = null;
+let emojiOpen = false;
+const unlockedRooms = new Set(['lobby']);
+let pendingRoom = null;
+
+// ====== Toast ======
+const toastTimer = { id: null };
+function toast(text, ms = 2200) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer.id);
+  toastTimer.id = setTimeout(() => t.classList.remove('show'), ms);
+}
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s == null ? '' : String(s);
+  return div.innerHTML;
+}
+// 头像路径：preset_ 开头用 assets/avatars/，否则 uploads/avatars/
+function avatarSrc(name) {
+  if (!name) return '';
+  return (String(name).indexOf('preset_') === 0) ? 'assets/avatars/' + name : 'uploads/avatars/' + name;
+}
+
+// ====== 本机头像(仅当前用户,存 localStorage,不上传服务器) ======
+const LOCAL_AVATAR_KEY = 'cl_avatar_local';
+function getLocalAvatar() { try { return localStorage.getItem(LOCAL_AVATAR_KEY) || ''; } catch (e) { return ''; } }
+// 跨客户端头像同步缓存：id => 服务端最新头像文件名
+const avatarCache = {};
+async function refreshAvatarCache() {
+  try {
+    const r = await fetch(AUTH_API + '?action=avatars', { cache: 'no-store' });
+    const d = await r.json();
+    if (d.avatars) Object.assign(avatarCache, d.avatars);
+  } catch (e) {}
+}
+function effectiveAvatar(userId, serverName) {
+  if (userId && USER && userId === USER.id) {
+    const local = getLocalAvatar();
+    if (local) return local;
+  }
+  // 优先用服务端最新的头像（保证对方换头像后，历史消息也能显示最新）
+  const fresh = avatarCache[userId];
+  if (fresh) serverName = fresh;
+  return avatarSrc(serverName);
+}
+function uploadLocalAvatar(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 4 * 1024 * 1024) { toast('图片需小于 4MB'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = new Image();
+    img.onload = () => {
+      const size = 128;
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      const ratio = Math.max(size / img.width, size / img.height);
+      const w = img.width * ratio, h = img.height * ratio;
+      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      let data;
+      try { data = c.toDataURL('image/jpeg', 0.82); }
+      catch (er) { toast('图片处理失败'); return; }
+      try { localStorage.setItem(LOCAL_AVATAR_KEY, data); }
+      catch (er2) { toast('存储失败，图片可能太大'); return; }
+      const wrap = document.querySelector('.me-avatar-lg');
+      if (wrap) wrap.innerHTML = '<img src="' + data + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%">';
+      refreshOwnAvatars();
+      toast('已设置本机头像（仅你浏览器可见）');
+    };
+    img.onerror = () => toast('图片读取失败');
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+function clearLocalAvatar() {
+  try { localStorage.removeItem(LOCAL_AVATAR_KEY); } catch (e) {}
+  applyDrawerLocalAvatar();
+  refreshOwnAvatars();
+  toast('已清除本机头像');
+}
+// 抽屉大头像：优先显示本机上传（localStorage），无则还原服务器头像
+let _drawerAvatarOriginal = null;
+function applyDrawerLocalAvatar() {
+  const wrap = document.querySelector('.me-avatar-lg');
+  if (!wrap) return;
+  if (_drawerAvatarOriginal === null) _drawerAvatarOriginal = wrap.innerHTML;
+  const local = getLocalAvatar();
+  if (local) {
+    wrap.innerHTML = '<img src="' + local + '" alt=""><div class="upload-hint">点击上传/选择</div>';
+  } else {
+    wrap.innerHTML = _drawerAvatarOriginal;
+  }
+}
+function refreshOwnAvatars() {
+  const local = getLocalAvatar();
+  document.querySelectorAll('.msg-row.self .msg-avatar').forEach(el => {
+    if (local) {
+      const existing = el.querySelector('img');
+      if (existing) existing.src = local;
+      else el.innerHTML = '<img src="' + local + '" onerror="this.parentElement.textContent=\'' + (USER.name||'?').charAt(0) + '\'">';
+    } else {
+      const img = el.querySelector('img');
+      if (img) img.remove();
+      const t = el.textContent.trim();
+      if (!t) el.textContent = (USER.name||'?').charAt(0);
+    }
+  });
+}
+function formatTime(t) {
+  if (!t) return '';
+  const d = new Date(t.replace(/-/g, '/'));
+  if (isNaN(d)) return '';
+  const now = new Date();
+  const h = String(d.getHours()).padStart(2, '0');
+  const m = String(d.getMinutes()).padStart(2, '0');
+  if (d.toDateString() === now.toDateString()) return h + ':' + m;
+  return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + h + ':' + m;
+}
+
+// 复制文本到剪贴板
+function copyText(text) {
+  if (!text) return;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => toast('已复制：' + text), () => fallbackCopy(text));
+  } else fallbackCopy(text);
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    document.execCommand('copy'); document.body.removeChild(ta);
+    toast('已复制：' + text);
+  } catch (e) { toast('复制失败，请手动复制'); }
+}
+
+// ====== 主题 ======
+const THEMES = ['default','dark','warm','nature','ocean','sunset'];
+function switchTheme(theme) {
+  if (!THEMES.includes(theme)) theme = 'default';
+  const link = $('theme-css');
+  if (link) link.href = 'assets/css/themes/' + theme + '.css';
+  localStorage.setItem('chat_theme', theme);
+  document.documentElement.dataset.theme = theme;
+}
+function cycleTheme() {
+  const cur = localStorage.getItem('chat_theme') || 'default';
+  const next = THEMES[(THEMES.indexOf(cur) + 1) % THEMES.length];
+  switchTheme(next);
+  toast('已切换主题：' + next);
+}
+(function initTheme() {
+  const saved = localStorage.getItem('chat_theme');
+  if (saved) switchTheme(saved);
+  renderThemeActive();
+})();
+
+// 聊天背景（localStorage 保存，仅本地生效）
+const CHAT_BGS = {
+  none: '',
+  grad1: 'linear-gradient(135deg,#e0e7ff,#fce7f3)',
+  grad2: 'linear-gradient(135deg,#d1fae5,#e0f2fe)',
+  grad3: 'linear-gradient(135deg,#fef3c7,#ffe4e6)',
+  dots: '#f8fafc url("data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'20\' height=\'20\'><circle cx=\'3\' cy=\'3\' r=\'1.5\' fill=\'%23cbd5e1\'/></svg>")',
+  bird: "center/cover no-repeat url('assets/backgrounds/bg_bird_pattern.jpg')"
+};
+// 聊天背景写入专用层 #chatBgLayer；模糊通过 filter 单独控制
+// 按房间独立存储：chat_bg_<roomId> / chat_bg_custom_<roomId> / cl_bg_blur_<roomId>
+function _bgKey(name) { return 'chat_bg_' + (currentRoom || 'lobby'); }
+function _bgCustomKey() { return 'chat_bg_custom_' + (currentRoom || 'lobby'); }
+function _bgBlurKey() { return 'cl_bg_blur_' + (currentRoom || 'lobby'); }
+function applyChatBg(bg) {
+  const layer = $('chatBgLayer');
+  if (!layer) return;
+  if (bg === 'custom') {
+    const data = localStorage.getItem(_bgCustomKey()) || '';
+    layer.style.background = data ? ('center/cover no-repeat url("' + data + '")') : '';
+  } else if (bg === 'bird') {
+    layer.style.background = "center/cover no-repeat url('assets/backgrounds/bg_bird_pattern.jpg?v=20260822g')";
+  } else {
+    layer.style.background = CHAT_BGS[bg] || '';
+    if (bg === 'none' || !bg) layer.style.background = '';
+  }
+  applyChatBgBlur(parseInt(localStorage.getItem(_bgBlurKey()) || 0, 10));
+}
+function setChatBg(bg) {
+  if (bg !== 'custom') localStorage.setItem(_bgKey(), bg);
+  applyChatBg(bg);
+  renderBgActive();
+}
+function setChatBgBlur(v) {
+  v = parseInt(v, 10); if (isNaN(v)) v = 0;
+  v = Math.max(0, Math.min(10, v));
+  localStorage.setItem(_bgBlurKey(), v);
+  applyChatBgBlur(v);
+  const val = $('bgBlurVal'); if (val) val.textContent = v;
+  const rng = $('bgBlurRange'); if (rng && rng.value != v) rng.value = v;
+}
+function applyChatBgBlur(v) {
+  const layer = $('chatBgLayer');
+  if (!layer) return;
+  v = parseInt(v, 10) || 0;
+  layer.style.filter = v > 0 ? ('blur(' + v + 'px)') : '';
+}
+function uploadChatBg(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { toast('图片需小于 2MB'); return; }
+  const reader = new FileReader();
+  reader.onload = e => {
+    const data = e.target.result;
+    localStorage.setItem(_bgCustomKey(), data);
+    localStorage.setItem(_bgKey(), 'custom');
+    applyChatBg('custom');
+    renderBgActive();
+    toast('本房间聊天背景已设置');
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+function renderThemeActive() {
+  const cur = localStorage.getItem('chat_theme') || 'default';
+  document.querySelectorAll('#themeGrid .bg-swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.theme === cur);
+  });
+}
+function renderBgActive() {
+  const cur = localStorage.getItem(_bgKey()) || 'none';
+  document.querySelectorAll('#bgGrid .bg-swatch').forEach(s => {
+    s.classList.toggle('active', s.dataset.bg === cur);
+  });
+}
+// 进入某个房间时，重载该房间的背景 + 模糊
+function loadRoomBg(roomId) {
+  const bg = localStorage.getItem('chat_bg_' + roomId) || 'none';
+  applyChatBg(bg);
+  const b = parseInt(localStorage.getItem('cl_bg_blur_' + roomId) || 0, 10);
+  applyChatBgBlur(b);
+  const rng = $('bgBlurRange'); if (rng) rng.value = b;
+  const val = $('bgBlurVal'); if (val) val.textContent = b;
+  renderBgActive();
+}
+// 初始化聊天背景（在登录后首次进入房间时由 doEnterRoom 触发）
+function initChatBgForRoom() { loadRoomBg(currentRoom || 'lobby'); }
+
+// ====== 抽屉 ======
+function openDrawer(tab = 'me') {
+  appRoot.classList.add('with-drawer');
+  drawer.style.display = 'flex';
+  switchDrawerTab(tab, document.querySelector(`.drawer-tab[data-tab="${tab}"]`));
+  loadProfileData();
+  if (tab === 'friends') renderFriends();
+}
+function closeDrawer() {
+  appRoot.classList.remove('with-drawer');
+  drawer.style.display = 'none';
+}
+
+// ===== 侧栏 tab 切换（房间/好友/通知）=====
+function switchSidePane(pane, el) {
+  document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.sidebar-pane').forEach(p => p.classList.remove('active'));
+  if (el) el.classList.add('active');
+  const p = document.getElementById('pane-' + pane);
+  if (p) p.classList.add('active');
+  if (pane === 'friends') renderSideFriends();
+  if (pane === 'notices') {
+    // 进入通知 tab 时清零未读
+    const c = document.getElementById('noticeUnreadCount');
+    if (c) c.style.display = 'none';
+  }
+}
+// 移动端：从房间返回侧栏列表
+function backToRoomList() {
+  document.body.classList.remove('mobile-room-selected');
+  // 回到房间 tab
+  const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
+  if (roomsTab) switchSidePane('rooms', roomsTab);
+  const sb = document.querySelector('.sidebar');
+  if (sb) {
+    sb.style.display = ''; // 清除任何 inline 残留（避免返回后侧栏仍被隐藏）
+    sb.scrollTop = 0;
+  }
+}
+
+// 系统通知：登录、新消息等
+function addNotice(title, content, type) {
+  type = type || 'info';
+  const KEY = 'chatlite_notices';
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) {}
+  arr.unshift({ id: 'n_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), title, content, type, time: new Date().toISOString(), read: false });
+  if (arr.length > 50) arr = arr.slice(0, 50);
+  localStorage.setItem(KEY, JSON.stringify(arr));
+  renderSideNotices();
+}
+function renderSideNotices() {
+  const KEY = 'chatlite_notices';
+  let arr = [];
+  try { arr = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch(e) {}
+  const wrap = document.getElementById('sideNoticeList');
+  const c = document.getElementById('noticeUnreadCount');
+  if (!wrap) return;
+  const unread = arr.filter(n => !n.read).length;
+  if (c) {
+    if (unread > 0) { c.textContent = unread; c.style.display = ''; }
+    else c.style.display = 'none';
+  }
+  if (!arr.length) {
+    wrap.innerHTML = '<div class="empty-hint" style="padding:30px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>';
+    return;
+  }
+  wrap.innerHTML = arr.map(n => {
+    const time = new Date(n.time);
+    const timeStr = pad2(time.getMonth()+1) + '-' + pad2(time.getDate()) + ' ' + pad2(time.getHours()) + ':' + pad2(time.getMinutes());
+    const typeIcon = {login:'🔐', message:'💬', system:'⚙️', friend:'👥'}[n.type] || '🔔';
+    return `<div class="room-item" style="cursor:default;flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px">
+      <div style="display:flex;align-items:center;gap:6px;width:100%">
+        <span style="font-size:14px">${typeIcon}</span>
+        <b style="font-size:13px;flex:1">${esc(n.title)}</b>
+        <span style="font-size:10.5px;color:var(--text-secondary)">${timeStr}</span>
+      </div>
+      <div style="font-size:12px;color:var(--text-secondary);line-height:1.5">${esc(n.content)}</div>
+    </div>`;
+  }).join('');
+}
+function switchDrawerTab(tab, el) {
+  document.querySelectorAll('.drawer-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.drawer-pane').forEach(p => p.style.display = 'none');
+  if (el) el.classList.add('active');
+  else {
+    const found = document.querySelector(`.drawer-tab[data-tab="${tab}"]`);
+    if (found) found.classList.add('active');
+  }
+  const pane = $('pane-' + tab);
+  if (pane) pane.style.display = '';
+}
+
+// ====== 个人资料（localStorage 优先） ======
+const PROFILE_KEY = 'chatlite_profile';
+function loadProfileData() {
+  const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+  $('profileName').value = p.name || USER.name;
+  $('profileBio').value = p.bio || '';
+  $('profileQQ').value = p.qq || '';
+  $('drawerName').textContent = p.name || USER.name;
+  // 磁流体 / 快捷登录
+  const magnetic = p.magnetic !== false;
+  document.getElementById('toggle-magnetic').classList.toggle('on', magnetic);
+  document.body.classList.toggle('page-gradient', magnetic);
+  const fast = !!p.fastlogin;
+  document.getElementById('toggle-fastlogin').classList.toggle('on', fast);
+  // 安全等级
+  const safety = p.safety || 'standard';
+  document.querySelectorAll('#safetySeg button').forEach(b => {
+    b.classList.toggle('active', b.dataset.level === safety);
+  });
+  // 主题 / 背景选中态
+  renderThemeActive();
+  renderBgActive();
+  // 本机头像：优先显示在抽屉大头像
+  applyDrawerLocalAvatar();
+}
+async function saveProfile() {
+  const profile = {
+    name: $('profileName').value.trim(),
+    bio: $('profileBio').value.trim(),
+    qq: $('profileQQ').value.trim()
+  };
+  if (!profile.name) { toast('昵称不能为空'); return; }
+  // 同步到后端（昵称）
+  try {
+    const res = await fetch(AUTH_API + '?action=update_profile', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name: profile.name, bio: profile.bio })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    localStorage.setItem(PROFILE_KEY, JSON.stringify({...JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}'), ...profile}));
+    document.querySelector('.me-name').textContent = profile.name;
+    document.querySelector('.me-name-lg').textContent = profile.name;
+    toast('资料已保存');
+  } catch (e) { toast('保存失败：' + e.message); }
+}
+async function changePassword() {
+  const oldP = $('pwdOld').value, newP = $('pwdNew').value, newP2 = $('pwdNew2').value;
+  if (!oldP) { toast('请输入当前密码'); return; }
+  if (newP.length < 6) { toast('新密码至少 6 个字符'); return; }
+  if (newP !== newP2) { toast('两次新密码不一致'); return; }
+  if (!window.ChatCrypto) { toast('加密组件未加载，请刷新页面'); return; }
+  try {
+    const meta = await ChatCrypto.prelogin('code', USER.code);
+    if (meta.error) { toast(meta.error); return; }
+    const oldProof = await ChatCrypto.makeProof(oldP, meta);
+    const newSalt = ChatCrypto.randomSalt();
+    const newDigest = await ChatCrypto.digestFor(newP, newSalt);
+    const res = await fetch(AUTH_API + '?action=change_password', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        old_password: oldProof.password,
+        old_prehash: oldProof.prehash,
+        new_password: newDigest,
+        new_salt: newSalt,
+        pwd_len: newP.length
+      })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    toast('密码已修改（加盐哈希）');
+    $('pwdOld').value = ''; $('pwdNew').value = ''; $('pwdNew2').value = '';
+  } catch (e) { toast('修改失败：' + e.message); }
+}
+function togglePref(key) {
+  const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+  if (key === 'magnetic') {
+    p.magnetic = !(p.magnetic !== false);
+    document.body.classList.toggle('page-gradient', p.magnetic);
+    $('toggle-magnetic').classList.toggle('on', p.magnetic);
+  } else if (key === 'fastlogin') {
+    p.fastlogin = !p.fastlogin;
+    $('toggle-fastlogin').classList.toggle('on', p.fastlogin);
+  }
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+}
+function setSafety(level, el) {
+  document.querySelectorAll('#safetySeg button').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+  p.safety = level;
+  localStorage.setItem(PROFILE_KEY, JSON.stringify(p));
+  toast('安全等级：' + (level === 'easy' ? '便捷' : level === 'standard' ? '标准' : '严格'));
+}
+
+// ====== 好友（真实后端 API）======
+// 侧栏好友列表
+function renderSideFriends() {
+  fetch('api/friends.php?action=list', { cache: 'no-store' })
+    .then(r => r.json())
+    .then(d => {
+      const list = d.friends || [];
+      window._friendsCache = list;
+      const c = document.getElementById('friendCount');
+      if (c) c.textContent = list.length;
+      const wrap = document.getElementById('sideFriendList');
+      if (!wrap) return;
+      if (!list.length) {
+        wrap.innerHTML = '<div class="empty-hint" style="padding:30px 0">暂未添加好友<br><span style="font-size:11px;opacity:.7">点上方按钮搜索添加</span></div>';
+        return;
+      }
+      wrap.innerHTML = list.map(f => {
+        const onlineDot = (window._onlineIds && window._onlineIds.has(f.id)) ? '🟢' : '⚪';
+        return `
+        <div class="room-item" data-friend-id="${esc(f.id)}" onclick="openDM('${esc(f.id)}')">
+          <div class="room-icon" style="background:linear-gradient(135deg,#7bed9f,#2ed573);color:#1e272e">${esc((f.name||f.id).charAt(0).toUpperCase())}</div>
+          <div class="room-body">
+            <div class="room-name">${esc(f.name||f.id)} ${onlineDot}</div>
+            <div class="room-sub">${esc(f.code||f.id)}</div>
+          </div>
+          <div class="room-right"><span class="room-online" style="cursor:pointer" onclick="event.stopPropagation();openProfileCard('${escapeHtml(f.id)}',event)">资料</span></div>
+        </div>`;
+      }).join('');
+    })
+    .catch(() => {});
+}
+function esc(s){const d=document.createElement('div');d.textContent=s==null?'':String(s);return d.innerHTML;}
+
+// ====== 语音通话（WebRTC 框架 + UI 占位） ======
+// 当前版本：UI 完整，1v1 WebRTC 信令框架已搭好（占位实现）。
+// 下版本将对接 WebSocket / 现有聊天信令实现真实点对点通话与多人会议。
+let vcLocal = null, vcRemote = null, vcStream = null, vcPeer = null, vcTimer = null;
+let vcMuted = false, vcMicOn = false;
+function startVoiceCall() {
+  // 仅私聊和群房间支持
+  if (!currentRoom) { toast('请先进入一个房间'); return; }
+  $('vcName').textContent = currentRoom === 'lobby' ? '大厅语音' : (currentRoom.startsWith('dm_') ? '语音私聊' : '语音通话');
+  $('vcStatus').textContent = '正在连接…';
+  $('vcTimer').style.display = 'none';
+  $('vcBody').innerHTML = '<div class="voice-call-hint">🔧 语音通话功能框架已就绪</div><div style="font-size:11px;color:var(--text-secondary);margin-top:8px">正式 WebRTC 点对点通话将在下一版本上线。<br>目前可预览 UI 界面与控制按钮。</div>';
+  $('vcMicBtn').classList.remove('on');
+  $('vcMuteBtn').classList.remove('muted');
+  vcMuted = false; vcMicOn = false;
+  openModal('voiceCallModal');
+  // 模拟 2s 后"连接成功"（真实实现时由 SDP/ICE 信令驱动）
+  setTimeout(() => {
+    $('vcStatus').textContent = '已连接（演示模式）';
+    $('vcTimer').style.display = '';
+    startVcTimer();
+  }, 2000);
+}
+function toggleVcMic() {
+  vcMicOn = !vcMicOn;
+  $('vcMicBtn').classList.toggle('on', vcMicOn);
+  $('vcStatus').textContent = vcMicOn ? '麦克风已开启（演示）' : '麦克风已关闭';
+  if (vcMicOn && !vcStream && navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+    // 真实实现：申请麦克风权限
+    navigator.mediaDevices.getUserMedia({ audio: true }).then(s => {
+      vcStream = s;
+      toast('麦克风已就绪');
+    }).catch(err => { toast('麦克风权限被拒绝：' + err.name); vcMicOn = false; $('vcMicBtn').classList.remove('on'); });
+  }
+}
+function toggleVcMute() {
+  vcMuted = !vcMuted;
+  $('vcMuteBtn').classList.toggle('muted', vcMuted);
+  if (vcStream) vcStream.getAudioTracks().forEach(t => t.enabled = !vcMuted);
+  toast(vcMuted ? '已静音' : '已取消静音');
+}
+function toggleVcCam() {
+  if (!vcStream) {
+    toast('请先开启视频通话');
+    return;
+  }
+  const vids = vcStream.getVideoTracks();
+  if (!vids.length) return;
+  const enabled = !vids[0].enabled;
+  vids.forEach(t => t.enabled = enabled);
+  $('vcVideoBtn').classList.toggle('muted', !enabled);
+  toast(enabled ? '摄像头已开启' : '摄像头已关闭');
+}
+function startVcTimer() {
+  const t0 = Date.now();
+  clearInterval(vcTimer);
+  vcTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - t0) / 1000);
+    const mm = String(Math.floor(s / 60)).padStart(2, '0');
+    const ss = String(s % 60).padStart(2, '0');
+    $('vcTimer').textContent = mm + ':' + ss;
+  }, 1000);
+}
+function endVoiceCall() {
+  clearInterval(vcTimer);
+  vcTimer = null;
+  if (vcStream) { vcStream.getTracks().forEach(t => t.stop()); vcStream = null; }
+  if (vcPeer) { try { vcPeer.close(); } catch (e) {} vcPeer = null; }
+  // 视频通话清理
+  const v = $('vcVideo');
+  if (v && v.srcObject) { v.srcObject = null; }
+  if ($('vcVideoWrap')) $('vcVideoWrap').style.display = 'none';
+  $('vcAvatar').style.display = '';
+  closeModal('voiceCallModal');
+  toast('通话已结束');
+}
+
+// 视频通话：复用 voice-call-modal，叠加本地视频流
+async function startVideoCall() {
+  if (!currentRoom) { toast('请先进入一个房间'); return; }
+  $('vcName').textContent = (currentRoom === 'lobby' ? '大厅' : (currentRoom.startsWith('dm_') ? '私聊' : '群')) + ' 视频通话';
+  $('vcStatus').textContent = '正在申请摄像头/麦克风…';
+  $('vcTimer').style.display = 'none';
+  $('vcMicBtn').classList.remove('on');
+  $('vcMuteBtn').classList.remove('muted');
+  vcMuted = false; vcMicOn = false;
+
+  // 申请视频 + 音频
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('当前浏览器不支持视频通话'); return;
+  }
+  try {
+    if (vcStream) { vcStream.getTracks().forEach(t => t.stop()); }
+    vcStream = await navigator.mediaDevices.getUserMedia({ video: { width: 320, height: 240, facingMode: 'user' }, audio: true });
+    // 显示本地视频，隐藏 avatar
+    const v = $('vcVideo');
+    if (v) {
+      v.srcObject = vcStream;
+      try { await v.play(); } catch (e) {}
+    }
+    const wrap = $('vcVideoWrap');
+    if (wrap) wrap.style.display = 'block';
+    if ($('vcAvatar')) $('vcAvatar').style.display = 'none';
+    vcMicOn = true;
+    $('vcMicBtn').classList.add('on');
+    $('vcStatus').textContent = '已连接（演示）— 视频流已就绪';
+    openModal('voiceCallModal');
+    setTimeout(() => {
+      $('vcTimer').style.display = '';
+      startVcTimer();
+      $('vcBody').innerHTML = '<div class="voice-call-hint">🎥 本地预览已开始。<br>下方按钮可静音 / 关摄像头。<br><span style="font-size:11px;color:var(--text-secondary)">真实点对点视频通话将在下版本接入信令服务器。</span></div>';
+    }, 100);
+  } catch (err) {
+    toast('摄像头/麦克风权限被拒绝：' + (err && err.name || ''));
+    // 仍开启纯音频 voice-call 体验
+    startVoiceCall();
+  }
+}
+
+// 打开与好友的私聊（虚拟房间：dm_两人id排序拼接，无需在 rooms.json 注册）
+function openDM(friendId) {
+  const me = USER.id;
+  const pair = [me, friendId].sort();
+  const roomId = 'dm_' + pair[0] + '_' + pair[1];
+  // 构造一个临时 room-item 元素并进入
+  const fakeEl = document.createElement('div');
+  fakeEl.dataset.name = '私聊';
+  fakeEl.dataset.room = roomId;
+  fakeEl.dataset.locked = '0';
+  currentRoom = roomId;
+  loadRoomBg(roomId);
+  document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
+  // 移动端切换
+  if (window.innerWidth <= 880) document.body.classList.add('mobile-room-selected');
+  $('currentRoomName').textContent = '💬 私聊';
+  $('currentRoomSub').textContent = 'PRIVATE · 仅两人可见';
+  $('headerIcon').textContent = '🔒';
+  messagesEl.innerHTML = '<div class="empty-state"><div class="emoji">💬</div><div>加载中...</div></div>';
+  lastFetch = 0;
+  const cached = loadCachedMsgs(roomId);
+  if (cached && cached.length) { messagesEl.innerHTML = ''; appendMessages(cached, true); }
+  fetchMessages();
+  toast('已进入私聊（消息仅你二人可见）');
+}
+
+// 搜索用户（主动加好友入口）
+// 打开添加好友弹窗（默认列出全部可加用户）
+async function openAddFriendModal() {
+  const inp = document.getElementById('addFriendSearch');
+  if (inp) inp.value = '';
+  openModal('addFriendModal');
+  await renderAddFriendList('');
+}
+// 弹窗内搜索（实时）
+async function searchAddFriend() {
+  const q = document.getElementById('addFriendSearch').value.trim();
+  await renderAddFriendList(q);
+}
+// 渲染可加用户列表
+async function renderAddFriendList(q) {
+  const wrap = document.getElementById('addFriendList');
+  if (!wrap) return;
+  wrap.innerHTML = '<div class="empty-hint">加载中…</div>';
+  try {
+    const r = await fetch('api/friends.php?action=search&q=' + encodeURIComponent(q), { cache: 'no-store' });
+    const d = await r.json();
+    const users = d.users || [];
+    if (!users.length) {
+      wrap.innerHTML = '<div class="empty-hint">' + (q ? '未找到匹配的用户' : '暂无其他可添加的用户') + '</div>';
+      return;
+    }
+    wrap.innerHTML = users.map(u => `
+      <div class="friend-row" style="padding:8px 10px">
+        ${u.avatar && u.avatar.indexOf('preset_') === 0
+          ? `<div class="friend-avatar" style="background:var(--accent);color:#fff;overflow:hidden"><img src="assets/avatars/${esc(u.avatar.replace('preset_',''))}" style="width:100%;height:100%;object-fit:cover"></div>`
+          : `<div class="friend-avatar" style="background:var(--accent);color:#fff">${esc((u.name||'?').charAt(0).toUpperCase())}</div>`}
+        <div class="friend-info">
+          <div class="friend-name">${esc(u.name)}</div>
+          <div class="friend-code">${esc(u.code || u.id)}</div>
+        </div>
+        <button class="btn-sm primary" onclick="applyFriend('${esc(u.id)}','${esc(u.name)}')">＋ 加好友</button>
+      </div>
+    `).join('');
+  } catch (e) { wrap.innerHTML = '<div class="empty-hint">加载失败</div>'; }
+}
+
+// 主动申请加好友
+async function applyFriend(uid, uname) {
+  try {
+    const r = await fetch('api/friends.php?action=apply', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ to: uid, msg: '' })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('已向 ' + uname + ' 发送好友申请');
+    renderFriends();
+    // 刷新弹窗列表（该用户应消失，因为已是待验证状态）
+    const inp = document.getElementById('addFriendSearch');
+    if (inp && !document.getElementById('addFriendModal').classList.contains('hidden')) {
+      await renderAddFriendList(inp.value.trim());
+    }
+  } catch (e) { toast('申请失败'); }
+}
+
+// 抽屉三个列表（好友/收到/已发）
+async function renderFriends() {
+  try {
+    const [f, a, s] = await Promise.all([
+      fetch('api/friends.php?action=list', { cache: 'no-store' }).then(r => r.json()),
+      fetch('api/friends.php?action=list_apply', { cache: 'no-store' }).then(r => r.json()),
+      fetch('api/friends.php?action=list_sent', { cache: 'no-store' }).then(r => r.json())
+    ]);
+    const list = f.friends || [];
+    const recv = a.applies || [];
+    const sent = s.sent || [];
+    document.getElementById('friendCount').textContent = list.length;
+    document.getElementById('recvCount').textContent = recv.length;
+    document.getElementById('sentCount').textContent = sent.length;
+
+    document.getElementById('friendList').innerHTML = list.length ? list.map(fl => `
+      <div class="friend-row">
+        <div class="friend-avatar" style="background:var(--accent);color:#fff">${esc((fl.name||fl.id).charAt(0).toUpperCase())}</div>
+        <div class="friend-info">
+          <div class="friend-name">${esc(fl.name||fl.id)}</div>
+          <div class="friend-code">${esc(fl.code||'')}</div>
+        </div>
+        <div class="friend-actions">
+          <button title="私聊" onclick="toast('私聊功能开发中')">💬</button>
+          <button class="remove" title="删除" onclick="removeFriend('${esc(fl.id)}','${esc(fl.name||fl.id)}')">✕</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-hint">还没有好友，搜索添加吧</div>';
+
+    document.getElementById('recvList').innerHTML = recv.length ? recv.map(r => `
+      <div class="friend-row">
+        <div class="friend-avatar" style="background:var(--accent);color:#fff">${esc((r.from_name||'?').charAt(0).toUpperCase())}</div>
+        <div class="friend-info">
+          <div class="friend-name">${esc(r.from_name)} <span style="font-size:11px;color:var(--danger);font-weight:500">申请中</span></div>
+          <div class="friend-code">${esc(r.msg || '请求添加你为好友')}</div>
+        </div>
+        <div class="friend-actions">
+          <button onclick="acceptFriend('${esc(r.id)}')">同意</button>
+          <button class="remove" onclick="rejectFriend('${esc(r.id)}')">拒绝</button>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-hint">暂无收到的申请</div>';
+
+    document.getElementById('sentList').innerHTML = sent.length ? sent.map(s => `
+      <div class="friend-row">
+        <div class="friend-avatar" style="background:var(--bg-card)">?</div>
+        <div class="friend-info">
+          <div class="friend-name">${esc(s.to)} <span style="font-size:11px;color:var(--text-secondary);font-weight:500">${s.status === 'pending' ? '等待验证' : s.status === 'accepted' ? '已通过' : '已拒绝'}</span></div>
+          <div class="friend-code">${esc(s.msg || '已发送好友申请')}</div>
+        </div>
+      </div>
+    `).join('') : '<div class="empty-hint">暂无已发送的申请</div>';
+  } catch (e) {
+    console.error(e);
+  }
+}
+async function acceptFriend(id) {
+  try {
+    const r = await fetch('api/friends.php?action=accept', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast(d.message || '已同意');
+    renderFriends(); renderSideFriends();
+  } catch (e) { toast('操作失败'); }
+}
+async function rejectFriend(id) {
+  try {
+    const r = await fetch('api/friends.php?action=reject', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('已拒绝');
+    renderFriends();
+  } catch (e) { toast('操作失败'); }
+}
+async function removeFriend(id, name) {
+  try { if (!confirm('确认删除好友 ' + name + '？')) return; } catch (e) {}
+  try {
+    const r = await fetch('api/friends.php?action=remove', {
+      method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ uid: id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('已删除好友');
+    renderFriends(); renderSideFriends();
+  } catch (e) { toast('操作失败'); }
+}
+
+// ====== 房间 ======
+function switchRoom(roomId) {
+  const el = document.querySelector('[data-room="' + roomId + '"]');
+  if (!el) return;
+  const locked = el.dataset.locked === '1';
+  if (locked && !unlockedRooms.has(roomId)) {
+    pendingRoom = roomId;
+    openModal('roomPwdModal');
+    setTimeout(() => $('roomPwdInput').focus(), 100);
+    return;
+  }
+  doEnterRoom(roomId, el);
+}
+function doEnterRoom(roomId, el) {
+  currentRoom = roomId;
+  // 切换房间时立即按该房间的背景/模糊重载
+  loadRoomBg(roomId);
+  document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
+  if (el) el.classList.add('active');
+  // 移动端：标记已选房间，CSS 切换到主区显示
+  if (window.innerWidth <= 880) {
+    document.body.classList.add('mobile-room-selected');
+    setTimeout(() => { messagesEl.scrollTop = messagesEl.scrollHeight; }, 100);
+  }
+  const name = el ? el.dataset.name : roomId;
+  const desc = el ? el.dataset.desc : '';
+  const isLobby = roomId === 'lobby';
+  $('currentRoomName').textContent = name;
+  $('currentRoomSub').textContent = isLobby
+    ? 'PUBLIC · 公开大厅'
+    : (el && el.dataset.locked === '1' ? 'PRIVATE · 加密房间' : 'PUBLIC · 已加入');
+  $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+  messagesEl.innerHTML = '<div class="empty-state"><div class="emoji">💬</div><div>加载中...</div></div>';
+  lastFetch = 0;
+  // 先显示本地缓存（即使服务器数据被清，本设备仍能看自己的记录）
+  const cached = loadCachedMsgs(roomId);
+  if (cached && cached.length) {
+    messagesEl.innerHTML = '';
+    appendMessages(cached, true);
+    setTimeout(() => { messagesEl.scrollTop = messagesEl.scrollHeight; }, 30);
+  }
+  fetchMessages();
+  // 移动端点房间后由 CSS( body.mobile-room-selected .sidebar{display:none} )自动收起侧栏
+  // 注意：不要用 inline style.display 隐藏，否则返回时无法被 class 恢复
+}
+
+// ====== 房间搜索 ======
+$('roomSearch').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  document.querySelectorAll('.room-item').forEach(el => {
+    const name = (el.dataset.name || '').toLowerCase();
+    el.style.display = !q || name.includes(q) ? '' : 'none';
+  });
+});
+
+// ====== 房间密码弹窗 ======
+async function submitRoomPwd() {
+  const input = $('roomPwdInput');
+  const err = $('roomPwdErr');
+  const pwd = input.value;
+  if (!pwd) { err.textContent = '请输入密码'; err.style.display = 'block'; return; }
+  try {
+    const res = await fetch(API + '?action=join', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: pendingRoom, password: pwd })
+    });
+    const data = await res.json();
+    if (data.error) { err.textContent = data.error; err.style.display = 'block'; return; }
+    unlockedRooms.add(pendingRoom);
+    closeModal('roomPwdModal');
+    const el = document.querySelector('[data-room="' + pendingRoom + '"]');
+    const r = pendingRoom; pendingRoom = null;
+    doEnterRoom(r, el);
+  } catch (e) { err.textContent = '验证失败'; err.style.display = 'block'; }
+}
+
+// ====== 创建房间 ======
+function openCreateRoomModal() {
+  // 权限：管理员以上才能创建
+  if (!USER.isAdmin) {
+    // 普通用户：允许建但弹个提示？还是直接允许？Catchat 看起来允许。
+  }
+  openModal('createRoomModal');
+  setTimeout(() => $('newRoomName').focus(), 100);
+}
+async function submitCreateRoom() {
+  const name = $('newRoomName').value.trim();
+  const desc = $('newRoomDesc').value.trim();
+  const pwd = $('newRoomPwd').value.trim();
+  if (!name) { toast('请输入房间名称'); return; }
+  try {
+    const res = await fetch(API + '?action=create', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ name, desc, password: pwd })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    closeModal('createRoomModal');
+    toast('房间已创建：' + name);
+    // 刷新页面以加载新房间
+    setTimeout(() => location.reload(), 600);
+  } catch (e) { toast('创建失败'); }
+}
+
+function openJoinRoomModal() {
+  openModal('joinRoomModal');
+  setTimeout(() => $('joinRoomId').focus(), 100);
+}
+async function submitJoinRoom() {
+  const id = $('joinRoomId').value.trim();
+  const pwd = $('joinRoomPwd').value;
+  if (!id) { toast('请输入房间 ID'); return; }
+  try {
+    const res = await fetch(API + '?action=join', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: id, password: pwd })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    closeModal('joinRoomModal');
+    toast('已加入房间');
+    setTimeout(() => location.reload(), 400);
+  } catch (e) { toast('加入失败'); }
+}
+
+// ====== 消息 ======
+async function fetchMessages() {
+  try {
+    const res = await fetch(API + '?action=fetch&since=' + lastFetch + '&room=' + encodeURIComponent(currentRoom));
+    const data = await res.json();
+    lastFetch = data.server_time || Math.floor(Date.now() / 1000);
+    // 保存本房间已读状态（用于已读回执计算）
+    window._roomReads = data.reads || {};
+    if (data.messages && data.messages.length) {
+      // 上报已读（取最新一条消息的时间戳）
+      const maxTs = data.messages.reduce((a, m) => Math.max(a, m.timestamp || 0), 0);
+      if (maxTs > 0) markRead(currentRoom, maxTs);
+      appendMessages(data.messages);
+      // 系统通知：非自己发的新消息 → 桌面弹窗（页面失焦/后台 时必弹；
+      // 若正看着本房间则不弹桌面，避免打扰，仍写通知中心）
+      try {
+        const newOnes = data.messages.filter(m => m.user_id !== USER.id);
+        if (newOnes.length) {
+          const m = newOnes[newOnes.length - 1];
+          const hidden = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+          if (window.notifyEnabled && hidden) {
+            showSystemNotify((m.name || '新消息') + ' 在 ' + (currentRoomData ? currentRoomData.name : currentRoom), m.type === 'image' ? '🖼️ 发送了一张图片' : (m.content || '').slice(0, 80));
+          }
+          // 写一条系统通知到侧栏通知中心
+          addNotice(
+            (m.name || '新消息') + ' · ' + (currentRoomData ? currentRoomData.name : currentRoom),
+            m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 60),
+            'message'
+          );
+          // 若当前有焦点且就在本房间，用轻量 toast 提示
+          if (!hidden && window.notifyEnabled) {
+            toast('💬 ' + (m.name || '') + '：' + (m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 30)));
+          }
+        }
+      } catch (e) {}
+    }
+  } catch (e) { console.warn('fetch error', e); }
+}
+
+// ====== 系统桌面通知（Notification API）======
+let notifyEnabled = false;
+function requestNotificationPermission() {
+  if (!('Notification' in window)) {
+    toast('当前浏览器不支持桌面通知');
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    notifyEnabled = true;
+    toast('通知已开启');
+    return;
+  }
+  Notification.requestPermission().then(p => {
+    if (p === 'granted') {
+      notifyEnabled = true;
+      toast('通知已开启，新消息会有桌面弹窗');
+      // 测试一条
+      try { new Notification('ChatLite 通知', { body: '新消息提醒已开启 🎉', icon: 'assets/icons/icon-192.png?v=20260822h' }); } catch (e) {}
+    } else {
+      toast('通知权限被拒绝');
+    }
+  });
+}
+// 启动后若之前已经授予过权限，直接启用（无需用户再点按钮）
+function syncNotificationState() {
+  if ('Notification' in window && Notification.permission === 'granted') {
+    window.notifyEnabled = true;
+  }
+}
+function showSystemNotify(title, body) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: body || '', icon: 'assets/logo.jpg?v=20260822g', badge: 'assets/logo.jpg?v=20260822g', tag: 'chatlite-' + currentRoom });
+    n.onclick = () => { try { window.focus(); } catch (e) {} n.close(); };
+    setTimeout(() => n.close(), 5000);
+  } catch (e) {}
+}
+
+function appendMessages(msgs, fromCache) {
+  const empty = messagesEl.querySelector('.empty-state');
+  if (empty) empty.remove();
+  const atBottom = messagesEl.scrollTop + messagesEl.clientHeight >= messagesEl.scrollHeight - 80;
+
+  msgs.forEach(m => {
+    if ($('m_' + m.id)) return;
+    if (m.type === 'system') {
+      const row = document.createElement('div');
+      row.className = 'system-msg';
+      row.id = 'm_' + m.id;
+      row.innerHTML = escapeHtml(m.content);
+      messagesEl.appendChild(row);
+      return;
+    }
+    const isSelf = m.user_id === USER.id;
+    const row = document.createElement('div');
+    row.className = 'msg-row' + (isSelf ? ' self' : '');
+    row.id = 'm_' + m.id;
+
+    // 撤回显示
+    if (m.recalled) {
+      const sys = document.createElement('div');
+      sys.className = 'system-msg recalled';
+      sys.id = 'm_' + m.id;
+      sys.textContent = (m.recalled_by ? escapeHtml(m.recalled_by) + ' ' : '') + '撤回了一条消息';
+      messagesEl.appendChild(sys);
+      return;
+    }
+
+    const localSelf = (m.user_id === USER.id) ? getLocalAvatar() : '';
+    const showAvatar = m.avatar || localSelf;
+    const avatarHtml = showAvatar
+      ? `<div class="msg-avatar" onclick="openProfileCard('${escapeHtml(m.user_id)}',event)" style="cursor:pointer"><img src="${effectiveAvatar(m.user_id, m.avatar)}" onerror="this.parentElement.textContent='${escapeHtml((m.name||'?').charAt(0))}'"></div>`
+      : `<div class="msg-avatar" onclick="openProfileCard('${escapeHtml(m.user_id)}',event)" style="cursor:pointer">${escapeHtml((m.name||'?').charAt(0))}</div>`;
+
+    let badge = '';
+    if (m.role === 0) badge = '<span class="role-badge role-0">超管</span>';
+    else if (m.role === 1) badge = '<span class="role-badge role-1">管理</span>';
+    else if (m.role === 2) badge = '<span class="role-badge role-2">版主</span>';
+    else if (m.role === 3) badge = '<span class="role-badge role-3">VIP</span>';
+
+    // @提醒高亮 + 被@则标记
+    const bubbleHtml = renderBubbleWithMention(m);
+    const mentionedMe = isMentionedMe(m);
+
+    // 已读回执（仅自己的消息显示）
+    let receipt = '';
+    if (isSelf) {
+      const st = readStateOf(m);
+      receipt = `<div class="msg-receipt ${st === 'read' ? 'read' : 'sent'}">${st === 'read' ? '已读' : '送达'}</div>`;
+    }
+
+    // 撤回按钮（本人 2 分钟内）
+    let recallBtn = '';
+    const canRecall = isSelf && (Math.floor(Date.now() / 1000) - (m.timestamp || 0)) < 120;
+    if (canRecall) {
+      recallBtn = `<span class="msg-recall" data-id="${m.id}" onclick="recallMessage('${m.id}')">撤回</span>`;
+    }
+
+    row.innerHTML = avatarHtml +
+      `<div class="msg-body">
+        <div class="msg-meta">
+          <span class="msg-name">${escapeHtml(m.name||'匿名')}</span>
+          ${badge}
+          <span class="msg-time">${formatTime(m.time)}</span>
+          ${recallBtn}
+        </div>
+        <div class="msg-bubble ${m.type === 'image' ? 'bubble-image' : ''} ${mentionedMe ? 'mentioned' : ''}">${bubbleHtml}</div>
+        ${receipt}
+      </div>`;
+    // 挂载长按 / 右击 菜单
+    bindMessageContextMenu(row, m);
+    messagesEl.appendChild(row);
+  });
+
+  // 服务器数据时：合并到本地缓存（即使服务器清空，本设备仍能看）
+  if (!fromCache && msgs.length) {
+    try {
+      const existing = loadCachedMsgs(currentRoom);
+      const map = new Map();
+      [...existing, ...msgs].forEach(m => { if (m && m.id) map.set(m.id, m); });
+      const merged = [...map.values()].sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+      saveCachedMsgs(currentRoom, merged);
+    } catch (e) {}
+  }
+
+  if (atBottom) messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ====== 已读回执 ======
+function markRead(room, ts) {
+  // 异步上报，不阻塞
+  try {
+    fetch(API + '?action=read', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room, ts })
+    }).catch(() => {});
+  } catch (e) {}
+}
+// 判断某条"我的"消息是否已被对方读：存在其它用户已读时间 >= 该消息时间戳
+function readStateOf(m) {
+  const reads = window._roomReads || {};
+  const ts = m.timestamp || 0;
+  for (const uid in reads) {
+    if (uid === USER.id) continue;
+    if ((reads[uid] || 0) >= ts) return 'read';
+  }
+  return 'sent';
+}
+// 拉取最新已读状态后，刷新当前可见消息的回执
+async function refreshReadReceipts() {
+  const me = USER.id;
+  const rows = messagesEl.querySelectorAll('.msg-row.self');
+  let needFetch = false;
+  rows.forEach(r => { if (r.querySelector('.msg-receipt')) needFetch = true; });
+  if (!needFetch) return;
+  try {
+    const res = await fetch(API + '?action=fetch&since=' + (lastFetch - 1) + '&room=' + encodeURIComponent(currentRoom));
+    const data = await res.json();
+    window._roomReads = data.reads || window._roomReads;
+    rows.forEach(r => {
+      const id = r.id.replace('m_', '');
+      const tsEl = r.querySelector('.msg-receipt');
+      if (!tsEl) return;
+      // 用消息自身时间戳判断（从 data 里找）
+      const mm = (data.messages || []).find(x => x.id === id);
+      if (!mm) return;
+      const st = readStateOf(mm);
+      tsEl.textContent = st === 'read' ? '已读' : '送达';
+      tsEl.className = 'msg-receipt ' + (st === 'read' ? 'read' : 'sent');
+    });
+  } catch (e) {}
+}
+
+// 根据消息类型渲染气泡内容
+function renderBubble(m) {
+  if (m.type === 'image') {
+    const url = m.content || '';
+    return `<a href="${escapeHtml(url)}" target="_blank"><img src="${escapeHtml(url)}" alt="图片" loading="lazy" onerror="this.outerHTML='[图片加载失败]'"></a>`;
+  }
+  if (m.type === 'voice') {
+    return renderVoiceBubble(m.content || '', m.duration || 0);
+  }
+  if (m.type === 'location') {
+    const [lat, lng] = String(m.content || '').split(',');
+    const amap = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent('ChatLite 位置')}`;
+    const gmap = `https://www.google.com/maps?q=${lat},${lng}`;
+    return `<span class="loc-wrap">📍 位置 <a href="${amap}" target="_blank" rel="noopener">高德地图</a> · <a href="${gmap}" target="_blank" rel="noopener">Google</a><br><small>${lat}, ${lng}</small></span>`;
+  }
+  // 默认文本（也兼容历史无 type 的消息）
+  return escapeHtml(m.content || '');
+}
+
+function renderVoiceBubble(url, duration) {
+  const dur = parseInt(duration, 10);
+  const label = !isNaN(dur) && dur > 0 ? '<span class="voice-dur">' + dur + '″</span>' : '';
+  return `<span class="voice-wrap">${label}<audio controls preload="metadata" src="${escapeHtml(url)}"></audio></span>`;
+}
+
+// ====== @提醒 ======
+// 解析消息文本中的 @昵称 并高亮；同时支持 @all / @所有人
+function renderBubbleWithMention(m) {
+  let html;
+  if (m.type === 'image') return renderBubble(m);
+  if (m.type === 'voice') return renderBubble(m);
+  if (m.type === 'location') return renderBubble(m);
+  const text = m.content || '';
+  // 先把 @名称 转成占位高亮（正则匹配 @ 后非空白非@字符，最长 20 字）
+  html = escapeHtml(text).replace(/@([^\s@]{1,20})/g, (full, name) => {
+    return `<span class="mention">@${escapeHtml(name)}</span>`;
+  });
+  return html;
+}
+function isMentionedMe(m) {
+  if (!m.content) return false;
+  const me = (USER.name || '');
+  if (!me) return false;
+  // @all / @所有人
+  if (/@(all|所有人|大家)/i.test(m.content)) return true;
+  // @我的昵称
+  if (m.content.indexOf('@' + me) !== -1) return true;
+  return false;
+}
+
+// ====== 撤回 ======
+function recallMessage(id) {
+  if (!confirm('确定撤回这条消息吗？')) return;
+  fetch(API + '?action=recall', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ id })
+  }).then(r => r.json()).then(d => {
+    if (d.error) { toast(d.error); return; }
+    toast('已撤回');
+    fetchMessages();
+  }).catch(() => toast('撤回失败'));
+}
+
+// ====== 消息长按 / 右击 菜单（复制 / 收藏 / 转发 / 删除 / 撤回） ======
+function bindMessageContextMenu(row, m) {
+  if (!row || !m) return;
+  let pressTimer = null, touchStartX = 0, touchStartY = 0, triggered = false;
+  const bubble = row.querySelector('.msg-bubble');
+  if (!bubble) return;
+
+  // PC：右击直接弹
+  bubble.addEventListener('contextmenu', (ev) => {
+    ev.preventDefault();
+    showMessageMenu(ev, m);
+  });
+  // 移动：长按 500ms
+  bubble.addEventListener('touchstart', (ev) => {
+    if (ev.touches.length !== 1) return;
+    const t = ev.touches[0];
+    touchStartX = t.clientX; touchStartY = t.clientY;
+    triggered = false;
+    pressTimer = setTimeout(() => {
+      triggered = true;
+      if (navigator.vibrate) navigator.vibrate(15);
+      showMessageMenu({ clientX: touchStartX, clientY: touchStartY, pageY: touchStartY }, m);
+    }, 500);
+  }, { passive: true });
+  const cancel = () => { if (pressTimer) { clearTimeout(pressTimer); pressTimer = null; } };
+  bubble.addEventListener('touchmove', (ev) => {
+    if (!pressTimer) return;
+    const t = ev.touches[0];
+    if (Math.abs(t.clientX - touchStartX) > 8 || Math.abs(t.clientY - touchStartY) > 8) cancel();
+  }, { passive: true });
+  bubble.addEventListener('touchend', () => { if (triggered) ev && ev.preventDefault && ev.preventDefault(); cancel(); });
+  bubble.addEventListener('touchcancel', cancel);
+}
+
+function closeMessageMenu() {
+  const old = document.getElementById('msgMenu');
+  if (old) old.remove();
+  document.removeEventListener('click', _msgMenuOutside, true);
+}
+
+let _msgMenuOutside = (e) => {
+  const old = document.getElementById('msgMenu');
+  if (!old) return;
+  if (old.contains(e.target)) return;
+  closeMessageMenu();
+};
+
+function showMessageMenu(ev, m) {
+  if (!m) return;
+  closeMessageMenu();
+  const isSelf = m.user_id === USER.id;
+  const canRecall = isSelf && (Math.floor(Date.now() / 1000) - (m.timestamp || 0)) < 120;
+  const isFavType = ['text','image','voice','file','emoji'].includes(m.type);
+
+  const x = (ev && ev.clientX) || 100;
+  const y = (ev && ev.clientY) || 200;
+  const items = [];
+  if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
+  if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
+  items.push({ key: 'forward',  icon: '↗',  label: '转发到…' });
+  if (m.type === 'file' && m.content)    items.push({ key: 'download', icon: '⬇️', label: '下载文件' });
+  if (m.type === 'image' && m.content)   items.push({ key: 'open',     icon: '🔍', label: '查看大图' });
+  if (isSelf)                            items.push({ key: 'delete',   icon: '🗑', label: '删除', danger: true });
+  if (canRecall)                         items.push({ key: 'recall',   icon: '↶',  label: '撤回', danger: true });
+
+  const menu = document.createElement('div');
+  menu.id = 'msgMenu';
+  menu.style.cssText = 'position:fixed;z-index:9999;background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);' +
+    '-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.3);border-radius:14px;' +
+    'box-shadow:0 14px 40px rgba(20,30,60,.28);padding:6px;min-width:160px;max-width:240px;font-size:13.5px;' +
+    'color:var(--text-primary);animation:popIn .15s ease;';
+  menu.innerHTML = items.map(it =>
+    `<div data-key="${it.key}" style="padding:9px 14px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:8px;${it.danger?'color:var(--danger);':''}">${it.icon} <span>${it.label}</span></div>`
+  ).join('') || '<div style="padding:14px;color:var(--text-secondary);text-align:center">无可用操作</div>';
+  document.body.appendChild(menu);
+  // 定位 + 边缘避让
+  const rect = menu.getBoundingClientRect();
+  const w = rect.width || 180, h = rect.height || 200;
+  let posX = x, posY = y;
+  if (posX + w > window.innerWidth - 8) posX = window.innerWidth - w - 8;
+  if (posY + h > window.innerHeight - 8) posY = window.innerHeight - h - 8;
+  if (posX < 8) posX = 8;
+  if (posY < 8) posY = 8;
+  menu.style.left = posX + 'px';
+  menu.style.top  = posY + 'px';
+
+  // 事件：菜单项
+  menu.addEventListener('click', (e) => {
+    const item = e.target.closest('[data-key]');
+    if (!item) return;
+    const k = item.getAttribute('data-key');
+    closeMessageMenu();
+    if (k === 'copy')     copyMessage(m);
+    else if (k === 'fav') favoriteMessage(m);
+    else if (k === 'forward') forwardMessage(m);
+    else if (k === 'download') downloadAttachment(m);
+    else if (k === 'open') openImageLightbox(m);
+    else if (k === 'delete') deleteMessage(m);
+    else if (k === 'recall') recallMessage(m.id);
+  });
+  setTimeout(() => document.addEventListener('click', _msgMenuOutside, true), 0);
+}
+
+function copyMessage(m) {
+  if (!m || m.type !== 'text') { toast('仅文本可复制'); return; }
+  const txt = m.content || '';
+  const finish = () => toast('已复制');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(finish).catch(() => fallbackCopy(txt, finish));
+  } else {
+    fallbackCopy(txt, finish);
+  }
+}
+function fallbackCopy(text, cb) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.cssText = 'position:fixed;left:-9999px;top:-9999px;';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    cb && cb();
+  } catch (e) { toast('复制失败'); }
+}
+
+function favoriteMessage(m) {
+  if (!m || !m.id) return;
+  // 收集资源 meta
+  const meta = collectMessageMeta(m);
+  fetch('api/favorites.php?action=add', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      msg_id: m.id,
+      room: m.room || currentRoom,
+      type: m.type,
+      content: m.content || '',
+      meta,
+      sender_id: m.user_id || '',
+      sender_name: m.name || '',
+    })
+  }).then(r => r.json()).then(d => {
+    if (d.error) { toast(d.error); return; }
+    toast(d.duplicate ? '已在收藏中' : '已收藏 ⭐');
+  }).catch(() => toast('收藏失败'));
+}
+
+function collectMessageMeta(m) {
+  if (!m) return {};
+  if (m.type === 'image' && m.content) return { url: 'uploads/images/' + m.content };
+  if (m.type === 'voice' && m.content) return { url: 'uploads/voice/' + m.content, duration: m.duration || '' };
+  if (m.type === 'file'  && m.content) return { url: 'uploads/files/' + m.content, name: m.content, size: m.size || '' };
+  if (m.type === 'emoji' && m.content) return { url: 'assets/emoji/' + m.content, name: m.content };
+  return {};
+}
+
+function forwardMessage(m) {
+  if (!m) return;
+  // 复用现有房间切换：跳到目标房间 + 在输入框预填"转发自XXX: <text>"
+  // 简化：弹一个 prompt 让用户输入目标房间（lobby 或自建房间 ID），然后切过去 + 在输入框提示
+  const target = (prompt('转发到哪个房间？\n（输入 lobby 或自建房间 ID）', m.room || 'lobby') || '').trim();
+  if (!target) return;
+  // 先保存 m 用于 sendMessage 发送
+  window._pendingForward = m;
+  // 切房间
+  if (typeof switchRoom === 'function') {
+    switchRoom(target);
+  } else {
+    location.href = 'index.php?room=' + encodeURIComponent(target);
+  }
+  toast('已切到「' + target + '」，点发送完成转发');
+  // sendMessage 内部会优先消费 _pendingForward
+}
+
+function downloadAttachment(m) {
+  if (!m || !m.content) return;
+  const meta = collectMessageMeta(m);
+  if (meta.url) window.open(meta.url, '_blank');
+  else toast('文件链接缺失');
+}
+
+function openImageLightbox(m) {
+  if (!m || m.type !== 'image' || !m.content) return;
+  const url = 'uploads/images/' + m.content;
+  // 复用全屏图片查看（如有 lightbox 调用）
+  const lb = document.getElementById('lightbox');
+  if (lb && document.getElementById('lightboxImg')) {
+    document.getElementById('lightboxImg').src = url;
+    lb.classList.add('show');
+  } else {
+    window.open(url, '_blank');
+  }
+}
+
+function deleteMessage(m) {
+  if (!confirm('确定删除这条消息？（仅你自己看不到）')) return;
+  // 本地删除缓存这一条
+  try {
+    const arr = loadCachedMsgs(currentRoom) || [];
+    const next = arr.filter(x => x.id !== m.id);
+    saveCachedMsgs(currentRoom, next);
+  } catch (e) {}
+  const row = document.getElementById('m_' + m.id);
+  if (row) row.remove();
+  toast('已删除（仅本地）');
+}
+
+// ====== 头像小型弹窗(QQ风格) + 完整资料卡 ======
+let _popoverUid = null;
+let _popoverOutsideHandler = null;
+async function openProfileCard(uid, ev) {
+  if (!uid || uid === 'system') return;
+  // 无事件对象时(如程序调用)走完整资料卡
+  if (!ev) return openFullProfileCard(uid);
+  _popoverUid = uid;
+  const pop = $('avatarPopover');
+  if (!pop) return openFullProfileCard(uid);
+
+  let info = null;
+  const all = [...(window._friendsCache || []), ...(window._membersCache || [])];
+  for (const u of all) { if (u.id === uid) { info = u; break; } }
+  if (!info) {
+    try {
+      const res = await fetch(API.replace('chat.php','friends.php') + '?action=list');
+      const d = await res.json();
+      const f = (d.friends || []).find(x => x.id === uid);
+      if (f) info = f;
+    } catch (e) {}
+  }
+  let isOnline = false;
+  try {
+    const res = await fetch(API + '?action=online_list');
+    const d = await res.json();
+    isOnline = (d.online || []).includes(uid);
+  } catch (e) {}
+
+  const avatar = effectiveAvatar(uid, info && info.avatar || '');
+  const initial = (info && info.name ? info.name : '?').charAt(0);
+  $('popoverAvatar').innerHTML = avatar
+    ? `<img src="${avatar}" onerror="this.parentElement.textContent='${escapeHtml(initial)}'">`
+    : escapeHtml(initial);
+  $('popoverName').textContent = (info && info.name) ? info.name : '用户';
+  $('popoverCode').textContent = (info && info.code) ? ('ID: ' + info.code) : '';
+  $('popoverBio').textContent = (info && info.bio) ? info.bio : '这个人很懒，什么都没写~';
+  $('popoverStatus').textContent = isOnline ? '🟢 在线' : '⚪ 离线';
+  $('popoverStatus').className = 'popover-status ' + (isOnline ? 'online' : 'offline');
+
+  const isSelf = (uid === USER.id);
+  const isFriend = (window._friendsCache || []).some(f => f.id === uid);
+  let actions = '';
+  if (!isSelf) {
+    actions += `<button class="primary" onclick="closeAvatarPopover();${isFriend ? `openDM('${escapeHtml(uid)}')` : `applyFriend('${escapeHtml(uid)}')`}">${isFriend ? '发消息' : '加好友'}</button>`;
+  }
+  actions += `<button onclick="closeAvatarPopover();openFullProfileCard('${escapeHtml(uid)}')">详细资料</button>`;
+  $('popoverActions').innerHTML = actions;
+
+  pop.style.display = 'block';
+  pop.style.visibility = 'hidden';
+  requestAnimationFrame(() => {
+    const tgt = ev.currentTarget || ev.target;
+    const r = tgt.getBoundingClientRect();
+    const pr = pop.getBoundingClientRect();
+    const vw = innerWidth, vh = innerHeight;
+    let top = r.bottom + 8;
+    let left = r.left + r.width / 2 - pr.width / 2;
+    if (top + pr.height > vh - 8) top = r.top - pr.height - 8;
+    if (top < 8) top = 8;
+    if (left < 8) left = 8;
+    if (left + pr.width > vw - 8) left = vw - pr.width - 8;
+    pop.style.top = top + 'px';
+    pop.style.left = left + 'px';
+    pop.style.visibility = '';
+  });
+  setTimeout(() => {
+    if (_popoverOutsideHandler) document.removeEventListener('click', _popoverOutsideHandler);
+    _popoverOutsideHandler = (e) => { if (!pop.contains(e.target)) closeAvatarPopover(); };
+    document.addEventListener('click', _popoverOutsideHandler);
+  }, 0);
+}
+function closeAvatarPopover() {
+  const pop = $('avatarPopover');
+  if (pop) pop.style.display = 'none';
+  if (_popoverOutsideHandler) { document.removeEventListener('click', _popoverOutsideHandler); _popoverOutsideHandler = null; }
+  _popoverUid = null;
+}
+
+// 完整资料卡(沿用原 #profileCard 弹窗)
+async function openFullProfileCard(uid) {
+  if (!uid || uid === 'system') return;
+  let info = null;
+  const all = [...(window._friendsCache || []), ...(window._membersCache || [])];
+  for (const u of all) { if (u.id === uid) { info = u; break; } }
+  if (!info) {
+    try {
+      const res = await fetch(API.replace('chat.php','friends.php') + '?action=list');
+      const d = await res.json();
+      const f = (d.friends || []).find(x => x.id === uid);
+      if (f) info = f;
+    } catch (e) {}
+  }
+  let isOnline = false;
+  try {
+    const res = await fetch(API + '?action=online_list');
+    const d = await res.json();
+    isOnline = (d.online || []).includes(uid);
+  } catch (e) {}
+  const avatar = effectiveAvatar(uid, info && info.avatar || '');
+  const initial = (info && info.name ? info.name : '?').charAt(0);
+  $('profileCardAvatar').innerHTML = avatar
+    ? `<img src="${avatar}" onerror="this.parentElement.textContent='${escapeHtml(initial)}'">`
+    : escapeHtml(initial);
+  $('profileCardName').textContent = (info && info.name) ? info.name : '用户';
+  $('profileCardCode').textContent = (info && info.code) ? ('ID: ' + info.code) : '';
+  $('profileCardBio').textContent = (info && info.bio) ? info.bio : '这个人很懒，什么都没写~';
+  $('profileCardStatus').textContent = isOnline ? '🟢 在线' : '⚪ 离线';
+  $('profileCardStatus').className = 'profile-status ' + (isOnline ? 'online' : 'offline');
+  const isSelfCard = (uid === USER.id);
+  const isFriend = (window._friendsCache || []).some(f => f.id === uid);
+  const actionBtn = $('profileCardAction');
+  if (isSelfCard) { actionBtn.style.display = 'none'; }
+  else {
+    actionBtn.style.display = '';
+    if (isFriend) { actionBtn.textContent = '发送消息'; actionBtn.onclick = () => { closeProfileCard(); openDM(uid); }; }
+    else { actionBtn.textContent = '加为好友'; actionBtn.onclick = () => { closeProfileCard(); applyFriend(uid); }; }
+  }
+  $('profileCard').style.display = 'flex';
+}
+function closeProfileCard() {
+  const card = $('profileCard');
+  if (card) card.style.display = 'none';
+}
+
+// ====== 在线心跳 + 在线列表轮询 ======
+async function heartbeatLoop() {
+  try { await fetch(API + '?action=heartbeat', { method: 'POST' }); } catch (e) {}
+  // 周期性刷新在线状态到内存，供成员列表/好友列表展示
+  try {
+    const res = await fetch(API + '?action=online_list');
+    const d = await res.json();
+    window._onlineIds = new Set(d.online || []);
+  } catch (e) {}
+}
+
+// ====== 搜索聊天记录 ======
+let _searchTimer = null;
+function openSearchModal() {
+  openModal('searchModal');
+  const inp = $('searchInput');
+  if (inp) { inp.value = ''; inp.focus(); }
+  $('searchResults').innerHTML = '<div class="search-empty">输入关键词开始搜索</div>';
+}
+function debouncedSearch() {
+  clearTimeout(_searchTimer);
+  _searchTimer = setTimeout(doSearch, 350);
+}
+async function doSearch() {
+  const q = ($('searchInput').value || '').trim();
+  const global = $('searchGlobal') && $('searchGlobal').checked;
+  const box = $('searchResults');
+  if (q.length < 1) { box.innerHTML = '<div class="search-empty">输入关键词开始搜索</div>'; return; }
+  box.innerHTML = '<div class="search-empty">搜索中…</div>';
+  try {
+    const url = global
+      ? (API + '?action=search_global&q=' + encodeURIComponent(q))
+      : (API + '?action=search&room=' + encodeURIComponent(currentRoom) + '&q=' + encodeURIComponent(q));
+    const res = await fetch(url);
+    const d = await res.json();
+    const list = d.messages || [];
+    if (!list.length) { box.innerHTML = '<div class="search-empty">没有找到相关消息</div>'; return; }
+    box.innerHTML = list.slice(-40).reverse().map(m => {
+      const roomName = global ? ('<span class="sr-room">#' + escapeHtml(m.room_name || m.room || '') + '</span>') : '';
+      const content = (m.type === 'image') ? '[图片]' : (m.type === 'voice' ? '[语音]' : escapeHtml(m.content || ''));
+      return `<div class="search-item" onclick="jumpToSearch('${m.room||''}')">
+        <div class="sr-meta">${escapeHtml(m.name || '匿名')} · ${formatTime(m.time)}${roomName}</div>
+        <div class="sr-content">${content}</div>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    box.innerHTML = '<div class="search-empty">搜索失败</div>';
+  }
+}
+function jumpToSearch(room) {
+  closeModal('searchModal');
+  if (room && room !== currentRoom) {
+    const el = document.querySelector('[data-room="' + room + '"]');
+    if (el) doEnterRoom(room, el);
+  }
+  messagesEl.scrollTop = messagesEl.scrollHeight;
+}
+
+// ====== @ 提醒选人 ======
+async function openMentionPicker() {
+  openModal('mentionModal');
+  renderMentionList();
+}
+async function renderMentionList() {
+  const box = $('mentionList');
+  const q = ($('mentionSearchInput').value || '').trim().toLowerCase();
+  // 1. 优先用当前房间成员；2. 否则好友列表；3. 否则拉大厅全员（兜底）
+  let users = window._membersCache || [];
+  if (!users.length) users = window._friendsCache || [];
+  if (!users.length) {
+    try {
+      const res = await fetch(API + '?action=members&room=lobby');
+      const d = await res.json();
+      users = d.members || [];
+    } catch (e) { users = []; }
+  }
+  // 排除自己
+  users = users.filter(u => u.id !== (USER && USER.id));
+  const filtered = users.filter(u => !q || (u.name || '').toLowerCase().includes(q));
+  // 顶部加「@所有人」
+  let html = `<div class="mention-item" onclick="insertMention('all')"><div class="m-avatar">@</div><div><div class="friend-name">所有人</div><div class="friend-code">提醒本房间所有人</div></div></div>`;
+  html += filtered.map(u => {
+    const initial = (u.name || '?').charAt(0);
+    const onlineDot = (window._onlineIds && window._onlineIds.has(u.id)) ? '🟢' : '⚪';
+    return `<div class="mention-item" onclick="insertMention(${JSON.stringify(u.name || '')})">
+      <div class="m-avatar">${escapeHtml(initial)}</div>
+      <div style="flex:1"><div class="friend-name">${escapeHtml(u.name || u.id)}</div><div class="friend-code">${escapeHtml(u.code || '')}</div></div>
+      <span style="font-size:11px">${onlineDot}</span>
+    </div>`;
+  }).join('');
+  box.innerHTML = html || '<div class="search-empty">当前没有可提醒的成员</div>';
+}
+function insertMention(name) {
+  const pre = '@' + name + ' ';
+  const cur = msgInput.value;
+  const sep = cur && !cur.endsWith(' ') && !cur.endsWith('\n') ? ' ' : '';
+  msgInput.value = cur + sep + pre;
+  msgInput.focus();
+  closeModal('mentionModal');
+}
+
+// ====== 正在输入提示 ======
+let _typingTimer = null;
+let _typingSent = false;
+function sendTyping(on) {
+  try {
+    fetch(API + '?action=typing', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: currentRoom, on: on ? 1 : 0 })
+    }).catch(() => {});
+  } catch (e) {}
+  _typingSent = on;
+}
+function onInputTyping() {
+  if (!_typingSent) sendTyping(true);
+  clearTimeout(_typingTimer);
+  _typingTimer = setTimeout(() => sendTyping(false), 2500); // 停止输入 2.5s 后取消
+}
+async function pollTyping() {
+  if (!currentRoom) return;
+  try {
+    const res = await fetch(API + '?action=typing_list&room=' + encodeURIComponent(currentRoom));
+    const d = await res.json();
+    const ids = d.typing || [];
+    const el = $('typingIndicator');
+    if (!el) return;
+    if (!ids.length) { el.style.display = 'none'; return; }
+    // 解析昵称
+    const users = [...(window._membersCache || []), ...(window._friendsCache || [])];
+    const names = ids.map(id => {
+      const u = users.find(x => x.id === id);
+      return u ? u.name : (id === USER.id ? '' : '有人');
+    }).filter(Boolean);
+    const txt = names.length ? (names.join('、') + ' 正在输入…') : '对方正在输入…';
+    el.textContent = txt;
+    el.style.display = 'block';
+    // 5 秒后自动隐藏（若无更新）
+    clearTimeout(window._typingHide);
+    window._typingHide = setTimeout(() => { el.style.display = 'none'; }, 6000);
+  } catch (e) {}
+}
+
+function sendLocation() {
+  if (!navigator.geolocation) { toast('当前浏览器不支持定位'); return; }
+  toast('正在获取位置…');
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const lat = pos.coords.latitude.toFixed(6);
+    const lng = pos.coords.longitude.toFixed(6);
+    sendBtn.disabled = true;
+    try {
+      const res = await fetch(API + '?action=send', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ type: 'location', msg: lat + ',' + lng, room: currentRoom })
+      });
+      const data = await res.json();
+      if (data.error) { toast(data.error); return; }
+      fetchMessages();
+    } catch (e) { toast('发送位置失败'); }
+    finally { sendBtn.disabled = false; msgInput.focus(); }
+  }, () => { toast('定位失败，请检查定位权限'); }, { timeout: 8000 });
+}
+
+function sendMessage() {
+  // 优先处理转发：把被转发的消息按原类型发到当前房间
+  if (window._pendingForward) {
+    const src = window._pendingForward;
+    window._pendingForward = null;
+    sendForwarded(src);
+    return;
+  }
+  const msg = msgInput.value.trim();
+  if (!msg) return;
+  if (msg.length > 2000) { toast('消息过长（2000 字以内）'); return; }
+  sendBtn.disabled = true;
+  fetch(API + '?action=send', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ msg, room: currentRoom })
+  }).then(r => r.json()).then(data => {
+    if (data.error) { toast(data.error); return; }
+    msgInput.value = '';
+    msgInput.style.height = 'auto';
+    sendTyping(false); // 清除正在输入状态
+    clearTimeout(_typingTimer);
+    fetchMessages();
+  }).catch(e => toast('发送失败')).finally(() => {
+    sendBtn.disabled = false;
+    msgInput.focus();
+  });
+}
+
+// 转发一条已存在的消息到当前房间。
+// 简单策略：文本/表情直接转写；图片/语音/文件复制文件到目标目录后发送新消息。
+function sendForwarded(src) {
+  if (!src) return;
+  const senderTag = (src.name || '匿名') + (src.user_id ? `(${src.user_id})` : '');
+  if (src.type === 'text') {
+    // 直接发一段带 "转发自…" 前缀的文本
+    const msg = '↪ 转发自 ' + senderTag + '：\n' + (src.content || '');
+    sendBtn.disabled = true;
+    fetch(API + '?action=send', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ msg, room: currentRoom })
+    }).then(r => r.json()).then(d => {
+      if (d.error) { toast(d.error); return; }
+      toast('已转发');
+      fetchMessages();
+    }).catch(() => toast('转发失败'))
+      .finally(() => { sendBtn.disabled = false; msgInput.focus(); });
+    return;
+  }
+  if (src.type === 'emoji') {
+    const msg = '↪ 转发自 ' + senderTag + '：[表情]';
+    sendBtn.disabled = true;
+    fetch(API + '?action=send', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ msg, room: currentRoom })
+    }).then(r => r.json()).then(d => {
+      if (d.error) { toast(d.error); return; }
+      toast('已转发');
+      fetchMessages();
+    }).catch(() => toast('转发失败'))
+      .finally(() => { sendBtn.disabled = false; msgInput.focus(); });
+    return;
+  }
+  // 图片 / 语音 / 文件：调 api/chat.php 的 forward action 拷贝
+  sendBtn.disabled = true;
+  fetch(API + '?action=forward', {
+    method: 'POST', headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ msg_id: src.id, room: currentRoom })
+  }).then(r => r.json()).then(d => {
+    if (d.error) { toast(d.error); return; }
+    toast('已转发');
+    fetchMessages();
+  }).catch(() => toast('转发失败'))
+    .finally(() => { sendBtn.disabled = false; msgInput.focus(); });
+}
+
+msgInput.addEventListener('input', function () {
+  this.style.height = 'auto';
+  this.style.height = Math.min(this.scrollHeight, 140) + 'px';
+  onInputTyping(); // 正在输入提示
+});
+msgInput.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+document.addEventListener('click', e => {
+  if (emojiOpen && !emojiPop.contains(e.target) && !e.target.closest('[onclick="toggleEmoji()"]')) {
+    emojiPop.style.display = 'none';
+    emojiOpen = false;
+  }
+});
+
+function startPolling() {
+  fetchMessages();
+  polling = setInterval(fetchMessages, 2500);
+  setInterval(() => { refreshReadReceipts(); pollTyping(); }, 5000);
+}
+
+// ====== 表情 ======
+const EMOJIS = ['😀','😁','😂','🤣','😃','😄','😅','😆','😉','😊','😋','😎','😍','😘','🥰','😗','😙','😚','🙂','🤗','🤩','🤔','🤨','😐','😑','😶','🙄','😏','😣','😥','😮','🤐','😯','😪','😫','🥱','😴','😌','😛','😜','😝','🤤','😒','😓','😔','😕','🙃','🤑','😲','☹️','🙁','😖','😞','😟','😤','😢','😭','😦','😧','😨','😩','🤯','😬','😰','😱','🥵','🥶','😳','🤪','😵','🥴','😠','😡','🤬','😷','🤒','🤕','🤢','🤮','🥳','🥺','🤠','🤡','🤥','🤫','🤭','🧐','🤓','😈','👿','👹','👺','💀','☠️','👻','👽','🤖','💩','😺','😸','😹','😻','😼','😽','🙀','😿','😾','❤️','🧡','💛','💚','💙','💜','🖤','🤍','🤎','💔','❣️','💕','💞','💓','💗','💖','💘','💝','💟','✨','💫','🔥','🎉','🎊','👍','👎','👏','🙌','🙏','💪','🤝','✌️','🤘','👌','🤞','🤟','🤙','👈','👉','👆','👇'];
+function toggleEmoji() {
+  if (emojiOpen) { emojiPop.style.display = 'none'; emojiOpen = false; return; }
+  if (!emojiPop.children.length) {
+    emojiPop.innerHTML = EMOJIS.map(e => `<button type="button">${e}</button>`).join('');
+    emojiPop.querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        msgInput.value += b.textContent;
+        msgInput.focus();
+      };
+    });
+  }
+  // 固定在聊天主区底部居中浮起（不再用 absolute 在按钮上方，避免挤压消息区）
+  const ta = document.getElementById('msgInput');
+  const inputArea = ta ? ta.closest('.input-area') : null;
+  let bottom = 80;
+  if (inputArea) {
+    const ar = inputArea.getBoundingClientRect();
+    bottom = Math.max(12, window.innerHeight - ar.top + 8);
+  }
+  emojiPop.style.position = 'fixed';
+  emojiPop.style.left = '50%';
+  emojiPop.style.bottom = bottom + 'px';
+  emojiPop.style.top = 'auto';
+  emojiPop.style.transform = 'translateX(-50%)';
+  emojiPop.style.maxWidth = 'min(360px, 92vw)';
+  emojiPop.style.display = 'grid';
+  emojiPop.style.zIndex = '500';
+  emojiOpen = true;
+}
+
+// ====== 语音消息（MediaRecorder） ======
+let mediaRecorder = null;
+let mediaChunks = [];
+let voiceTimer = null;
+let voiceStartTime = 0;
+let recording = false;
+
+async function startVoice() {
+  if (recording) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    toast('当前浏览器不支持录音');
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaChunks = [];
+    mediaRecorder = new MediaRecorder(stream);
+    mediaRecorder.ondataavailable = e => { if (e.data.size) mediaChunks.push(e.data); };
+    mediaRecorder.start();
+    recording = true;
+    voiceStartTime = Date.now();
+    const btn = document.getElementById('voiceBtn');
+    if (btn) { btn.style.color = 'var(--danger)'; btn.style.background = 'rgba(255,71,87,.15)'; }
+    toast('🎙️ 录音中…松开发送');
+    voiceTimer = setTimeout(() => { if (recording) stopVoice(); }, 60000); // 60s 上限
+  } catch (e) {
+    toast('录音权限被拒绝');
+  }
+}
+
+async function stopVoice() {
+  if (!recording || !mediaRecorder) return;
+  recording = false;
+  clearTimeout(voiceTimer);
+  const btn = document.getElementById('voiceBtn');
+  if (btn) { btn.style.color = ''; btn.style.background = ''; }
+  const duration = Math.round((Date.now() - voiceStartTime) / 1000);
+  if (duration < 1) {
+    toast('录音太短，至少 1 秒');
+    try { mediaRecorder.onstop = null; mediaRecorder.stop(); mediaRecorder.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    mediaRecorder = null;
+    return;
+  }
+  mediaRecorder.onstop = async () => {
+    try { mediaRecorder.stream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    const blob = new Blob(mediaChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+    if (blob.size > 10 * 1024 * 1024) { toast('语音超过 10MB'); mediaRecorder = null; return; }
+    toast('上传语音...');
+    const fd = new FormData();
+    fd.append('voice', blob, 'voice.webm');
+    fd.append('duration', duration);
+    try {
+      const r = await fetch('api/upload.php?action=voice', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (d.error) { toast(d.error); return; }
+      // 发送语音消息
+      const res = await fetch(API + '?action=send', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ type: 'voice', msg: d.url, room: currentRoom, duration: duration })
+      });
+      const sd = await res.json();
+      if (sd.error) { toast(sd.error); return; }
+      toast('✅ 语音已发送');
+      fetchMessages();
+    } catch (e) { toast('语音发送失败'); }
+    mediaRecorder = null;
+  };
+  mediaRecorder.stop();
+}
+
+// 渲染语音消息气泡（在 renderBubble 里扩展）
+function renderVoiceBubble(url, duration) {
+  const dur = duration ? ' · ' + duration + 's' : '';
+  return '<div style="display:flex;align-items:center;gap:8px;min-width:180px">' +
+    '<span style="font-size:16px">🎤</span>' +
+    '<audio controls preload="metadata" style="height:36px;max-width:220px" src="' + escapeHtml(url) + '"></audio>' +
+    '<span style="font-size:11px;opacity:.8;white-space:nowrap">' + dur + '</span></div>';
+}
+async function uploadImage(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) { toast('图片不能超过 5MB'); return; }
+  const fd = new FormData();
+  fd.append('image', file);
+  fd.append('room', currentRoom);
+  toast('上传中...');
+  try {
+    const res = await fetch('api/upload.php?action=image', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    // 直接发送一条图片消息
+    sendImage(data.url);
+  } catch (e) { toast('上传失败'); }
+  input.value = '';
+}
+async function sendImage(url) {
+  sendBtn.disabled = true;
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ type: 'image', msg: url, room: currentRoom })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    fetchMessages();
+  } catch (e) { toast('发送图片失败'); }
+  finally { sendBtn.disabled = false; msgInput.focus(); }
+}
+
+// ====== 语音消息（按住说话）======
+let voiceStream = null;
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceStartAt = 0;
+
+async function startVoice() {
+  if (!navigator.mediaDevices || !window.MediaRecorder) { toast('当前浏览器不支持录音，请用 Chrome/Edge'); return; }
+  try {
+    voiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    toast('无法访问麦克风，请检查浏览器权限');
+    return;
+  }
+  voiceChunks = [];
+  try {
+    voiceRecorder = new MediaRecorder(voiceStream, { mimeType: 'audio/webm' });
+  } catch (e2) {
+    voiceRecorder = new MediaRecorder(voiceStream);
+  }
+  voiceRecorder.ondataavailable = e => { if (e.data && e.data.size > 0) voiceChunks.push(e.data); };
+  voiceRecorder.start();
+  voiceStartAt = Date.now();
+  const btn = $('voiceBtn');
+  if (btn) { btn.style.color = 'var(--danger)'; btn.style.background = 'rgba(255,71,87,.18)'; btn.style.borderRadius = '10px'; }
+  toast('🎙️ 正在录音…松开结束');
+}
+
+async function stopVoice() {
+  const btn = $('voiceBtn');
+  if (btn) { btn.style.color = ''; btn.style.background = ''; }
+  if (!voiceRecorder || voiceRecorder.state !== 'recording') {
+    if (voiceStream) { voiceStream.getTracks().forEach(t => t.stop()); voiceStream = null; }
+    return;
+  }
+  return new Promise(resolve => {
+    voiceRecorder.onstop = async () => {
+      if (voiceStream) { voiceStream.getTracks().forEach(t => t.stop()); voiceStream = null; }
+      const dur = Math.round((Date.now() - voiceStartAt) / 1000);
+      if (dur < 1) { toast('录音太短，请按住 1 秒以上'); resolve(); return; }
+      const blob = new Blob(voiceChunks, { type: 'audio/webm' });
+      toast('上传语音…');
+      const fd = new FormData();
+      fd.append('voice', blob, 'voice_' + Date.now() + '.webm');
+      try {
+        const r = await fetch('api/upload.php?action=voice', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.error) { toast(d.error); return; }
+        await sendVoiceMsg(d.url, dur);
+      } catch (e) { toast('语音上传失败'); }
+      resolve();
+    };
+    voiceRecorder.stop();
+  });
+}
+async function sendVoiceMsg(url, duration) {
+  sendBtn.disabled = true;
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ type: 'voice', msg: url, room: currentRoom, duration: duration })
+    });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    fetchMessages();
+  } catch (e) { toast('发送失败'); }
+  finally { sendBtn.disabled = false; msgInput.focus(); }
+}
+async function uploadAvatar(input) {
+  const file = input.files[0];
+  if (!file) return;
+  if (file.size > 2 * 1024 * 1024) { toast('头像不能超过 2MB'); return; }
+  const fd = new FormData();
+  fd.append('avatar', file);
+  toast('上传头像...');
+  try {
+    const res = await fetch('api/upload.php?action=avatar', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) { toast(data.error); return; }
+    const url = 'uploads/avatars/' + data.avatar + '?t=' + Date.now();
+    document.querySelectorAll('.me-avatar img, .me-avatar-lg img').forEach(img => {
+      img.src = url;
+    });
+    toast('头像已更新，对方刷新后可见');
+    refreshAvatarCache();
+  } catch (e) { toast('上传失败'); }
+  input.value = '';
+}
+
+// 选择预设头像（不占服务器上传空间）
+async function setPresetAvatar(avatar) {
+  try {
+    const r = await fetch('api/auth.php?action=set_avatar', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ avatar })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast(avatar ? '已选用小熊头像 🐻' : '已恢复默认头像');
+    const url = avatar ? ('assets/avatars/' + avatar + '?t=' + Date.now()) : '';
+    document.querySelectorAll('.me-avatar img, .me-avatar-lg img').forEach(img => {
+      img.src = url;
+      img.onerror = () => { img.style.display = 'none'; };
+    });
+    // 刷新页面让服务端渲染的头像一致
+    setTimeout(() => location.reload(), 600);
+  } catch (e) { toast('设置失败'); }
+}
+
+// ====== 群详情 ======
+async function openRoomDetail() {
+  const el = document.querySelector('[data-room="' + currentRoom + '"]');
+  if (!el) return;
+  const id = currentRoom;
+  const name = el.dataset.name || id;
+  const desc = el.dataset.desc || '所有用户自动加入此聊天室';
+  $('detailName').textContent = name;
+  $('detailDesc').textContent = desc;
+  $('detailId').textContent = id;
+  $('detailIcon').textContent = id === 'lobby' ? '🏠' : (el.dataset.locked === '1' ? '🔒' : '💬');
+  $('detailNotice').textContent = '加载中...';
+  $('detailNoticeEdit').style.display = 'none';
+  $('detailNoticeEditBtn').style.display = 'none';
+  $('detailNoticeInput').value = '';
+
+  // 拉取公告（任何用户可看）
+  try {
+    const r = await fetch(API + '?action=notice&room=' + encodeURIComponent(id));
+    const d = await r.json();
+    if (d.notice && d.notice.content) {
+      $('detailNotice').textContent = d.notice.content;
+      $('detailNotice').style.color = 'var(--text-primary)';
+      $('detailNoticeInput').value = d.notice.content;
+    } else {
+      $('detailNotice').textContent = '还没有群公告';
+      $('detailNotice').style.color = 'var(--text-secondary)';
+    }
+  } catch (e) {
+    $('detailNotice').textContent = '加载失败';
+  }
+  // 管理员及以上可见「编辑公告」按钮
+  const editBtn = $('detailNoticeEditBtn');
+  if (editBtn && USER && USER.isAdmin) {
+    editBtn.style.display = '';
+  }
+
+  // 拉取成员
+  $('detailMembers').innerHTML = '<div class="empty-hint">加载中...</div>';
+  try {
+    const res = await fetch(API + '?action=members&room=' + encodeURIComponent(id));
+    const data = await res.json();
+    const list = (data.members || []);
+    window._membersCache = list;
+    $('detailMemberCount').textContent = list.length || 1;
+    if (!list.length) {
+      $('detailMembers').innerHTML = '<div class="empty-hint">仅大厅可见全员</div>';
+    } else {
+      const ownerId = el.dataset.ownerId || '';
+      const isAdminMe = USER && (USER.isAdmin || USER.role === 0 || USER.role === 1);
+      const isOwnerMe = ownerId && ownerId === USER.id;
+      const isManager = isAdminMe || isOwnerMe;
+      $('detailMembers').innerHTML = list.map(m => {
+        const onlineDot = (window._onlineIds && window._onlineIds.has(m.id)) ? '🟢' : '⚪';
+        const isTargetAdmin = (m.role ?? 4) <= 1; // 不能操作管理员/超管
+        const isSelfRow = m.id === USER.id;
+        const isTargetOwner = !!m.is_owner;
+        const badges = [];
+        if (isTargetOwner) badges.push('<span class="owner-badge">群主</span>');
+        if (m.muted) badges.push('<span class="muted-badge">已禁言</span>');
+        if (!isTargetOwner) badges.push('<span class="role-badge role-' + (m.role||4) + '">' + (['','超管','管理','版主','VIP','用户'][m.role] || '用户') + '</span>');
+        let actions = '';
+        if (isManager && !isSelfRow && !isTargetAdmin && !isTargetOwner && id !== 'lobby') {
+          actions = `<div class="member-actions">
+            <button class="mini-btn" onclick="event.stopPropagation();muteMember('${escapeHtml(id)}','${escapeHtml(m.id)}')">禁言</button>
+            <button class="mini-btn danger" onclick="event.stopPropagation();kickMember('${escapeHtml(id)}','${escapeHtml(m.id)}')">移出</button>
+          </div>`;
+        }
+        return `
+        <div class="member-row" onclick="openProfileCard('${escapeHtml(m.id)}',event)" style="cursor:pointer">
+          <div class="member-avatar">${escapeHtml((m.name||'?').charAt(0))}</div>
+          <div class="friend-info">
+            <div class="friend-name">${escapeHtml(m.name||m.id)} ${onlineDot} ${badges.join(' ')}</div>
+            <div class="friend-code">${escapeHtml(m.code||'')}</div>
+          </div>
+          ${actions}
+        </div>`;
+      }).join('');
+    }
+  } catch (e) {
+    $('detailMembers').innerHTML = '<div class="empty-hint">成员加载失败</div>';
+  }
+
+  // ===== 群信息 / 分享：所有成员可见 =====
+  const ownerId = el.dataset.ownerId || '';
+  const ownerName = el.dataset.ownerName || '';
+  const isSuper = USER && USER.role === 0;
+  const isOwnerMe = ownerId && ownerId === USER.id;
+  $('detailId2').textContent = id;
+  $('detailOwnerAll').textContent = (id === 'lobby') ? '官方大厅' : (ownerName || '—');
+  if (id === 'lobby') {
+    if ($('giInviteRow')) $('giInviteRow').style.display = 'none';
+    if ($('giShareRow')) $('giShareRow').style.display = 'none';
+    const hint = $('groupInfoHint'); if (hint) hint.textContent = '公开大厅，所有人自动加入，无需邀请码。';
+  } else {
+    if ($('giInviteRow')) $('giInviteRow').style.display = '';
+    if ($('giShareRow')) $('giShareRow').style.display = '';
+    $('detailInvite').textContent = id;
+    const shareEl = $('detailShare');
+    if (shareEl) shareEl.value = location.origin + location.pathname + '?join=' + encodeURIComponent(id);
+    const hint = $('groupInfoHint');
+    if (hint) hint.textContent = '把邀请码或链接发给好友，对方在 App 内即可看到并进入本群。';
+  }
+
+  // 群主信息 + 删除房间权限（仅群主或超管可见删除按钮）
+  const ownerBox = $('detailOwnerBox');
+  if (ownerBox) {
+    if (ownerName && (isOwnerMe || isSuper) && id !== 'lobby') {
+      $('detailOwnerName').textContent = ownerName + (isOwnerMe ? '（你）' : '');
+      ownerBox.style.display = 'block';
+    } else {
+      ownerBox.style.display = 'none';
+    }
+  }
+
+  openModal('roomDetailModal');
+}
+
+// 删除当前房间（群主/管理员）
+async function deleteCurrentRoom() {
+  const id = currentRoom;
+  if (id === 'lobby') { toast('大厅不能删除'); return; }
+  if (!confirm('确认删除房间「' + currentRoomData.name + '」？\n该房间的所有消息将被清除（你自己的本地缓存不受影响）。')) return;
+  if (!confirm('再次确认：此操作不可恢复！')) return;
+  try {
+    const r = await fetch(API + '?action=delete_room', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('房间已删除');
+    closeModal('roomDetailModal');
+    // 刷新房间列表
+    location.reload();
+  } catch (e) { toast('删除失败'); }
+}
+
+// ====== 群管理：禁言 / 移出 ======
+async function muteMember(room, uid) {
+  const mins = prompt('禁言时长（分钟，输入 0 为永久，输入 -1 解除禁言）：', '10');
+  if (mins === null) return;
+  const minutes = parseInt(mins, 10);
+  if (isNaN(minutes)) { toast('请输入数字'); return; }
+  try {
+    const r = await fetch(API + '?action=mute', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room, uid, minutes })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast(d.message || '操作成功');
+    openRoomDetail();
+  } catch (e) { toast('操作失败'); }
+}
+async function kickMember(room, uid) {
+  if (!confirm('确定将该成员移出房间吗？（30 天内无法在此房间发言）')) return;
+  try {
+    const r = await fetch(API + '?action=kick', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room, uid })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast(d.message || '已移出');
+    openRoomDetail();
+  } catch (e) { toast('操作失败'); }
+}
+
+// 群公告：管理员编辑
+function editNotice() {
+  $('detailNotice').style.display = 'none';
+  $('detailNoticeEditBtn').style.display = 'none';
+  $('detailNoticeEdit').style.display = '';
+  $('detailNoticeInput').focus();
+}
+function cancelEditNotice() {
+  $('detailNotice').style.display = '';
+  $('detailNoticeEdit').style.display = 'none';
+  $('detailNoticeEditBtn').style.display = USER && USER.isAdmin ? '' : 'none';
+}
+async function saveNotice() {
+  const room = currentRoom;
+  const content = $('detailNoticeInput').value.trim();
+  try {
+    const r = await fetch('api/admin.php?action=set_notice', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ room, content })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast(content ? '公告已保存' : '公告已清除');
+    cancelEditNotice();
+    openRoomDetail();
+  } catch (e) { toast('保存失败'); }
+}
+function openMessageSearch() {
+  const q = prompt('搜索当前房间消息关键词');
+  if (!q) return;
+  fetch(API + '?action=search&room=' + encodeURIComponent(currentRoom) + '&q=' + encodeURIComponent(q))
+    .then(r => r.json()).then(data => {
+      if (data.error) { toast(data.error); return; }
+      if (!data.messages || !data.messages.length) { toast('没有匹配消息'); return; }
+      messagesEl.innerHTML = '';
+      appendMessages(data.messages);
+      toast('找到 ' + data.messages.length + ' 条匹配');
+    }).catch(() => toast('搜索失败'));
+}
+function togglePin() { toast('已置顶（演示）'); }
+function toggleMute() { toast('已切换免打扰（演示）'); }
+
+// ====== 导出聊天记录 ======
+function openExportModal() { openModal('exportModal'); }
+async function exportCurrentRoom() {
+  toast('准备导出...');
+  try {
+    const res = await fetch(API + '?action=fetch&since=0&room=' + encodeURIComponent(currentRoom));
+    const data = await res.json();
+    const msgs = data.messages || [];
+    const name = document.querySelector('[data-room="' + currentRoom + '"]')?.dataset.name || currentRoom;
+    const text = formatExport(messagesEl.querySelectorAll('.msg-row, .system-msg'), name);
+    downloadText(text, `ChatLite_${name}_${formatDate()}.txt`);
+    toast('已导出 ' + msgs.length + ' 条消息');
+  } catch (e) { toast('导出失败'); }
+}
+async function exportAllRooms() {
+  toast('导出全部房间，请稍候...');
+  try {
+    // 拉取当前可见房间列表
+    const rooms = Array.from(document.querySelectorAll('.room-item')).map(el => ({
+      id: el.dataset.room, name: el.dataset.name, locked: el.dataset.locked === '1'
+    }));
+    let combined = '# ChatLite 全部可见会话导出\n# 时间：' + new Date().toLocaleString() + '\n\n';
+    for (const r of rooms) {
+      if (r.locked) continue;
+      const res = await fetch(API + '?action=fetch&since=0&room=' + encodeURIComponent(r.id));
+      const data = await res.json();
+      const msgs = data.messages || [];
+      combined += `\n========== ${r.name} (${r.id}) · ${msgs.length} 条 ==========\n\n`;
+      msgs.forEach(m => {
+        if (m.type === 'system') {
+          combined += `[系统] ${m.content}\n`;
+        } else {
+          combined += `[${formatTime(m.time)}] ${m.name || '匿名'}：${m.content}\n`;
+        }
+      });
+    }
+    downloadText(combined, `ChatLite_全部会话_${formatDate()}.txt`);
+    toast('导出完成');
+  } catch (e) { toast('导出失败'); }
+}
+function formatExport(rows, name) {
+  let out = `# ChatLite 聊天室导出\n# 房间：${name}\n# 时间：${new Date().toLocaleString()}\n\n`;
+  rows.forEach(r => {
+    if (r.classList.contains('system-msg')) {
+      out += `[系统] ${r.textContent.trim()}\n`;
+    } else {
+      const name = r.querySelector('.msg-name')?.textContent || '匿名';
+      const time = r.querySelector('.msg-time')?.textContent || '';
+      const body = r.querySelector('.msg-bubble')?.textContent || '';
+      out += `[${time}] ${name}：${body}\n`;
+    }
+  });
+  return out;
+}
+function formatDate() {
+  const d = new Date();
+  return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}_${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function downloadText(text, filename) {
+  const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+// ====== 模态开关 ======
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('show'); });
+});
+
+// ====== 退出 ======
+function doLogout() {
+  // 安卓/移动端 confirm 可能被拦截，用 try 包裹；fetch 失败也要强制跳转
+  try { if (!confirm('确认退出登录？')) return; } catch (e) {}
+  try {
+    fetch(AUTH_API + '?action=logout', { cache: 'no-store' })
+      .then(() => { location.href = 'login.php'; })
+      .catch(() => { location.href = 'login.php'; });
+    // 兜底：无论 fetch 是否成功，1.5 秒后强制跳登录页
+    setTimeout(() => { location.href = 'login.php'; }, 1500);
+  } catch (e) {
+    location.href = 'login.php';
+  }
+}
+
+// ====== 游戏中心 / 社区 / 朋友圈视图见 assets/js/social.js ======
+
+// ====== 初始化 ======
+document.addEventListener('DOMContentLoaded', () => {
+  syncNotificationState(); // 若已授权通知，直接启用
+  refreshAvatarCache();    // 拉取最新头像映射，保证对方换头像后可见
+  setInterval(refreshAvatarCache, 60000); // 每分钟同步一次头像
+  loadProfileData();
+  // 桌面端默认进大厅；手机端先停留在会话列表（微信式一级页）
+  const initParams = new URLSearchParams(location.search);
+  const lobby = document.querySelector('[data-room="lobby"]');
+  const hasDeepLink = !!(initParams.get('room') || initParams.get('join'));
+  if (lobby && (window.innerWidth > 880 || (hasDeepLink && !initParams.get('view')))) {
+    doEnterRoom('lobby', lobby);
+  }
+  startPolling();
+  if (window.innerWidth > 880) msgInput.focus();
+  // 在线心跳（每 60 秒上报一次 + 刷新在线列表）
+  heartbeatLoop();
+  setInterval(heartbeatLoop, 60000);
+  // 临时文件清理：聊天图片/语音 6 小时后自动删除（每 30 分钟扫一次）
+  setInterval(() => { try { fetch('api/cleanup.php', { cache: 'no-store' }); } catch (e) {} }, 30 * 60 * 1000);
+  // 初始化侧栏好友+通知
+  renderSideFriends();
+  renderSideNotices();
+  // PWA 快捷方式：?new=1 自动打开新建房间
+  if (location.search.indexOf('new=1') !== -1) {
+    setTimeout(openCreateRoomModal, 600);
+  }
+  // 登录欢迎通知（仅首次）
+  try {
+    if (!localStorage.getItem('chatlite_login_notice_shown')) {
+      addNotice('欢迎回来 ' + (USER.name || '同学'), '点这里查看「侧栏 → 通知」了解系统消息', 'login');
+      localStorage.setItem('chatlite_login_notice_shown', '1');
+    }
+  } catch (e) {}
+  // 首次访问 5 秒后请求通知权限（不打扰用户）
+  setTimeout(() => {
+    if ('Notification' in window && Notification.permission === 'default') {      const banner = document.createElement('div');
+      banner.style.cssText = 'position:fixed;bottom:24px;left:24px;right:24px;z-index:2000;background:var(--glass-bg);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:14px 18px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow-lg);max-width:480px;margin:0 auto;font-size:13.5px';
+      banner.innerHTML = '<span style="flex:1">🔔 开启<strong>桌面通知</strong>，新消息有弹窗提醒（不影响消息内容）</span>' +
+        '<button class="btn-sm primary" onclick="requestNotificationPermission();this.parentElement.remove()">开启</button>' +
+        '<button class="btn-sm" onclick="this.parentElement.remove()">暂不</button>';
+      document.body.appendChild(banner);
+    }
+  }, 5000);
+
+  // URL 直达（PWA 快捷方式 / 分享链接）：?view=* 由 social.js 统一处理
+  try {
+    const params = new URLSearchParams(location.search);
+    if (params.get('new') === '1') openCreateRoomModal();
+    const roomParam = params.get('room');
+    if (roomParam) setTimeout(() => switchRoom(roomParam), 300);
+    const joinRoom = params.get('join');
+    if (joinRoom) {
+      setTimeout(() => {
+        const el = document.querySelector('[data-room="' + joinRoom + '"]');
+        if (el) { switchRoom(joinRoom); openRoomDetail(); }
+        else toast('分享的房间不存在或已解散');
+      }, 800);
+    }
+    const dmId = params.get('dm');
+    if (dmId) {
+      setTimeout(() => { try { openDM(dmId); } catch (e) {} }, 700);
+    }
+  } catch (e) {}
+  // 联机对战：轮询收到的邀请
+  setInterval(pollGameInvites, 4000);
+});
+
+// ====== 联机对战 ======
+let onlineGameId = null;
+let onlinePollTimer = null;
+let currentInvite = null;
+
+// 打开邀请弹窗（加载好友）
+async function openInviteModal() {
+  try {
+    const r = await fetch('api/friends.php?action=list', { cache: 'no-store' });
+    const d = await r.json();
+    const friends = d.friends || [];
+    const sel = document.getElementById('inviteFriendSel');
+    if (!friends.length) {
+      sel.innerHTML = '<option value="">你还没有好友，先加好友再对战</option>';
+    } else {
+      sel.innerHTML = friends.map(f => '<option value="' + f.id + '">' + f.name + '（' + (f.code || f.id) + '）</option>').join('');
+    }
+  } catch (e) {}
+  // 确保邀请类型含「废墟生存联机」
+  const typeSel = document.getElementById('inviteTypeSel');
+  if (typeSel && !typeSel.querySelector('option[value=survival]')) {
+    const opt = document.createElement('option');
+    opt.value = 'survival';
+    opt.textContent = '废墟生存（联机合作）';
+    typeSel.appendChild(opt);
+  }
+  openModal('inviteModal');
+}
+
+async function sendInvite() {
+  const to = document.getElementById('inviteFriendSel').value;
+  const type = document.getElementById('inviteTypeSel').value;
+  if (!to) { toast('请先选择好友'); return; }
+  try {
+    const r = await fetch('api/game.php?action=invite', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ to, type })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    closeModal('inviteModal');
+    toast('邀请已发送，等待对方同意…');
+  } catch (e) { toast('发送失败'); }
+}
+
+// 轮询收到的对战邀请
+async function pollGameInvites() {
+  try {
+    const r = await fetch('api/game.php?action=list_invites', { cache: 'no-store' });
+    const d = await r.json();
+    const invites = d.invites || [];
+    if (invites.length && !currentInvite) {
+      currentInvite = invites[0];
+      const typeName = currentInvite.type === 'chess' ? '国际象棋'
+        : currentInvite.type === 'reversi' ? '黑白棋'
+        : currentInvite.type === 'survival' ? '废墟生存（联机）'
+        : '五子棋';
+      const txt = currentInvite.from_name + ' 邀请你玩「' + typeName + '」，是否接受？';
+      document.getElementById('inviteInText').textContent = txt;
+      openModal('inviteInModal');
+      addNotice('⚔️ 对战邀请', txt, 'system');
+      // 发送系统桌面通知，点通知直接聚焦并打开邀请
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try {
+          const n = new Notification('⚔️ 游戏邀请', {
+            body: txt,
+            icon: 'assets/icons/icon-192.png?v=20260822h',
+            badge: 'assets/icons/icon-192.png?v=20260822h',
+            tag: 'chatlite-invite-' + currentInvite.id,
+            requireInteraction: true
+          });
+          n.onclick = () => {
+            try { window.focus(); } catch (e) {}
+            if (document.getElementById('inviteInModal')) openModal('inviteInModal');
+            n.close();
+          };
+          setTimeout(() => n.close(), 15000);
+        } catch (e) {}
+      }
+    }
+  } catch (e) {}
+}
+
+async function acceptInvite() {
+  if (!currentInvite) return;
+  const inv = currentInvite;
+  try {
+    const r = await fetch('api/game.php?action=accept', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id: inv.id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); currentInvite = null; closeModal('inviteInModal'); return; }
+    closeModal('inviteInModal');
+    currentInvite = null;
+    if (inv.type === 'survival') {
+      // 旧的「废墟深空生存」已下线，指到新的游戏中心
+      toast('废墟生存已下线，去游戏中心玩点别的吧');
+      openAppView('games');
+    } else {
+      openOnlineGame(d.game.id);
+      toast('已接受，对局开始！');
+    }
+  } catch (e) { toast('操作失败'); }
+}
+async function declineInvite() {
+  if (!currentInvite) return;
+  try {
+    await fetch('api/game.php?action=decline', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id: currentInvite.id })
+    });
+  } catch (e) {}
+  currentInvite = null;
+  closeModal('inviteInModal');
+  toast('已拒绝邀请');
+}
+
+function openOnlineGame(id) {
+  onlineGameId = id;
+  openModal('onlineGameModal');
+  clearInterval(onlinePollTimer);
+  onlinePollTimer = setInterval(fetchOnlineGame, 1200);
+  fetchOnlineGame();
+}
+function closeOnlineGame() {
+  onlineGameId = null;
+  clearInterval(onlinePollTimer);
+  closeModal('onlineGameModal');
+}
+async function resignOnlineGame() {
+  if (!onlineGameId) return;
+  try {
+    await fetch('api/game.php?action=resign', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id: onlineGameId })
+    });
+    toast('你认输了');
+    fetchOnlineGame();
+  } catch (e) {}
+}
+
+async function fetchOnlineGame() {
+  if (!onlineGameId) return;
+  try {
+    const r = await fetch('api/game.php?action=get&id=' + onlineGameId, { cache: 'no-store' });
+    const d = await r.json();
+    if (d.error) { toast(d.error); closeOnlineGame(); return; }
+    renderOnlineGame(d.game);
+  } catch (e) {}
+}
+
+// 联机棋盘：chess 用两步选子（选 from → 选 to），其它游戏一步
+let _ogSelected = null;
+
+function renderOnlineGame(g) {
+  const stage = document.getElementById('ogStage');
+  const status = document.getElementById('ogStatus');
+  if (!stage || !status) return;
+  const isP0 = g.p0 === USER.id;
+  const myIdx = isP0 ? 0 : 1;
+  const myColor = isP0 ? 'w' : 'b';
+  const typeName = g.type === 'chess' ? '国际象棋' : g.type === 'reversi' ? '黑白棋' : '五子棋';
+  document.getElementById('ogTitle').textContent = typeName + ' · ' + g.p0_name + ' vs ' + (g.p1_name || '对方');
+  if (g.status === 'waiting') { status.textContent = '等待对方同意…'; return; }
+  if (g.status !== 'active') { status.textContent = '对局已结束'; return; }
+  if (g.winner !== null) {
+    if (g.winner === -1) status.textContent = '平局';
+    else status.textContent = (g.winner === 0 ? g.p0_name : g.p1_name) + ' 获胜！🎉';
+  } else {
+    status.textContent = (g.turn === 0 ? g.p0_name : g.p1_name) + ' 回合' + (g.turn === myIdx ? '（轮到你）' : '（等待对方…）');
+  }
+
+  const isChess = g.type === 'chess';
+  const N = isChess ? 8 : (g.type === 'reversi' ? 8 : 15);
+  const size = isChess ? 56 : (g.type === 'reversi' ? 50 : 30);
+  const px = N * size;
+  // 棋盘类型切换时重置选中
+  if (stage.dataset.type !== g.type) {
+    stage.dataset.type = g.type;
+    _ogSelected = null;
+    stage.innerHTML = '<canvas id="ogCanvas" width="' + px + '" height="' + px + '" style="border-radius:10px;cursor:pointer"></canvas>';
+  }
+  const cv = document.getElementById('ogCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, px, px);
+  // 背景
+  if (isChess) {
+    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+      ctx.fillStyle = (y + x) % 2 === 0 ? '#f0d9b5' : '#b58863';
+      ctx.fillRect(x * size, y * size, size, size);
+    }
+  } else {
+    ctx.fillStyle = g.type === 'reversi' ? '#14532d' : '#d9b38c';
+    ctx.fillRect(0, 0, px, px);
+  }
+  // 网格线（非国际象棋）
+  if (!isChess) {
+    ctx.strokeStyle = g.type === 'reversi' ? '#0f172a' : '#8b5e3c';
+    ctx.lineWidth = 1;
+    for (let i = 0; i < N; i++) {
+      ctx.beginPath(); ctx.moveTo(i*size + size/2, size/2); ctx.lineTo(i*size + size/2, px - size/2); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(size/2, i*size + size/2); ctx.lineTo(px - size/2, i*size + size/2); ctx.stroke();
+    }
+  }
+  // 选中高亮
+  if (isChess && _ogSelected) {
+    ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 3;
+    ctx.strokeRect(_ogSelected.c * size + 2, _ogSelected.r * size + 2, size - 4, size - 4);
+  }
+  // 棋子
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const v = g.board[y][x];
+    if (!v) continue;
+    if (isChess) {
+      const pieces = {k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'};
+      ctx.font = (size * 0.7) + 'px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = v.c === 'w' ? '#ffffff' : '#1e293b';
+      ctx.fillText(pieces[v.p], x * size + size/2, y * size + size/2 + 2);
+      ctx.strokeStyle = v.c === 'w' ? '#64748b' : '#0f172a';
+      ctx.lineWidth = 1;
+      ctx.strokeText(pieces[v.p], x * size + size/2, y * size + size/2 + 2);
+    } else {
+      ctx.beginPath();
+      ctx.arc(x*size + size/2, y*size + size/2, size*0.36, 0, Math.PI*2);
+      ctx.fillStyle = v === 1 ? '#0f172a' : '#f8fafc';
+      ctx.fill();
+      ctx.strokeStyle = v === 1 ? '#0f172a' : '#94a3b8';
+      ctx.stroke();
+    }
+  }
+  // 点击走子
+  cv.onclick = async e => {
+    if (g.status !== 'active' || g.winner !== null) return;
+    if (g.turn !== myIdx) { toast('还没轮到你'); return; }
+    const rect = cv.getBoundingClientRect();
+    const x = Math.floor((e.clientX - rect.left) / size);
+    const y = Math.floor((e.clientY - rect.top) / size);
+    if (x < 0 || x >= N || y < 0 || y >= N) return;
+    try {
+      let body = { id: onlineGameId };
+      if (isChess) {
+        const pc = g.board[y][x];
+        if (!_ogSelected) {
+          // 第一步：选己方棋子
+          if (!pc || pc.c !== myColor) { toast('请选己方棋子'); return; }
+          _ogSelected = { r: y, c: x };
+          renderOnlineGame(g);
+          return;
+        }
+        // 第二步：选目标（如果又点己方另一子，换选择）
+        if (pc && pc.c === myColor && (_ogSelected.r !== y || _ogSelected.c !== x)) {
+          _ogSelected = { r: y, c: x };
+          renderOnlineGame(g);
+          return;
+        }
+        body.from_r = _ogSelected.r; body.from_c = _ogSelected.c;
+        body.r = y; body.c = x;
+        _ogSelected = null;
+      } else {
+        body.r = y; body.c = x;
+      }
+      const r = await fetch('api/game.php?action=move', {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify(body)
+      });
+      const d = await r.json();
+      if (d.error) { toast(d.error); return; }
+      fetchOnlineGame();
+    } catch (e) {}
+  };
+}

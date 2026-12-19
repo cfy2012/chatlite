@@ -1,0 +1,28 @@
+{
+  "name": "ChatLite 轻量聊天室",
+  "short_name": "ChatLite",
+  "description": "纯 PHP + JSON 的轻量聊天室，带微信式朋友圈、GitHub Pages 游戏库和社区广场",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./index.php",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "background_color": "#eef1f8",
+  "theme_color": "#5a8cff",
+  "orientation": "any",
+  "categories": ["communication", "social", "productivity"],
+  "icons": [
+    {"src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "assets/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "进入大厅", "short_name": "大厅", "url": "./index.php", "icons": [{"src": "assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "新建房间", "short_name": "建房", "url": "./index.php?new=1", "icons": [{"src": "assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "朋友圈", "short_name": "朋友圈", "url": "./index.php?view=moments", "icons": [{"src": "assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "游戏中心", "short_name": "游戏", "url": "./index.php?view=games", "icons": [{"src": "assets/icons/icon-192.png", "sizes": "192x192"}]},
+    {"name": "管理后台", "short_name": "后台", "url": "./admin.php", "icons": [{"src": "assets/icons/icon-192.png", "sizes": "192x192"}]}
+  ],
+  "prefer_related_applications": false
+}

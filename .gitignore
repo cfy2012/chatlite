@@ -1,0 +1,31 @@
+# 运行时数据（首次访问自动生成）
+data/*.json
+!data/games.json
+data/*.log
+data/*.tmp
+
+# 上传内容
+uploads/avatars/*
+uploads/images/*
+uploads/voice/*
+!uploads/avatars/.gitkeep
+!uploads/images/.gitkeep
+!uploads/voice/.gitkeep
+
+# 本地环境 / 编辑器
+.env
+.env.*
+php.ini
+.htpasswd
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# 打包与临时文件
+ChatLite.zip
+_extract/
+*.log
+*.bak
+node_modules/

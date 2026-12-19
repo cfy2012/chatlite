@@ -1,0 +1,131 @@
+[
+  {
+    "id": "g_2048",
+    "name": "2048（Speed 版）",
+    "icon": "🔢",
+    "cat": "益智",
+    "desc": "滑动合并数字，冲击 2048 方块。",
+    "url": "https://balderdash.github.io/2048/",
+    "repo": "https://github.com/balderdash/2048",
+    "featured": true
+  },
+  {
+    "id": "g_retro_arcade",
+    "name": "复古街机 8 合 1",
+    "icon": "🕹️",
+    "cat": "合集",
+    "desc": "贪吃蛇、俄罗斯方块、打砖块、扫雷、数独、五子棋一次玩到。",
+    "url": "https://minjia-hu.github.io/retro-arcade/",
+    "repo": "https://github.com/Minjia-Hu/retro-arcade",
+    "featured": true
+  },
+  {
+    "id": "g_react_tetris",
+    "name": "React 俄罗斯方块",
+    "icon": "🧱",
+    "cat": "经典",
+    "desc": "手感极佳的俄罗斯方块，支持手机触屏。",
+    "url": "https://chvin.github.io/react-tetris/?lan=zh",
+    "repo": "https://github.com/chvin/react-tetris",
+    "featured": true
+  },
+  {
+    "id": "g_pacman",
+    "name": "吃豆人",
+    "icon": "👻",
+    "cat": "经典",
+    "desc": "12 关经典吃豆人，方向键或滑动操作。",
+    "url": "https://pacman.platzh1rsch.ch/",
+    "repo": "https://github.com/platzhersh/pacman-canvas"
+  },
+  {
+    "id": "g_astray",
+    "name": "Astray 迷宫",
+    "icon": "🌀",
+    "cat": "3D",
+    "desc": "WebGL 3D 迷宫，用方向键滚出出口。",
+    "url": "https://wwwtyro.github.io/Astray/",
+    "repo": "https://github.com/wwwtyro/Astray"
+  },
+  {
+    "id": "g_untrusted",
+    "name": "Untrusted",
+    "icon": "💻",
+    "cat": "解谜",
+    "desc": "改 JavaScript 代码逃出关卡，程序员专属解谜。",
+    "url": "https://alexnisnevich.github.io/untrusted/",
+    "repo": "https://github.com/AlexNisnevich/untrusted"
+  },
+  {
+    "id": "g_cube_composer",
+    "name": "Cube Composer",
+    "icon": "🧊",
+    "cat": "解谜",
+    "desc": "编排方块指令，让小球走到终点。",
+    "url": "https://david-peter.de/cube-composer/",
+    "repo": "https://github.com/david-peter/cube-composer"
+  },
+  {
+    "id": "g_clumsy_bird",
+    "name": "Clumsy Bird",
+    "icon": "🐤",
+    "cat": "休闲",
+    "desc": "笨鸟先飞，点屏幕穿过水管。",
+    "url": "https://ellisonleao.github.io/clumsy-bird/",
+    "repo": "https://github.com/ellisonleao/clumsy-bird"
+  },
+  {
+    "id": "g_floppy_bird",
+    "name": "Floppy Bird",
+    "icon": "🐦",
+    "cat": "休闲",
+    "desc": "像素风 Flappy，空格 / 点击起飞。",
+    "url": "https://nebez.github.io/floppybird/",
+    "repo": "https://github.com/nebez/floppybird"
+  },
+  {
+    "id": "g_alien_invaders",
+    "name": "Alien Invaders",
+    "icon": "👾",
+    "cat": "射击",
+    "desc": "太空侵略者复刻，左右移动 + 射击。",
+    "url": "https://cykod.github.io/AlienInvaders/",
+    "repo": "https://github.com/cykod/AlienInvaders"
+  },
+  {
+    "id": "g_emoji_sweeper",
+    "name": "Emoji 扫雷",
+    "icon": "😵",
+    "cat": "益智",
+    "desc": "表情包扫雷，右键标记炸弹。",
+    "url": "https://muan.github.io/emoji-minesweeper/",
+    "repo": "https://github.com/muan/emoji-minesweeper"
+  },
+  {
+    "id": "g_css_sweeper",
+    "name": "CSS 扫雷",
+    "icon": "💣",
+    "cat": "益智",
+    "desc": "纯 CSS 实现的扫雷，轻到离谱。",
+    "url": "https://propjockey.github.io/css-sweeper/",
+    "repo": "https://github.com/propjockey/css-sweeper"
+  },
+  {
+    "id": "g_hexgl",
+    "name": "HexGL 竞速",
+    "icon": "🏎️",
+    "cat": "竞速",
+    "desc": "未来感 3D 飞行竞速，方向键驾驶。",
+    "url": "https://hexgl.bkcore.com/",
+    "repo": "https://github.com/BKcore/HexGL"
+  },
+  {
+    "id": "g_gameboy",
+    "name": "GameBoy 在线",
+    "icon": "🎮",
+    "cat": "模拟器",
+    "desc": "网页版 GameBoy 模拟器，经典掌机体验。",
+    "url": "https://taisel.github.io/GameBoy-Online/",
+    "repo": "https://github.com/Taisel/GameBoy-Online"
+  }
+]

@@ -1,0 +1,935 @@
+/* ============================================================
+   ChatLite Social v2
+   朋友圈 / 发现 / 通讯录 / 我 / GitHub Pages 游戏库 / 社区站点
+   依赖：chat.js（toast、effectiveAvatar、openDM、switchTheme、openDrawer）
+   ============================================================ */
+(function () {
+  'use strict';
+
+  const $v = id => document.getElementById(id);
+  const VIEWS = ['discover', 'moments', 'games', 'community', 'contacts', 'me'];
+  const THEME_LIST = ['default', 'dark', 'warm', 'nature', 'ocean', 'sunset'];
+  const state = {
+    view: null,
+    games: null,
+    gamesMeta: { cats: {}, canManage: false },
+    gameCat: '全部',
+    gameQuery: '',
+    sites: null,
+    sitesMeta: { canManage: false },
+    moments: [],
+    momentPage: 1,
+    momentHasMore: false,
+    friends: [],
+    applies: [],
+    composeImgs: [],
+  };
+
+  function escS(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    }[c]));
+  }
+
+  function toastS(msg) {
+    if (typeof window.toast === 'function') window.toast(msg);
+    else console.log('[social]', msg);
+  }
+
+  async function getJSON(url, opts) {
+    const r = await fetch(url, Object.assign({ cache: 'no-store' }, opts || {}));
+    return r.json();
+  }
+  function postJSON(url, body) {
+    return getJSON(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
+  }
+
+  function pad2(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function timeText(s) {
+    if (!s) return '';
+    const t = new Date(String(s).replace(/-/g, '/'));
+    if (isNaN(t)) return '';
+    const diff = (Date.now() - t.getTime()) / 1000;
+    if (diff < 60) return '刚刚';
+    if (diff < 3600) return Math.floor(diff / 60) + ' 分钟前';
+    if (diff < 86400) return Math.floor(diff / 3600) + ' 小时前';
+    if (diff < 86400 * 7) return Math.floor(diff / 86400) + ' 天前';
+    return (t.getMonth() + 1) + '月' + t.getDate() + '日 ' + pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+  }
+
+  function avatarUrl(u) {
+    const id = u.id || u.user_id || '';
+    const a = u.avatar || '';
+    if (typeof window.effectiveAvatar === 'function') return window.effectiveAvatar(id, a) || '';
+    if (!a) return '';
+    return a.indexOf('preset_') === 0 ? 'assets/avatars/' + a : 'uploads/avatars/' + a;
+  }
+
+  function avatarHtml(u, cls, initial) {
+    const url = avatarUrl(u);
+    const ch = escS((u.name || initial || '?').charAt(0));
+    if (url) {
+      return `<div class="${cls}"><img src="${escS(url)}" alt="" onerror="this.remove()"><span class="av-fallback">${ch}</span></div>`;
+    }
+    return `<div class="${cls}"><span class="av-fallback">${ch}</span></div>`;
+  }
+
+  function showEmpty(icon, text) {
+    return `<div class="site-empty"><span class="se-icon">${icon}</span>${text}</div>`;
+  }
+
+  // ---------- 视图框架 ----------
+  const BACK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 18l-6-6 6-6"/></svg>';
+
+  function setHead(title, actions) {
+    const head = $v('viewHead');
+    if (!head) return;
+    head.innerHTML =
+      `<button class="vh-back" onclick="closeAppView()" title="返回聊天">${BACK_SVG}</button>` +
+      `<div class="vh-title">${escS(title)}</div>` +
+      `<div class="vh-actions">${actions || ''}</div>`;
+  }
+
+  function setTabActive(tab) {
+    document.querySelectorAll('.tabbar-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+    });
+  }
+
+  function setUrlView(name) {
+    try {
+      const u = new URL(location.href);
+      if (name) u.searchParams.set('view', name);
+      else u.searchParams.delete('view');
+      history.replaceState(null, '', u.pathname + u.search + u.hash);
+    } catch (e) {}
+  }
+
+  function openAppView(name) {
+    if (!VIEWS.includes(name)) name = 'discover';
+    if (typeof closeDrawer === 'function') { try { closeDrawer(); } catch (e) {} }
+    state.view = name;
+    const layer = $v('viewLayer');
+    if (!layer) return;
+    layer.hidden = false;
+    document.body.classList.add('view-open');
+    // 手机上进入「发现 / 我」等视图时回到一级页面，让底部 TabBar 显示
+    document.body.classList.remove('mobile-room-selected');
+    setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : 'discover');
+    setUrlView(name);
+    const body = $v('viewBody');
+    body.scrollTop = 0;
+    if (name === 'discover') renderDiscover();
+    else if (name === 'moments') renderMoments();
+    else if (name === 'games') renderGames();
+    else if (name === 'community') renderCommunity();
+    else if (name === 'contacts') renderContacts();
+    else if (name === 'me') renderMe();
+  }
+
+  function closeAppView() {
+    const layer = $v('viewLayer');
+    if (layer) layer.hidden = true;
+    document.body.classList.remove('view-open');
+    state.view = null;
+    setTabActive('chat');
+    setUrlView('');
+  }
+
+  function appSwitchTab(tab) {
+    if (tab === 'chat') {
+      closeAppView();
+      document.body.classList.remove('mobile-room-selected');
+      const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
+      if (roomsTab && typeof switchSidePane === 'function') switchSidePane('rooms', roomsTab);
+      return;
+    }
+    if (tab === 'contacts' || tab === 'discover' || tab === 'me') openAppView(tab);
+  }
+
+  // ---------- 发现 ----------
+  function renderDiscover() {
+    setHead('发现', '');
+    const body = $v('viewBody');
+    body.innerHTML = `
+      <div class="view-inner">
+        <div class="discover-grid">
+          <button class="discover-item" onclick="openAppView('moments')">
+            <span class="di-icon">🖼️</span>
+            <span class="di-body"><span class="di-title">朋友圈</span><span class="di-sub">好友动态 · 点赞 · 评论</span></span>
+            <span class="di-arrow">›</span>
+          </button>
+          <button class="discover-item" onclick="openAppView('games')">
+            <span class="di-icon">🎮</span>
+            <span class="di-body"><span class="di-title">游戏中心</span><span class="di-sub">GitHub Pages 开源游戏</span></span>
+            <span class="di-arrow">›</span>
+          </button>
+          <button class="discover-item" onclick="openAppView('community')">
+            <span class="di-icon">🌐</span>
+            <span class="di-body"><span class="di-title">社区广场</span><span class="di-sub">收录大家的个人站点</span></span>
+            <span class="di-arrow">›</span>
+          </button>
+          <button class="discover-item" onclick="openAppView('contacts')">
+            <span class="di-icon">👥</span>
+            <span class="di-body"><span class="di-title">通讯录</span><span class="di-sub">好友与新的朋友</span></span>
+            <span class="di-arrow">›</span>
+          </button>
+        </div>
+        <div class="section-label">快捷入口</div>
+        <div class="me-list">
+          <a class="me-row" href="favorites.html" target="_blank" style="text-decoration:none">
+            <span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span>
+          </a>
+          <a class="me-row" href="room_settings.php?room=lobby" target="_blank" style="text-decoration:none">
+            <span class="mr-icon">⚙️</span><span class="mr-label">大厅设置</span><span class="mr-arrow">›</span>
+          </a>
+          <a class="me-row" href="${escS(window.GITHUB_URL || 'https://github.com/cfy2012')}" target="_blank" rel="noopener" style="text-decoration:none">
+            <span class="mr-icon">🐙</span><span class="mr-label">GitHub 开源主页</span><span class="mr-val">Star / Fork</span><span class="mr-arrow">›</span>
+          </a>
+          ${USER.isAdmin ? `<a class="me-row" href="admin.php" target="_blank" style="text-decoration:none"><span class="mr-icon">🛠️</span><span class="mr-label">管理后台</span><span class="mr-arrow">›</span></a>` : ''}
+        </div>
+      </div>`;
+  }
+
+  // ---------- 朋友圈 ----------
+  function renderMoments() {
+    setHead('朋友圈', '<button class="vh-btn primary" onclick="openComposer()">＋ 发布</button>');
+    const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
+    const body = $v('viewBody');
+    body.innerHTML = `
+      <div class="moments-cover">
+        <div class="cover-user">
+          ${avatarHtml(me, 'cover-avatar')}
+          <div>
+            <div class="cover-name">${escS(USER.name)}</div>
+            <div class="cover-bio">${escS(USER.bio || '记录这一刻，也看看朋友们的近况。')}</div>
+          </div>
+        </div>
+      </div>
+      <div class="moments-quick">
+        <button class="moment-compose" onclick="openComposer()">
+          <span class="mc-cam">📷</span>
+          <span>分享这一刻的想法…</span>
+        </button>
+      </div>
+      <div class="moments-feed" id="momentFeedList">
+        <div class="tiny-empty">加载中…</div>
+      </div>`;
+    loadMoments(true);
+  }
+
+  async function loadMoments(reset) {
+    if (reset) { state.momentPage = 1; state.moments = []; }
+    try {
+      const d = await getJSON('api/moments.php?action=list&page=' + state.momentPage);
+      if (d.error) { toastS(d.error); return; }
+      if (reset) state.moments = [];
+      state.moments = state.moments.concat(d.moments || []);
+      state.momentHasMore = !!d.has_more;
+      renderMomentFeed();
+    } catch (e) {
+      const el = $v('momentFeedList');
+      if (el) el.innerHTML = showEmpty('📡', '加载失败，请稍后重试');
+    }
+  }
+
+  function renderMomentFeed() {
+    const wrap = $v('momentFeedList');
+    if (!wrap) return;
+    if (!state.moments.length) {
+      wrap.innerHTML = showEmpty('🌱', '还没有动态，发第一条吧<br><span style="font-size:12px;opacity:.8">只有你和好友可见</span>');
+      return;
+    }
+    wrap.innerHTML = state.moments.map(momentCard).join('') +
+      (state.momentHasMore ? '<div style="text-align:center;padding:6px 0 16px"><button class="vh-btn" onclick="loadMoreMoments()">加载更多</button></div>' : '');
+  }
+
+  function momentCard(m) {
+    const likes = m.likes || [];
+    const liked = likes.indexOf(USER.id) !== -1;
+    const imgs = (m.images || []).filter(Boolean);
+    const cls = imgs.length === 1 ? 'n1' : (imgs.length === 2 ? 'n2' : (imgs.length === 4 ? 'n4' : ''));
+    const imgsHtml = imgs.length ? `<div class="m-imgs ${cls}">${imgs.map(u =>
+      `<img src="${escS(u)}" alt="" loading="lazy" onerror="this.remove()" onclick="openViewLightbox(this.src)">`).join('')}</div>` : '';
+    const link = m.link && m.link.url ? `
+      <a class="m-link" href="${escS(m.link.url)}" target="_blank" rel="noopener">
+        <div class="sc-icon" style="width:38px;height:38px;flex-shrink:0">🌐<img src="${escS(m.link.icon || '')}" alt="" onerror="this.remove()"></div>
+        <div class="ml-body">
+          <div class="ml-title">${escS(m.link.title || m.link.url)}</div>
+          <div class="ml-desc">${escS(m.link.desc || m.link.url)}</div>
+        </div>
+      </a>` : '';
+    const likesHtml = likes.length ? `<div class="m-block"><span style="color:var(--danger)">❤️</span> ${likes.length} 人赞过</div>` : '';
+    const comments = m.comments || [];
+    const commentsHtml = comments.length ? `<div class="m-block">${comments.map(c =>
+      `<div class="c"><b>${escS(c.name)}</b>：${escS(c.content)}</div>`).join('')}</div>` : '';
+    const del = m.user_id === USER.id ? `<button class="m-del" onclick="deleteMomentById('${escS(m.id)}')">删除</button>` : '';
+    const self = { id: m.user_id, name: m.name, avatar: m.avatar };
+    return `
+      <article class="moment-card" data-id="${escS(m.id)}">
+        ${avatarHtml(self, 'm-av')}
+        <div class="m-main">
+          <div class="m-name">${escS(m.name)}</div>
+          ${m.content ? `<div class="m-text">${escS(m.content)}</div>` : ''}
+          ${imgsHtml}
+          ${link}
+          <div class="m-meta"><span>${timeText(m.time)}</span>${del}</div>
+          <div class="m-interact">
+            <button class="${liked ? 'on' : ''}" onclick="toggleMomentLike('${escS(m.id)}',this)">
+              <span>${liked ? '❤️' : '🤍'}</span><span class="cnt">${likes.length || ''}</span>
+            </button>
+            <button onclick="toggleMomentComment('${escS(m.id)}')">💬 评论</button>
+          </div>
+          ${likesHtml}
+          ${commentsHtml}
+          <div class="m-cbox" id="mc-${escS(m.id)}">
+            <input type="text" maxlength="100" placeholder="写下你的评论…" onkeydown="if(event.key==='Enter')sendMomentComment('${escS(m.id)}',this)">
+            <button onclick="sendMomentComment('${escS(m.id)}',this)">发送</button>
+          </div>
+        </div>
+      </article>`;
+  }
+
+  async function toggleMomentLike(id, btn) {
+    try {
+      const d = await postJSON('api/moments.php?action=like', { id });
+      if (d.error) { toastS(d.error); return; }
+      btn.classList.toggle('on', !!d.liked);
+      btn.querySelector('span').textContent = d.liked ? '❤️' : '🤍';
+      btn.querySelector('.cnt').textContent = (d.likes || []).length || '';
+      const card = btn.closest('.moment-card');
+      let block = card.querySelector('.m-block');
+      if ((d.likes || []).length) {
+        if (!block) {
+          block = document.createElement('div');
+          block.className = 'm-block';
+          btn.closest('.m-interact').after(block);
+        }
+        block.innerHTML = `<span style="color:var(--danger)">❤️</span> ${d.likes.length} 人赞过`;
+      } else if (block && block.querySelector('span')) {
+        block.remove();
+      }
+    } catch (e) { toastS('操作失败'); }
+  }
+
+  function toggleMomentComment(id) {
+    const box = $v('mc-' + id);
+    if (!box) return;
+    box.classList.toggle('show');
+    if (box.classList.contains('show')) {
+      const input = box.querySelector('input');
+      if (input) input.focus();
+    }
+  }
+
+  async function sendMomentComment(id, btn) {
+    const box = btn.parentElement;
+    const input = box.querySelector('input');
+    const content = (input.value || '').trim();
+    if (!content) { toastS('请输入评论'); return; }
+    try {
+      const d = await postJSON('api/moments.php?action=comment', { id, content });
+      if (d.error) { toastS(d.error); return; }
+      const y = $v('viewBody').scrollTop;
+      await loadMoments(true);
+      $v('viewBody').scrollTop = y;
+      toastS('评论成功');
+    } catch (e) { toastS('评论失败'); }
+  }
+
+  async function deleteMomentById(id) {
+    if (!confirm('确认删除这条动态？')) return;
+    try {
+      const d = await postJSON('api/moments.php?action=delete', { id });
+      if (d.error) { toastS(d.error); return; }
+      const y = $v('viewBody').scrollTop;
+      await loadMoments(true);
+      $v('viewBody').scrollTop = y;
+      toastS('已删除');
+    } catch (e) { toastS('删除失败'); }
+  }
+
+  function loadMoreMoments() {
+    state.momentPage++;
+    loadMoments(false);
+  }
+
+  // ---------- 发布动态 ----------
+  function openComposer() {
+    state.composeImgs = [];
+    const mask = openSheet('发布动态', `
+      <textarea id="composeText" maxlength="500" placeholder="这一刻的想法…"></textarea>
+      <div class="compose-imgs" id="composePreview"></div>
+      <div class="compose-tools">
+        <button class="ct-btn" type="button" onclick="document.getElementById('composeFile').click()" title="添加图片">＋</button>
+        <input type="file" id="composeFile" accept="image/*" multiple style="display:none" onchange="appComposeUpload(this)">
+        <span class="ct-count" id="composeCount">0 / 9</span>
+      </div>
+      <div class="hash-badge" style="margin-top:14px;background:var(--accent-light);color:var(--accent);display:flex;gap:6px;padding:9px 10px;border-radius:10px;font-size:11.5px">
+        <span>🔒</span><span>仅自己与好友可见，图片会自动压缩为上传尺寸。</span>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" onclick="closeSheet()">取消</button>
+        <button type="button" class="primary" id="composeSubmit" onclick="publishMoment()">发布</button>
+      </div>`);
+    const ta = mask.querySelector('#composeText');
+    if (ta) setTimeout(() => ta.focus(), 80);
+  }
+
+  async function appComposeUpload(input) {
+    const files = Array.from(input.files || []);
+    input.value = '';
+    for (const file of files) {
+      if (state.composeImgs.length >= 9) { toastS('最多 9 张图片'); break; }
+      if (file.size > 5 * 1024 * 1024) { toastS('单张图片不能超过 5MB'); continue; }
+      const fd = new FormData();
+      fd.append('image', file);
+      try {
+        const r = await fetch('api/upload.php?action=image', { method: 'POST', body: fd });
+        const d = await r.json();
+        if (d.error) { toastS(d.error); continue; }
+        state.composeImgs.push(d.url);
+      } catch (e) { toastS('上传失败'); }
+    }
+    renderComposePreview();
+  }
+
+  function renderComposePreview() {
+    const wrap = $v('composePreview');
+    if (!wrap) return;
+    wrap.innerHTML = state.composeImgs.map((u, i) =>
+      `<div class="ci"><img src="${escS(u)}" alt=""><button type="button" onclick="removeComposeImg(${i})">×</button></div>`).join('');
+    const c = $v('composeCount');
+    if (c) c.textContent = state.composeImgs.length + ' / 9';
+  }
+
+  function removeComposeImg(i) {
+    state.composeImgs.splice(i, 1);
+    renderComposePreview();
+  }
+
+  async function publishMoment() {
+    const ta = $v('composeText');
+    const content = ta ? ta.value.trim() : '';
+    if (!content && !state.composeImgs.length) { toastS('写点什么或加张图吧'); return; }
+    const btn = $v('composeSubmit');
+    if (btn) { btn.disabled = true; btn.textContent = '发布中…'; }
+    try {
+      const d = await postJSON('api/moments.php?action=post', { content, images: state.composeImgs });
+      if (d.error) { toastS(d.error); if (btn) { btn.disabled = false; btn.textContent = '发布'; } return; }
+      closeSheet();
+      toastS('发布成功 🎉');
+      if (state.view === 'moments') loadMoments(true);
+      else openAppView('moments');
+    } catch (e) {
+      toastS('发布失败');
+      if (btn) { btn.disabled = false; btn.textContent = '发布'; }
+    }
+  }
+
+  // ---------- 游戏中心 ----------
+  function renderGames() {
+    setHead('游戏中心', '<button class="vh-btn" id="gameAddBtn" style="display:none" onclick="openGameForm()">＋ 添加</button>');
+    $v('viewBody').innerHTML = `
+      <div class="view-inner">
+        <div class="online-battle">
+          <div class="ob-icon">⚔️</div>
+          <div class="ob-body">
+            <div class="ob-title">联机对战</div>
+            <div class="ob-sub">五子棋 / 国际象棋 / 黑白棋，邀请在线好友</div>
+          </div>
+          <button class="vh-btn primary" onclick="openInviteModal()">邀请好友</button>
+        </div>
+        <div class="game-toolbar">
+          <div class="game-search">
+            <span>🔍</span>
+            <input type="text" id="gameSearchInput" placeholder="搜索游戏…" oninput="filterGameList(this.value)">
+          </div>
+        </div>
+        <div class="game-cats" id="gameCats"></div>
+        <div class="game-grid" id="gameGrid"><div class="tiny-empty">加载中…</div></div>
+        <div class="hash-badge" style="margin-top:16px;background:var(--bg);color:var(--text-secondary);border:1px dashed var(--border);padding:10px;border-radius:10px;font-size:11.5px;display:flex;gap:6px">
+          <span>ℹ️</span><span>游戏均托管在作者的 GitHub Pages，点卡片直接在站内打开，右上角可新窗口运行。</span>
+        </div>
+      </div>`;
+    loadGames();
+  }
+
+  async function loadGames(force) {
+    if (state.games && !force) { renderGameList(); return; }
+    try {
+      const d = await getJSON('api/games.php?action=list');
+      if (d.error) { toastS(d.error); return; }
+      state.games = d.games || [];
+      state.gamesMeta.cats = d.categories || {};
+      state.gamesMeta.canManage = !!d.can_manage;
+      const addBtn = $v('gameAddBtn');
+      if (addBtn) addBtn.style.display = state.gamesMeta.canManage ? '' : 'none';
+      renderGameList();
+    } catch (e) {
+      const g = $v('gameGrid');
+      if (g) g.innerHTML = showEmpty('📡', '游戏库加载失败');
+    }
+  }
+
+  function renderGameList() {
+    const cats = $v('gameCats');
+    const grid = $v('gameGrid');
+    if (!cats || !grid) return;
+    const names = ['全部'].concat(Object.keys(state.gamesMeta.cats));
+    cats.innerHTML = names.map(c =>
+      `<button class="cat-chip ${state.gameCat === c ? 'active' : ''}" data-cat="${escS(c)}" onclick="setGameCat(this.dataset.cat)">${escS(c)}</button>`).join('');
+    let list = state.games || [];
+    if (state.gameCat !== '全部') list = list.filter(g => (g.cat || '其他') === state.gameCat);
+    const q = state.gameQuery.trim().toLowerCase();
+    if (q) list = list.filter(g => ((g.name || '') + ' ' + (g.desc || '') + ' ' + (g.cat || '')).toLowerCase().indexOf(q) !== -1);
+    if (!list.length) {
+      grid.innerHTML = showEmpty('🕹️', '没有找到游戏，换个关键词试试');
+      return;
+    }
+    grid.innerHTML = list.map(g => `
+      <div class="game-card" onclick="openGameById('${escS(g.id)}')">
+        ${state.gamesMeta.canManage ? `<button class="gc-del" onclick="event.stopPropagation();deleteGameById('${escS(g.id)}')" title="删除">×</button>` : ''}
+        <div class="gc-icon">${escS(g.icon || '🎮')}</div>
+        <div class="gc-name">${escS(g.name)}</div>
+        <div class="gc-desc">${escS(g.desc || '')}</div>
+        <div class="gc-foot"><span class="gc-tag">${escS(g.cat || '其他')}</span><span>GitHub Pages</span></div>
+      </div>`).join('');
+  }
+
+  function setGameCat(c) {
+    state.gameCat = c;
+    renderGameList();
+  }
+  function filterGameList(v) {
+    state.gameQuery = v || '';
+    renderGameList();
+  }
+
+  function openGameById(id) {
+    const g = (state.games || []).find(x => x.id === id);
+    if (!g) { toastS('游戏不存在'); return; }
+    const overlay = $v('gameOverlay');
+    const frame = $v('gameFrame');
+    const title = $v('gameTitle');
+    const open = $v('gameOpenLink');
+    const repo = $v('gameRepoLink');
+    if (title) title.textContent = g.icon + ' ' + g.name;
+    if (open) open.href = g.url;
+    if (repo) {
+      repo.href = g.repo || g.url;
+      repo.style.display = g.repo ? 'flex' : 'none';
+    }
+    const loading = $v('gameLoading');
+    if (loading) loading.style.display = 'flex';
+    if (frame) {
+      frame.onload = () => { if (loading) loading.style.display = 'none'; };
+      frame.src = g.url;
+    }
+    overlay.hidden = false;
+  }
+
+  function closeGameOverlay() {
+    const overlay = $v('gameOverlay');
+    const frame = $v('gameFrame');
+    if (frame) { frame.onload = null; frame.src = 'about:blank'; }
+    if (overlay) overlay.hidden = true;
+    if (document.fullscreenElement) {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+  }
+
+  function reloadGame() {
+    const frame = $v('gameFrame');
+    if (!frame || !frame.src) return;
+    const src = frame.src;
+    const loading = $v('gameLoading');
+    if (loading) loading.style.display = 'flex';
+    frame.src = 'about:blank';
+    setTimeout(() => { frame.src = src; }, 60);
+  }
+
+  function toggleGameFullscreen() {
+    const overlay = $v('gameOverlay');
+    if (!overlay) return;
+    if (!document.fullscreenElement) {
+      if (overlay.requestFullscreen) overlay.requestFullscreen().catch(() => {});
+    } else {
+      try { document.exitFullscreen(); } catch (e) {}
+    }
+  }
+
+  function openGameForm() {
+    openSheet('添加 GitHub Pages 游戏', `
+      <label>游戏名称</label>
+      <input type="text" id="ngName" maxlength="30" placeholder="例如：我的像素小游戏">
+      <label>游戏地址（GitHub Pages / 任意 https 站点）</label>
+      <input type="url" id="ngUrl" placeholder="https://你的名字.github.io/game/">
+      <label>图标（一个 emoji，可留空）</label>
+      <input type="text" id="ngIcon" maxlength="4" placeholder="🎮">
+      <label>分类</label>
+      <input type="text" id="ngCat" maxlength="8" placeholder="益智 / 动作 / 休闲">
+      <label>一句话简介</label>
+      <input type="text" id="ngDesc" maxlength="80" placeholder="玩法一句话说清楚">
+      <div class="hint">添加后会写入 data/games.json，所有用户都能看到。</div>
+      <div class="sheet-actions">
+        <button type="button" onclick="closeSheet()">取消</button>
+        <button type="button" class="primary" id="ngSubmit" onclick="submitGame()">添加</button>
+      </div>`);
+  }
+
+  async function submitGame() {
+    const name = $v('ngName').value.trim();
+    const url = $v('ngUrl').value.trim();
+    if (!name || !url) { toastS('名称和地址都要填'); return; }
+    const btn = $v('ngSubmit');
+    btn.disabled = true; btn.textContent = '添加中…';
+    try {
+      const d = await postJSON('api/games.php?action=add', {
+        name, url,
+        icon: $v('ngIcon').value.trim(),
+        cat: $v('ngCat').value.trim(),
+        desc: $v('ngDesc').value.trim(),
+      });
+      if (d.error) { toastS(d.error); btn.disabled = false; btn.textContent = '添加'; return; }
+      closeSheet();
+      toastS('已加入游戏库');
+      loadGames(true);
+    } catch (e) {
+      toastS('添加失败');
+      btn.disabled = false; btn.textContent = '添加';
+    }
+  }
+
+  async function deleteGameById(id) {
+    if (!confirm('从游戏库移除这个游戏？')) return;
+    try {
+      const d = await postJSON('api/games.php?action=delete', { id });
+      if (d.error) { toastS(d.error); return; }
+      toastS('已移除');
+      loadGames(true);
+    } catch (e) { toastS('操作失败'); }
+  }
+
+  // 兼容旧入口：顶栏 / URL ?view=games 都会调到这里
+  function toggleGames() { openAppView('games'); }
+
+  // ---------- 社区广场 ----------
+  function renderCommunity() {
+    setHead('社区广场', '<button class="vh-btn primary" onclick="openSiteForm()">＋ 发布站点</button>');
+    $v('viewBody').innerHTML = `
+      <div class="view-inner">
+        <div class="hash-badge" style="background:var(--accent-light);color:var(--accent);padding:11px 12px;border-radius:12px;font-size:12px;line-height:1.6;display:flex;gap:7px">
+          <span>🌐</span><span>把你的 GitHub Pages 或个人项目域名贴进来，自动抓标题、识别仓库，并同步发一条朋友圈。</span>
+        </div>
+        <div class="site-grid" id="siteGrid" style="margin-top:14px"><div class="tiny-empty">加载中…</div></div>
+      </div>`;
+    loadSites();
+  }
+
+  async function loadSites() {
+    try {
+      const d = await getJSON('api/sites.php?action=list');
+      if (d.error) { toastS(d.error); return; }
+      state.sites = d.sites || [];
+      state.sitesMeta.canManage = !!d.can_manage;
+      renderSites();
+    } catch (e) {
+      const g = $v('siteGrid');
+      if (g) g.innerHTML = showEmpty('📡', '加载失败');
+    }
+  }
+
+  function renderSites() {
+    const grid = $v('siteGrid');
+    if (!grid) return;
+    if (!state.sites.length) {
+      grid.innerHTML = showEmpty('🚀', '还没有人发布站点<br><span style="font-size:12px">贴一个域名，成为第一个</span>');
+      return;
+    }
+    grid.innerHTML = state.sites.map(s => {
+      const canDel = s.mine || state.sitesMeta.canManage;
+      return `
+        <div class="site-card">
+          <div class="sc-head">
+            <div class="sc-icon">🌐<img src="${escS(s.icon || '')}" alt="" loading="lazy" onerror="this.remove()"></div>
+            <div class="sc-t">
+              <div class="sc-title">${escS(s.title)}</div>
+              <div class="sc-host">${escS(s.host)}</div>
+            </div>
+          </div>
+          <div class="sc-desc">${escS(s.desc || '作者还没有写简介，点进去看看吧。')}</div>
+          <div class="sc-owner">
+            <span class="so-av">${s.avatar ? `<img src="${escS(avatarUrl({ id: s.owner_id, avatar: s.avatar }))}" alt="">` : escS((s.owner || '?').charAt(0))}</span>
+            <span>${escS(s.owner)}</span>
+            <span style="margin-left:auto">★ ${s.stars}</span>
+          </div>
+          <div class="sc-actions">
+            <a class="mini-pill primary" href="${escS(s.url)}" target="_blank" rel="noopener">访问</a>
+            ${s.repo ? `<a class="mini-pill" href="${escS(s.repo)}" target="_blank" rel="noopener">源码</a>` : ''}
+            <button class="mini-pill" onclick="starSite('${escS(s.id)}',this)">${s.starred ? '★ 已赞' : '☆ 点赞'}</button>
+            ${canDel ? `<button class="mini-pill danger" onclick="deleteSite('${escS(s.id)}')">删除</button>` : ''}
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  function openSiteForm() {
+    openSheet('发布我的站点', `
+      <label>站点地址</label>
+      <input type="url" id="nsUrl" placeholder="https://yourname.github.io/my-project/">
+      <div class="hint">支持 GitHub Pages、Vercel、Netlify 等公网地址。只贴域名也行，会自动补 https://。</div>
+      <label>标题（可选，留空自动抓取）</label>
+      <input type="text" id="nsTitle" maxlength="80" placeholder="例如：Memoria OS 掌机项目">
+      <label>简介（可选）</label>
+      <input type="text" id="nsDesc" maxlength="160" placeholder="一句话介绍你的项目">
+      <div class="sheet-actions">
+        <button type="button" onclick="closeSheet()">取消</button>
+        <button type="button" class="primary" id="nsSubmit" onclick="submitSite()">发布</button>
+      </div>`);
+  }
+
+  async function submitSite() {
+    const url = $v('nsUrl').value.trim();
+    if (!url) { toastS('请填写站点地址'); return; }
+    const btn = $v('nsSubmit');
+    btn.disabled = true; btn.textContent = '抓取标题中…';
+    try {
+      const d = await postJSON('api/sites.php?action=add', {
+        url,
+        title: $v('nsTitle').value.trim(),
+        desc: $v('nsDesc').value.trim(),
+      });
+      if (d.error) { toastS(d.error); btn.disabled = false; btn.textContent = '发布'; return; }
+      closeSheet();
+      toastS('站点已发布到社区 🎉');
+      loadSites();
+    } catch (e) {
+      toastS('发布失败，请检查地址');
+      btn.disabled = false; btn.textContent = '发布';
+    }
+  }
+
+  async function starSite(id, btn) {
+    try {
+      const d = await postJSON('api/sites.php?action=star', { id });
+      if (d.error) { toastS(d.error); return; }
+      btn.textContent = d.starred ? '★ 已赞' : '☆ 点赞';
+      const card = btn.closest('.site-card');
+      const meta = card.querySelector('.sc-owner span:last-child');
+      if (meta) meta.textContent = '★ ' + d.stars;
+    } catch (e) { toastS('操作失败'); }
+  }
+
+  async function deleteSite(id) {
+    if (!confirm('确认从社区移除这个站点？')) return;
+    try {
+      const d = await postJSON('api/sites.php?action=delete', { id });
+      if (d.error) { toastS(d.error); return; }
+      toastS('已移除');
+      loadSites();
+    } catch (e) { toastS('操作失败'); }
+  }
+
+  // ---------- 通讯录 ----------
+  function renderContacts() {
+    setHead('通讯录', '<button class="vh-btn primary" onclick="openAddFriendModal()">＋ 添加</button>');
+    $v('viewBody').innerHTML = '<div class="view-inner"><div class="tiny-empty">加载中…</div></div>';
+    loadContacts();
+  }
+
+  async function loadContacts() {
+    try {
+      const [f, a] = await Promise.all([
+        getJSON('api/friends.php?action=list'),
+        getJSON('api/friends.php?action=list_apply')
+      ]);
+      state.friends = f.friends || [];
+      state.applies = a.applies || [];
+      renderContactsList();
+    } catch (e) {
+      $v('viewBody').innerHTML = '<div class="view-inner">' + showEmpty('📡', '加载失败') + '</div>';
+    }
+  }
+
+  function renderContactsList() {
+    const body = $v('viewBody');
+    const applies = state.applies.map(a => `
+      <div class="contact-row">
+        <div class="cr-av">${escS((a.from_name || '?').charAt(0))}</div>
+        <div class="cr-info">
+          <div class="cr-name">${escS(a.from_name)}</div>
+          <div class="cr-sub">${escS(a.msg || '请求加你为好友')}</div>
+        </div>
+        <div class="cr-actions">
+          <button class="mini-pill primary" onclick="acceptFriendReq('${escS(a.id)}')">同意</button>
+          <button class="mini-pill" onclick="rejectFriendReq('${escS(a.id)}')">拒绝</button>
+        </div>
+      </div>`).join('');
+    const friends = state.friends.map(f => `
+      <div class="contact-row">
+        ${avatarHtml(f, 'cr-av')}
+        <div class="cr-info">
+          <div class="cr-name">${escS(f.name)}</div>
+          <div class="cr-sub">ID: ${escS(f.code || f.id)}</div>
+        </div>
+        <div class="cr-actions">
+          <button class="mini-pill primary" onclick="openDM('${escS(f.id)}')">发消息</button>
+        </div>
+      </div>`).join('');
+    body.innerHTML = `
+      <div class="view-inner">
+        ${state.applies.length ? `<div class="section-label">新的朋友</div>${applies}` : ''}
+        <div class="section-label">我的好友 · ${state.friends.length}</div>
+        ${state.friends.length ? friends : showEmpty('👋', '还没有好友<br><span style="font-size:12px">点右上角「添加」找同学</span>')}
+      </div>`;
+  }
+
+  async function acceptFriendReq(id) {
+    try {
+      const d = await postJSON('api/friends.php?action=accept', { id });
+      if (d.error) { toastS(d.error); return; }
+      toastS('已同意');
+      loadContacts();
+    } catch (e) { toastS('操作失败'); }
+  }
+  async function rejectFriendReq(id) {
+    try {
+      const d = await postJSON('api/friends.php?action=reject', { id });
+      if (d.error) { toastS(d.error); return; }
+      toastS('已拒绝');
+      loadContacts();
+    } catch (e) { toastS('操作失败'); }
+  }
+
+  // ---------- 我 ----------
+  function renderMe() {
+    setHead('我', '');
+    const theme = localStorage.getItem('chat_theme') || 'default';
+    const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
+    $v('viewBody').innerHTML = `
+      <div class="view-inner">
+        <div class="me-card">
+          ${avatarHtml(me, 'mc-av')}
+          <div style="min-width:0">
+            <div class="mc-name">${escS(USER.name)}</div>
+            <div class="mc-sub">ID: ${escS(USER.code)}</div>
+            <div class="mc-bio">${escS(USER.bio || '这个人很懒，还没有写签名。')}</div>
+          </div>
+        </div>
+        <div class="me-list">
+          <button class="me-row" onclick="openDrawer('me')"><span class="mr-icon">✏️</span><span class="mr-label">编辑资料 / 修改密码</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('community')"><span class="mr-icon">🚀</span><span class="mr-label">我的站点</span><span class="mr-val" id="mySiteCount">—</span><span class="mr-arrow">›</span></button>
+          <a class="me-row" href="favorites.html" target="_blank" style="text-decoration:none"><span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span></a>
+        </div>
+        <div class="section-label">主题</div>
+        <div class="me-list">
+          <div class="theme-dots" id="meThemeDots">
+            ${THEME_LIST.map(t => `<button class="theme-dot ${t === theme ? 'active' : ''}" data-theme="${t}" title="${t}" onclick="setThemeFromMe('${t}')"></button>`).join('')}
+          </div>
+        </div>
+        <div class="section-label">开源</div>
+        <div class="me-list">
+          <a class="me-row" href="${escS(window.GITHUB_URL || 'https://github.com/cfy2012')}" target="_blank" rel="noopener" style="text-decoration:none">
+            <span class="mr-icon">🐙</span><span class="mr-label">GitHub 主页</span><span class="mr-val">@${escS(window.GITHUB_USER || 'cfy2012')}</span><span class="mr-arrow">›</span>
+          </a>
+          <a class="me-row" href="${escS(window.REPO_URL || 'https://github.com/cfy2012/chatlite')}" target="_blank" rel="noopener" style="text-decoration:none">
+            <span class="mr-icon">⭐</span><span class="mr-label">给 ChatLite 点 Star</span><span class="mr-arrow">›</span>
+          </a>
+          ${USER.isAdmin ? `<a class="me-row" href="admin.php" target="_blank" style="text-decoration:none"><span class="mr-icon">🛠️</span><span class="mr-label">管理后台</span><span class="mr-arrow">›</span></a>` : ''}
+          <button class="me-row" onclick="doLogout()"><span class="mr-icon">🚪</span><span class="mr-label" style="color:var(--danger)">退出登录</span><span class="mr-arrow">›</span></button>
+        </div>
+        <div class="tiny-empty" style="padding-top:18px">ChatLite v${escS(window.APP_VERSION || '2.0.0')} · MIT License</div>
+      </div>`;
+    loadMySiteCount();
+  }
+
+  async function loadMySiteCount() {
+    const el = $v('mySiteCount');
+    if (!el) return;
+    try {
+      const d = await getJSON('api/sites.php?action=list');
+      const mine = (d.sites || []).filter(s => s.mine).length;
+      el.textContent = mine + ' 个';
+    } catch (e) { el.textContent = '—'; }
+  }
+
+  function setThemeFromMe(theme) {
+    if (!THEME_LIST.includes(theme)) return;
+    if (typeof switchTheme === 'function') switchTheme(theme);
+    document.querySelectorAll('#meThemeDots .theme-dot').forEach(d => d.classList.toggle('active', d.dataset.theme === theme));
+    toastS('主题已切换');
+  }
+
+  // ---------- 弹层 ----------
+  function openSheet(title, inner) {
+    closeSheet();
+    const mask = document.createElement('div');
+    mask.className = 'sheet-mask';
+    mask.id = 'sheetMask';
+    mask.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">
+      <div class="sheet-head"><div class="sheet-title">${escS(title)}</div><button class="sheet-close" type="button" aria-label="关闭">×</button></div>
+      ${inner}
+    </div>`;
+    mask.addEventListener('click', e => { if (e.target === mask) closeSheet(); });
+    mask.querySelector('.sheet-close').addEventListener('click', closeSheet);
+    document.body.appendChild(mask);
+    return mask;
+  }
+
+  function closeSheet() {
+    const m = $v('sheetMask');
+    if (m) m.remove();
+  }
+
+  // ---------- 图片灯箱 ----------
+  function openViewLightbox(url) {
+    closeViewLightbox();
+    const d = document.createElement('div');
+    d.id = 'viewLightbox';
+    d.style.cssText = 'position:fixed;inset:0;z-index:600;background:rgba(6,8,16,.92);display:flex;align-items:center;justify-content:center;padding:20px;cursor:zoom-out';
+    d.innerHTML = `<img src="${escS(url)}" alt="" style="max-width:100%;max-height:100%;border-radius:12px">`;
+    d.addEventListener('click', closeViewLightbox);
+    document.body.appendChild(d);
+  }
+  function closeViewLightbox() {
+    const d = $v('viewLightbox');
+    if (d) d.remove();
+  }
+
+  // ---------- 初始化 ----------
+  function bootSocial() {
+    window.GITHUB_URL = window.GITHUB_URL || 'https://github.com/cfy2012';
+    window.REPO_URL = window.REPO_URL || 'https://github.com/cfy2012/chatlite';
+    window.APP_VERSION = window.APP_VERSION || '2.0.0';
+    const params = new URLSearchParams(location.search);
+    const v = params.get('view');
+    if (v && VIEWS.includes(v)) setTimeout(() => openAppView(v), 120);
+
+    // 默认密码提醒
+    try {
+      if (sessionStorage.getItem('cl_pwd_default') === '1') {
+        sessionStorage.removeItem('cl_pwd_default');
+        setTimeout(() => {
+          toastS('你正在使用默认密码，请到「我 → 编辑资料 / 修改密码」立即修改');
+        }, 900);
+      }
+    } catch (e) {}
+  }
+
+  // ---------- 导出到全局 ----------
+  Object.assign(window, {
+    appSwitchTab, openAppView, closeAppView,
+    toggleGames, openGameById, closeGameOverlay, reloadGame, toggleGameFullscreen,
+    setGameCat, filterGameList, openGameForm, submitGame, deleteGameById,
+    renderCommunity, openSiteForm, submitSite, starSite, deleteSite,
+    renderContacts, loadContacts, acceptFriendReq, rejectFriendReq,
+    openComposer, appComposeUpload, removeComposeImg, publishMoment,
+    toggleMomentLike, toggleMomentComment, sendMomentComment, deleteMomentById, loadMoreMoments,
+    setThemeFromMe, openSheet, closeSheet, openViewLightbox, closeViewLightbox,
+  });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootSocial);
+  else bootSocial();
+})();

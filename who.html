@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>嗯？</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>">
+<style>
+@import url('https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  min-height:100vh;
+  font-family:'ZCOOL KuaiLe','Comic Sans MS','Microsoft YaHei',cursive,sans-serif;
+  background:#fdf6e3;
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255,182,193,.15) 0%, transparent 40%),
+    radial-gradient(circle at 80% 70%, rgba(135,206,235,.15) 0%, transparent 40%),
+    repeating-linear-gradient(0deg, transparent, transparent 28px, rgba(0,0,0,.03) 28px, rgba(0,0,0,.03) 29px);
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;
+  color:#4a3728;
+}
+.card{
+  background:#fffdf5;
+  width:100%;max-width:380px;
+  border-radius:20px;
+  padding:36px 28px 28px;
+  box-shadow:
+    3px 3px 0 #e8d5b0,
+    6px 6px 0 rgba(0,0,0,.08),
+    0 20px 50px rgba(0,0,0,.1);
+  border:2.5px solid #4a3728;
+  position:relative;
+  transform:rotate(-.5deg);
+}
+.card::before{
+  content:'';
+  position:absolute;top:-12px;left:50%;transform:translateX(-50%) rotate(-2deg);
+  width:80px;height:24px;
+  background:rgba(255,235,180,.8);
+  border:1.5px dashed #c9a96e;
+  border-radius:4px;
+}
+.step{display:none;animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+.step.on{display:block}
+@keyframes pop{from{opacity:0;transform:scale(.9) translateY(10px)}to{opacity:1;transform:scale(1) translateY(0)}}
+h1{font-size:26px;text-align:center;margin-bottom:6px}
+.q{font-size:16px;text-align:center;color:#8b7355;margin-bottom:22px;line-height:1.6}
+.btns{display:flex;flex-direction:column;gap:10px}
+.btns.two{flex-direction:row}
+.btns.two button{flex:1}
+button{
+  padding:13px 16px;
+  border:2px solid #4a3728;
+  border-radius:12px;
+  background:#fff;
+  font-family:inherit;font-size:16px;
+  cursor:pointer;
+  box-shadow:3px 3px 0 #4a3728;
+  transition:all .12s;
+  color:#4a3728;
+}
+button:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 #4a3728}
+button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #4a3728}
+button.go{background:#ffd93d;border-color:#4a3728}
+button.bye{background:#f0e6d2}
+button.right{background:#6bcb77!important;color:#fff;border-color:#4a3728}
+button.wrong{background:#ff6b6b!important;color:#fff;border-color:#4a3728;animation:shake .3s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.result{
+  display:none;
+  margin-top:18px;
+  padding:18px;
+  background:#fff8dc;
+  border:2px dashed #c9a96e;
+  border-radius:14px;
+  font-size:15px;
+  line-height:2;
+  animation:pop .4s cubic-bezier(.34,1.56,.64,1);
+}
+.result.show{display:block}
+.result b{color:#e17055;font-size:18px}
+.result .row{display:flex;justify-content:space-between;align-items:center}
+.result .copy{font-size:12px;padding:4px 10px;box-shadow:2px 2px 0 #4a3728;border-width:1.5px}
+.foot{margin-top:18px;text-align:center;font-size:12px;color:#b0a090}
+.foot a{color:#8b7355}
+.tape{
+  position:absolute;top:-10px;right:20px;
+  width:60px;height:20px;
+  background:rgba(255,218,185,.7);
+  transform:rotate(3deg);
+  border-left:1px dashed rgba(0,0,0,.1);
+  border-right:1px dashed rgba(0,0,0,.1);
+}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="tape"></div>
+
+  <!-- 第1步 -->
+  <div class="step on" id="s1">
+    <h1>🤫 嗯？</h1>
+    <p class="q">是田昕雨吧？：）</p>
+    <div class="btns two">
+      <button class="go" onclick="go(2)">是的</button>
+      <button class="bye" onclick="location.href='login.php'">不是</button>
+    </div>
+  </div>
+
+  <!-- 第2步 -->
+  <div class="step" id="s2">
+    <h1>🙂 果然是你</h1>
+    <p class="q">但是为了证明你是你，<br>这里有一个小验证…</p>
+    <div class="btns">
+      <button class="go" onclick="go(3)">继续 →</button>
+    </div>
+  </div>
+
+  <!-- 第3步 -->
+  <div class="step" id="s3">
+    <h1>🤔 最后一问</h1>
+    <p class="q">取饭的时候，<br>我当时说你被夹成了什么？</p>
+    <div class="btns" id="opts"></div>
+  </div>
+
+  <!-- 结果 -->
+  <div class="result" id="res">
+    <div style="text-align:center;font-size:18px;margin-bottom:10px">🎉 答对啦！</div>
+    <div class="row"><span>邮箱</span><b>ena@ena.ena</b></div>
+    <div class="row"><span>密码</span><b>ena</b></div>
+    <div style="text-align:center;margin-top:12px;font-size:13px;color:#8b7355">
+      去登录页用这个登就行～<br>
+      <a href="login.php" style="color:#e17055">← 回到登录页</a>
+    </div>
+  </div>
+
+  <!-- 失败页 -->
+  <div class="step" id="s4" style="text-align:center">
+    <h1 style="color:#e74c3c">😡</h1>
+    <p class="q" style="font-size:17px;color:#e74c3c;line-height:1.8">
+      你怎么能骗人！！！<br>
+      田昕雨是你能冒充的吗！！！
+    </p>
+    <div class="btns">
+      <button class="bye" onclick="location.href='login.php'" style="background:#e74c3c;color:#fff;border-color:#4a3728">灰溜溜回去</button>
+    </div>
+  </div>
+
+  <div class="foot">— 来自cfy2012 —</div>
+</div>
+
+<script>
+const CORRECTS = ['薯片','小薯片','鼠片','小鼠片'];
+const WRONGS = ['仙贝','热狗','肉夹馍','切片面包','麻花','锅巴','蛋卷','沙琪玛','薯片条','虾条','干脆面','小浣熊','咪咪条','牛板筋','魔芋爽','旺仔小馒头','铜锣烧','年轮蛋糕','泡芙','葡挞','蛋挞','老婆饼','老公饼','鸡蛋仔','章鱼小丸子','关东煮','茶叶蛋','烤肠','手抓饼','鸡蛋灌饼','煎饼果子','兰州拉面','螺蛳粉','热干面','重庆小面','沙县小吃','兰州烧饼','武大郎烧饼','驴肉火烧','糖糕','菜角','麻团','油条','豆浆','豆腐脑','胡辣汤','小笼包','烧麦','蒸饺','生煎锅贴','灌汤包'];
+function go(n){
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('on'));
+  document.getElementById('s'+n).classList.add('on');
+  if(n===3) buildOpts();
+}
+function buildOpts(){
+  const box = document.getElementById('opts');
+  box.innerHTML = '';
+  const correct = CORRECTS[Math.floor(Math.random()*CORRECTS.length)];
+  const wrongs = [...WRONGS].sort(()=>Math.random()-.5).slice(0,3);
+  const opts = [correct, ...wrongs].sort(()=>Math.random()-.5);
+  opts.forEach(t=>{
+    const b = document.createElement('button');
+    b.textContent = t;
+    b.onclick = ()=>{
+      box.querySelectorAll('button').forEach(x=>x.disabled=true);
+      if(t===correct){
+        b.classList.add('right');
+        document.getElementById('res').classList.add('show');
+      } else {
+        b.classList.add('wrong');
+        setTimeout(()=>go(4), 900);
+      }
+    };
+    box.appendChild(b);
+  });
+}
+</script>
+</body>
+</html>

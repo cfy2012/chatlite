@@ -1,0 +1,24 @@
+/* 默认主题 */
+:root{
+  --bg:#ffffff;
+  --bg-card:#ffffff;
+  --bg-hover:#f4f6fb;
+  --border:#e2e6ef;
+  --text-primary:#16182c;
+  --text-secondary:#6b7089;
+  --accent:#5b6cf7;
+  --accent-2:#8b5cf6;
+  --accent-light:rgba(91,108,247,0.12);
+  --accent-soft:rgba(91,108,247,0.08);
+  --accent-dark:#3d4bd8;
+  --success:#16a34a;
+  --danger:#dc2626;
+  --warning:#d97706;
+  --shadow-sm:0 1px 3px rgba(20,25,60,0.06);
+  --shadow-md:0 4px 16px rgba(20,25,60,0.08);
+  --shadow-lg:0 12px 40px rgba(20,25,60,0.10);
+  --glass-bg:rgba(255,255,255,0.78);
+  --success-bg:rgba(22,163,74,0.10);
+  --page-bg:linear-gradient(160deg,#eef2ff 0%,#f8fafc 48%,#e0f2fe 100%);
+  --cover-1:#5b6cf7;--cover-2:#8b5cf6;
+}
