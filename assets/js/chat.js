@@ -270,7 +270,7 @@ function applyChatBgBlur(v) {
   const layer = $('chatBgLayer');
   if (!layer) return;
   v = parseInt(v, 10) || 0;
-  layer.style.filter = v > 0 ? ('blur(' + v + 'px)') : '';
+  layer.style.setProperty('--bg-blur', v > 0 ? (v + 'px') : '0px');
 }
 function uploadChatBg(input) {
   const file = input.files && input.files[0];
