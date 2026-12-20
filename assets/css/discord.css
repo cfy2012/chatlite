@@ -1378,3 +1378,206 @@ body.view-open.drawer-open .drawer{display:flex !important}
   .srv-section-head{flex-direction:column;align-items:flex-start;gap:2px}
   .srv-pref-row{align-items:flex-start;flex-direction:column}
 }
+
+/* ============================================================
+   build t: 服务器广场 / 金币经济 / 社区 / 小程序 / 圣诞许愿树
+   ============================================================ */
+.srv-role-pill{font-size:10.5px;font-weight:700;color:#fff;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.18);padding:2px 8px;border-radius:999px;letter-spacing:.2px}
+.srv-coin-pill{
+  display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:12px;cursor:pointer;
+  background:linear-gradient(135deg,rgba(255,200,60,.26),rgba(255,140,60,.16));
+  border:1px solid rgba(255,205,80,.45);color:#ffe08a;font-weight:800;font-size:13px;
+  box-shadow:0 6px 16px rgba(0,0,0,.22),inset 0 1px 0 rgba(255,255,255,.16);
+  transition:transform .12s,filter .12s;
+}
+.srv-coin-pill:hover{transform:translateY(-1px);filter:brightness(1.08)}
+.srv-coin-pill b{font-size:16px;color:#fff;letter-spacing:.3px}
+.srv-coin-pill i{font-style:normal;font-size:10.5px;opacity:.85}
+.srv-tabs{display:flex;gap:8px;padding:4px;border-radius:14px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.055);overflow-x:auto}
+.srv-tab{
+  flex:1;min-width:max-content;padding:9px 12px;border-radius:10px;border:none;background:transparent;
+  color:var(--channel-text);font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap;
+  transition:background .15s,color .15s,box-shadow .15s;
+}
+.srv-tab:hover{color:#fff;background:rgba(255,255,255,.06)}
+.srv-tab.active{background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;box-shadow:0 6px 16px color-mix(in srgb, var(--accent) 35%, transparent)}
+.srv-event-banner{
+  display:flex;flex-direction:column;gap:6px;padding:10px 13px;border-radius:12px;
+  background:linear-gradient(135deg,rgba(255,205,90,.12),rgba(255,120,120,.08));
+  border:1px solid rgba(255,205,90,.24);font-size:12px;color:var(--text-primary);line-height:1.5;
+}
+.srv-event-banner b{color:#ffe08a}
+.srv-badge.com{background:rgba(124,140,255,.16);color:#b9c4ff;border:1px solid rgba(124,140,255,.3)}
+.srv-form-cost{float:right;font-size:11.5px;font-weight:700;color:#ffe08a;background:rgba(255,200,60,.12);border:1px solid rgba(255,200,60,.28);padding:2px 8px;border-radius:999px}
+.srv-plaza-meta{display:flex;gap:10px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--channel-text)}
+.srv-plaza-meta span{background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.055);padding:2px 7px;border-radius:7px}
+.plaza-card .srv-name{font-size:15.5px}
+.com-card .srv-icon{font-size:20px}
+
+/* 金币 / 签到 / 任务 / 商店（弹层内） */
+.econ-wallet-card{
+  border-radius:16px;padding:16px;background:linear-gradient(135deg,rgba(255,200,60,.18),rgba(160,110,255,.12)),var(--bg-card);
+  border:1px solid rgba(255,205,80,.25);display:flex;flex-direction:column;gap:8px;
+}
+.econ-wallet-card>div:first-child{display:flex;align-items:baseline;justify-content:space-between;font-size:13px;color:var(--text-secondary)}
+.econ-wallet-card b{font-size:30px;color:#ffe08a;letter-spacing:.5px}
+.econ-wallet-sub{font-size:11.5px;color:var(--text-secondary);line-height:1.5}
+.econ-checkin-btn{width:100%;justify-content:center;padding:11px 14px;font-size:13.5px}
+.econ-checkin-btn[disabled]{opacity:.65;cursor:default;transform:none;filter:none}
+.econ-tasks{display:flex;flex-direction:column;gap:8px}
+.econ-task{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:12px;
+  background:var(--bg-card);border:1px solid rgba(255,255,255,.07);
+}
+.econ-task.done{opacity:.62}
+.econ-task-info{display:flex;flex-direction:column;gap:2px;min-width:0}
+.econ-task-info b{font-size:13px;color:#fff}
+.econ-task-info span{font-size:11.5px;color:var(--text-secondary)}
+.econ-task .vh-btn{padding:6px 10px;font-size:12px;flex-shrink:0}
+.econ-ledger{display:flex;flex-direction:column;gap:4px}
+.econ-ledger-row{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:rgba(0,0,0,.16);font-size:12px;color:var(--text-secondary)}
+.econ-ledger-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.econ-ledger-row b.plus{color:#57f287}
+.econ-ledger-row b.minus{color:#ff8a8d}
+.econ-ledger-row i{font-style:normal;font-size:10.5px;opacity:.7}
+.econ-wallet-inline{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:13px;color:var(--text-secondary)}
+.econ-wallet-inline b{font-size:20px;color:#ffe08a}
+.econ-wallet-inline span{font-size:11px;opacity:.8}
+.econ-shop-list{display:flex;flex-direction:column;gap:9px}
+.econ-shop-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:13px;background:var(--bg-card);border:1px solid rgba(255,255,255,.075);transition:border-color .15s,transform .15s}
+.econ-shop-item:hover{border-color:color-mix(in srgb, var(--accent) 45%, transparent);transform:translateY(-1px)}
+.econ-shop-icon{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 14px rgba(0,0,0,.22);flex-shrink:0}
+.econ-shop-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.econ-shop-info b{font-size:13px;color:#fff}
+.econ-shop-info span{font-size:11.5px;color:var(--text-secondary);line-height:1.45}
+.econ-shop-item .vh-btn{padding:7px 10px;font-size:12px;flex-shrink:0}
+
+/* AI 机器人配置 */
+.bot-form label{display:block;margin:10px 0 5px;font-size:12px;font-weight:700;color:var(--text-secondary)}
+.bot-form input[type=text],.bot-form input[type=url],.bot-form input[type=password]{width:100%;box-sizing:border-box;padding:9px 11px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:var(--rail-bg);color:#fff;font-size:13px}
+.bot-note{font-size:11.5px;color:var(--text-secondary);line-height:1.65;padding:9px 11px;border-radius:10px;background:rgba(0,0,0,.18);border:1px dashed rgba(255,255,255,.1);margin-bottom:8px}
+.bot-note code{color:#ffe08a}
+
+/* 小程序平台 */
+.mini-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-top:12px}
+.mini-card{
+  display:flex;flex-direction:column;gap:5px;padding:14px;border-radius:16px;
+  background:linear-gradient(155deg,var(--bg-card),color-mix(in srgb,var(--bg-card) 90%,var(--accent) 10%));
+  border:1px solid rgba(255,255,255,.075);box-shadow:0 8px 22px rgba(0,0,0,.18);
+  transition:transform .15s,border-color .15s,box-shadow .15s;
+}
+.mini-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb, var(--accent) 45%, transparent);box-shadow:0 12px 28px rgba(0,0,0,.28)}
+.mini-card-icon{width:44px;height:44px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:22px;background:linear-gradient(135deg,var(--accent),var(--accent-2));box-shadow:0 6px 16px rgba(0,0,0,.22)}
+.mini-card-name{font-size:14.5px;font-weight:800;color:#fff;margin-top:4px}
+.mini-card-desc{font-size:11.5px;color:var(--text-secondary);line-height:1.5;min-height:34px}
+.mini-card-meta{display:flex;justify-content:space-between;gap:6px;font-size:10.5px;color:var(--channel-text)}
+.mini-card-btns{display:flex;gap:6px;margin-top:8px}
+.mini-card-btns .vh-btn{flex:1;padding:7px 8px;font-size:12px}
+.mini-overlay{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.72);backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px}
+.mini-overlay[hidden]{display:none}
+.mini-shell{width:min(1000px,100%);height:min(86vh,820px);display:flex;flex-direction:column;border-radius:18px;overflow:hidden;background:var(--bg-card);border:1px solid rgba(255,255,255,.12);box-shadow:0 30px 90px rgba(0,0,0,.65)}
+.mini-bar{height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 12px;background:linear-gradient(135deg,var(--accent),var(--accent-dark));color:#fff;font-size:13px;font-weight:700}
+.mini-close{border:none;background:rgba(255,255,255,.16);color:#fff;width:28px;height:28px;border-radius:9px;cursor:pointer;font-size:13px}
+.mini-frame{flex:1;width:100%;border:none;background:#fff}
+body.mini-open{overflow:hidden}
+
+/* 圣诞许愿树 */
+.xmas-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:95}
+.xmas-tree{position:fixed;right:14px;bottom:16px;z-index:96;display:flex;align-items:flex-end;gap:6px;transition:transform .25s ease,opacity .25s ease}
+.xmas-tree.minimized{transform:translateY(0)}
+.xmas-tree-btn{
+  position:relative;width:158px;padding:0;border:none;background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;filter:drop-shadow(0 10px 22px rgba(0,0,0,.4));
+  transition:transform .2s ease;animation:xmasSway 4.5s ease-in-out infinite;
+}
+.xmas-tree-btn:hover{transform:translateY(-3px) scale(1.03)}
+@keyframes xmasSway{0%,100%{transform:rotate(-1.2deg)}50%{transform:rotate(1.2deg)}}
+.xmas-tree-svg{width:100%;height:auto;display:block}
+.xmas-tree-orn{position:absolute;font-size:15px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4));pointer-events:none;animation:xmasBlink 2.4s ease-in-out infinite}
+.xmas-tree-orn.o1{left:38%;top:30%}.xmas-tree-orn.o2{left:58%;top:40%;animation-delay:.5s}.xmas-tree-orn.o3{left:26%;top:52%;animation-delay:.9s}.xmas-tree-orn.o4{left:64%;top:66%;animation-delay:1.3s}.xmas-tree-orn.o5{left:40%;top:74%;animation-delay:.2s}
+@keyframes xmasBlink{0%,100%{opacity:.6;transform:scale(.9)}50%{opacity:1;transform:scale(1.15)}}
+.xmas-tree-label{
+  margin-top:-8px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:800;color:#3b1d00;
+  background:linear-gradient(135deg,#ffe08a,#ffb347);box-shadow:0 4px 12px rgba(0,0,0,.3);white-space:nowrap;
+}
+.xmas-min-btn{
+  order:2;width:30px;height:30px;border-radius:50%;border:1px solid rgba(255,255,255,.2);
+  background:rgba(20,20,30,.78);color:#fff;font-size:14px;cursor:pointer;flex-shrink:0;
+  box-shadow:0 4px 12px rgba(0,0,0,.35);transition:transform .15s;
+}
+.xmas-min-btn:hover{transform:scale(1.08)}
+.xmas-tree.minimized .xmas-tree-btn{display:none}
+.xmas-tree.minimized{right:12px;bottom:88px}
+.xmas-tree.minimized .xmas-min-btn{width:46px;height:46px;font-size:22px;background:linear-gradient(135deg,#1f8f56,#0d5c36);border-color:rgba(255,220,120,.5);box-shadow:0 8px 20px rgba(0,0,0,.4),0 0 0 4px rgba(255,205,90,.12)}
+.xmas-modal{position:fixed;inset:0;z-index:10000;background:rgba(5,8,18,.76);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto}
+.xmas-modal[hidden]{display:none}
+.xmas-modal-box{
+  position:relative;width:min(680px,100%);max-height:92vh;overflow-y:auto;border-radius:22px;padding:20px 18px 18px;
+  background:
+    radial-gradient(600px 280px at 50% -10%, rgba(255,205,90,.22), transparent 65%),
+    radial-gradient(520px 300px at 100% 100%, rgba(220,60,80,.16), transparent 70%),
+    linear-gradient(160deg,#12233a,#0d1626 55%,#1a1020);
+  border:1px solid rgba(255,215,120,.28);box-shadow:0 30px 100px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.1);
+  color:#fff;
+}
+.xmas-modal-close{position:absolute;right:12px;top:12px;width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:#fff;cursor:pointer;font-size:14px;z-index:2}
+.xmas-modal-head{text-align:center}
+.xmas-modal-head h2{margin:0;font-size:21px;letter-spacing:.5px;background:linear-gradient(135deg,#ffe9a8,#ffb347,#ff6b81);-webkit-background-clip:text;background-clip:text;color:transparent}
+.xmas-modal-head p{margin:5px 0 0;font-size:12px;color:rgba(255,255,255,.68)}
+.xmas-stage{position:relative;height:300px;margin:8px auto 2px;max-width:360px;display:flex;align-items:center;justify-content:center}
+.xmas-big-svg{height:100%;width:auto;filter:drop-shadow(0 14px 28px rgba(0,0,0,.45))}
+.xmas-wish-tags{position:absolute;inset:0;pointer-events:none}
+.xmas-tag{
+  position:absolute;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 7px;border-radius:10px;
+  background:rgba(255,255,255,.94);color:#5a2a00;border:1px solid rgba(255,213,74,.8);
+  box-shadow:0 6px 14px rgba(0,0,0,.35);font-family:inherit;max-width:110px;
+  animation:xmasTagFloat 3.6s ease-in-out infinite;
+}
+.xmas-tag:nth-child(2n){animation-delay:.7s}.xmas-tag:nth-child(3n){animation-delay:1.3s}
+@keyframes xmasTagFloat{0%,100%{margin-top:0}50%{margin-top:-4px}}
+.xmas-tag span{font-size:11px;line-height:1}
+.xmas-tag i{font-style:normal;font-size:9.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:92px}
+.xmas-form{display:flex;flex-direction:column;gap:9px;margin-top:4px}
+.xmas-form input[type=text]{
+  width:100%;box-sizing:border-box;padding:11px 13px;border-radius:12px;font-size:13px;color:#fff;
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,215,120,.28);outline:none;
+}
+.xmas-form input[type=text]:focus{border-color:#ffd54a;box-shadow:0 0 0 3px rgba(255,213,74,.16)}
+.xmas-form input::placeholder{color:rgba(255,255,255,.45)}
+.xmas-orn-row{display:flex;gap:6px;flex-wrap:wrap}
+.xmas-orn{width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);font-size:16px;cursor:pointer;transition:transform .12s,border-color .12s,background .12s}
+.xmas-orn:hover{transform:translateY(-1px)}
+.xmas-orn.active{border-color:#ffd54a;background:rgba(255,213,74,.2);box-shadow:0 0 0 2px rgba(255,213,74,.2)}
+.xmas-submit{
+  align-self:flex-end;padding:9px 18px;border:none;border-radius:11px;cursor:pointer;font-weight:800;font-size:13px;color:#3b1d00;
+  background:linear-gradient(135deg,#ffe08a,#ffb347);box-shadow:0 8px 20px rgba(255,180,70,.28);transition:transform .12s,filter .12s;
+}
+.xmas-submit:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.xmas-submit[disabled]{opacity:.65;cursor:default;transform:none}
+.xmas-wish-list{margin-top:14px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)}
+.xmas-list-title{font-size:12px;font-weight:800;color:#ffe08a;margin-bottom:7px}
+.xmas-wish-item{display:flex;gap:9px;padding:8px 10px;border-radius:11px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.07);margin-bottom:6px}
+.xmas-wish-item .xw-orn{font-size:17px;line-height:1.2}
+.xmas-wish-item b{font-size:12px;color:#ffe9a8}
+.xmas-wish-item p{margin:2px 0;font-size:12.5px;line-height:1.5;color:#fff;word-break:break-word}
+.xmas-wish-item i{font-style:normal;font-size:10px;color:rgba(255,255,255,.45)}
+.xmas-empty{text-align:center;font-size:12px;color:rgba(255,255,255,.55);padding:8px 0}
+@media (max-width:880px){
+  .srv-hero-actions{width:100%;justify-content:flex-start}
+  .srv-coin-pill{flex:1;justify-content:center}
+  .srv-tab{font-size:12px;padding:8px 9px}
+  .srv-form-cost{float:none;display:inline-block;margin-left:6px}
+  .mini-grid{grid-template-columns:repeat(2,1fr);gap:9px}
+  .mini-card{padding:11px}
+  .mini-shell{height:88vh}
+  .xmas-tree{right:8px;bottom:84px}
+  .xmas-tree-btn{width:116px}
+  .xmas-tree.minimized{bottom:92px}
+  .xmas-stage{height:250px;max-width:290px}
+  .xmas-modal-box{padding:16px 13px 14px;border-radius:18px}
+  .xmas-modal-head h2{font-size:18px}
+  .xmas-submit{align-self:stretch}
+  .xmas-tag{max-width:86px;padding:2px 5px}
+  .xmas-tag i{max-width:72px;font-size:9px}
+}

@@ -28,6 +28,7 @@ function switchTab(tab, el) {
   if (tab === 'users') loadUsers();
   else if (tab === 'rooms') loadRooms();
   else if (tab === 'logs') loadLogs();
+  else if (tab === 'economy') { loadEconomyAdmin(); loadEventsAdmin(); }
 }
 
 // 加载统计（仪表盘）
@@ -312,6 +313,98 @@ async function loadLogs() {
     ).join('');
   } catch(e) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--danger)">加载失败</td></tr>'; }
 }
+// ===== 金币管理 / 节日活动（build t） =====
+async function loadEconomyAdmin() {
+  const tbody = document.getElementById('econTableBody');
+  const sel = document.getElementById('grantUserSelect');
+  if (!tbody) return;
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr>';
+  try {
+    const data = await fetch('api/admin.php?action=economy_list', {cache:'no-store'}).then(r => r.json());
+    const users = data.users || [];
+    const roleNames = ['超级管理员','管理员','版主','VIP','普通用户','访客'];
+    if (sel) {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">选择用户…</option>' + users.map(u => `<option value="${escapeHtml(u.id)}">${escapeHtml(u.name)}（${escapeHtml(u.code)}）· 🪙${u.coins}</option>`).join('');
+      if (cur) sel.value = cur;
+    }
+    if (!users.length) { tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--text-secondary)">暂无用户</td></tr>'; return; }
+    tbody.innerHTML = users.map(u => `<tr>
+      <td>${escapeHtml(u.name)}</td>
+      <td><code>${escapeHtml(u.code)}</code></td>
+      <td><span class="role-badge role-${u.role}">${roleNames[u.role] || '普通用户'}</span></td>
+      <td><b>🪙 ${u.coins}</b></td>
+      <td>${u.streak} 天</td>
+      <td>${u.extra_slots}</td>
+    </tr>`).join('');
+  } catch (e) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">加载失败</td></tr>';
+  }
+}
+async function adminGrantCoins() {
+  const uid = (document.getElementById('grantUserSelect') || {}).value || '';
+  const amount = parseInt((document.getElementById('grantAmount') || {}).value || '0', 10);
+  const reason = ((document.getElementById('grantReason') || {}).value || '').trim();
+  const out = document.getElementById('grantResult');
+  if (!uid) { if (out) out.textContent = '请先选择用户'; return; }
+  if (!(amount >= 1 && amount <= 100000)) { if (out) out.textContent = '发放数量需在 1~100000 金币之间'; return; }
+  try {
+    const res = await fetch('api/admin.php?action=economy_grant', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ user_id: uid, amount, reason: reason || '管理员发放' })
+    });
+    const data = await res.json();
+    if (data.error) { if (out) out.textContent = '❌ ' + data.error; return; }
+    if (out) out.textContent = '✅ 已发放 ' + amount + ' 金币，对方当前余额 🪙 ' + data.coins;
+    const amtEl = document.getElementById('grantAmount'); if (amtEl) amtEl.value = '';
+    const reasonEl = document.getElementById('grantReason'); if (reasonEl) reasonEl.value = '';
+    loadEconomyAdmin();
+  } catch (e) { if (out) out.textContent = '❌ 发放失败，请检查网络'; }
+}
+async function loadEventsAdmin() {
+  const box = document.getElementById('eventsAdminList');
+  if (!box) return;
+  try {
+    const data = await fetch('api/events.php?action=list', {cache:'no-store'}).then(r => r.json());
+    if (data.error) { box.innerHTML = '<div class="tiny-empty">' + escapeHtml(data.error) + '</div>'; return; }
+    const events = data.events || [];
+    if (!events.length) { box.innerHTML = '<div class="tiny-empty">暂无活动</div>'; return; }
+    box.innerHTML = events.map(ev => `<div class="event-admin-row" data-id="${escapeHtml(ev.id)}">
+      <div class="event-admin-head"><b>${ev.type === 'christmas' ? '🎄' : '🎮'} ${escapeHtml(ev.title || ev.id)}</b><span>${escapeHtml(ev.type)}</span></div>
+      <div class="form-inline" style="flex-wrap:wrap;margin-bottom:8px">
+        <input type="text" class="ev-title" value="${escapeHtml(ev.title || '')}" placeholder="活动标题" style="flex:1;min-width:150px">
+        <input type="text" class="ev-desc" value="${escapeHtml(ev.desc || '')}" placeholder="活动说明" style="flex:2;min-width:180px">
+      </div>
+      <div class="form-inline" style="flex-wrap:wrap">
+        <label style="font-size:12px;color:var(--text-secondary)">开始 <input type="text" class="ev-start" value="${escapeHtml(ev.start || '')}" placeholder="2026-12-20 00:00" style="width:150px;margin-left:4px"></label>
+        <label style="font-size:12px;color:var(--text-secondary)">结束 <input type="text" class="ev-end" value="${escapeHtml(ev.end || '')}" placeholder="2026-12-27 23:59" style="width:150px;margin-left:4px"></label>
+        <label style="font-size:12px;color:var(--text-secondary)"><input type="checkbox" class="ev-enabled" ${ev.enabled ? 'checked' : ''}> 启用</label>
+        <button class="btn-sm primary" onclick="adminSaveEvent('${escapeHtml(ev.id)}', this)">💾 保存活动</button>
+        <span class="ev-msg" style="font-size:12px;color:var(--text-secondary)"></span>
+      </div>
+    </div>`).join('');
+  } catch (e) { box.innerHTML = '<div class="tiny-empty">活动配置加载失败</div>'; }
+}
+async function adminSaveEvent(id, btn) {
+  const row = btn && btn.closest('.event-admin-row');
+  if (!row) return;
+  const payload = {
+    id,
+    title: row.querySelector('.ev-title').value.trim(),
+    desc: row.querySelector('.ev-desc').value.trim(),
+    start: row.querySelector('.ev-start').value.trim(),
+    end: row.querySelector('.ev-end').value.trim(),
+    enabled: row.querySelector('.ev-enabled').checked,
+  };
+  const msg = row.querySelector('.ev-msg');
+  try {
+    const res = await fetch('api/events.php?action=save', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const data = await res.json();
+    if (data.error) { if (msg) msg.textContent = '❌ ' + data.error; return; }
+    if (msg) msg.textContent = '✅ 已保存，立即生效';
+  } catch (e) { if (msg) msg.textContent = '❌ 保存失败'; }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const sel = document.getElementById('logLimitSelect');
   if (sel) sel.value = String(logLimit);

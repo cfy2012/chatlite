@@ -412,3 +412,116 @@ function chatlite_public_user($u) {
     unset($u['password_hash'], $u['pwd_salt'], $u['pwd_algo'], $u['code_hash'], $u['pwd_default']);
     return $u;
 }
+
+// ============================================================
+// build t: 金币经济 / 社区层级 / 角色配额 / 节日事件
+// ============================================================
+function chatlite_events_all() {
+    if (!file_exists(DATA_DIR . '/events.json')) {
+        $defaults = [
+            [
+                'id' => 'evt_xmas2026', 'type' => 'christmas', 'title' => '圣诞快乐 · 许愿树',
+                'desc' => '把祝福挂上圣诞树，愿大家愿望成真',
+                'start' => '2026-12-20 00:00', 'end' => '2026-12-27 23:59', 'enabled' => true,
+                'config' => ['ornaments' => ['🎄','⭐','🔔','🎁','❄️','🦌','⛄','🍬']]
+            ],
+            [
+                'id' => 'evt_freegame', 'type' => 'free_games', 'title' => '周末游戏限免',
+                'desc' => '活动期间所有小游戏免费畅玩', 'start' => '2026-12-20 00:00', 'end' => '2026-12-21 23:59', 'enabled' => true,
+                'config' => []
+            ]
+        ];
+        write_json('events.json', $defaults);
+        return $defaults;
+    }
+    return read_json('events.json');
+}
+function chatlite_event_active($ev) {
+    if (empty($ev['enabled'])) return false;
+    $now = date('Y-m-d H:i');
+    return $now >= ($ev['start'] ?? '0000-00-00 00:00') && $now <= ($ev['end'] ?? '9999-12-31 23:59');
+}
+function chatlite_active_event($type) {
+    foreach (chatlite_events_all() as $ev) {
+        if (($ev['type'] ?? '') === $type && chatlite_event_active($ev)) return $ev;
+    }
+    return null;
+}
+function chatlite_econ_default_wallet() {
+    return [
+        'coins' => 100, 'created_at' => date('Y-m-d H:i:s'), 'last_checkin' => '', 'streak' => 0,
+        'tasks' => [], 'extra_slots' => 0, 'vip_until' => 0, 'items' => [], 'spent' => 0, 'earned' => 100
+    ];
+}
+function chatlite_econ_raw() {
+    $d = read_json('economy.json');
+    if (!is_array($d)) $d = [];
+    if (!isset($d['wallets']) || !is_array($d['wallets'])) $d['wallets'] = [];
+    if (!isset($d['ledger']) || !is_array($d['ledger'])) $d['ledger'] = [];
+    return $d;
+}
+function chatlite_econ_wallet($uid) {
+    $d = chatlite_econ_raw();
+    if (!isset($d['wallets'][$uid])) {
+        $w = chatlite_econ_default_wallet();
+        $d['wallets'][$uid] = $w;
+        $d['ledger'][] = ['uid' => $uid, 'amount' => 100, 'reason' => '注册奖励', 'time' => date('Y-m-d H:i:s')];
+        $d['ledger'] = array_slice($d['ledger'], -500);
+        write_json('economy.json', $d);
+        return $w;
+    }
+    return $d['wallets'][$uid] + chatlite_econ_default_wallet();
+}
+function chatlite_econ_add($uid, $delta, $reason) {
+    $d = chatlite_econ_raw();
+    $w = $d['wallets'][$uid] ?? chatlite_econ_default_wallet();
+    $w = $w + chatlite_econ_default_wallet();
+    $w['coins'] = max(0, intval($w['coins']) + intval($delta));
+    if ($delta > 0) $w['earned'] = intval($w['earned'] ?? 0) + intval($delta);
+    else $w['spent'] = intval($w['spent'] ?? 0) + abs(intval($delta));
+    $d['wallets'][$uid] = $w;
+    $d['ledger'][] = ['uid' => $uid, 'amount' => intval($delta), 'reason' => (string)$reason, 'time' => date('Y-m-d H:i:s')];
+    $d['ledger'] = array_slice($d['ledger'], -500);
+    write_json('economy.json', $d);
+    return $w;
+}
+function chatlite_econ_spend($uid, $amount, $reason) {
+    $amount = intval($amount);
+    $w = chatlite_econ_wallet($uid);
+    if ($amount <= 0) return [true, $w];
+    if (intval($w['coins']) < $amount) return [false, $w];
+    return [true, chatlite_econ_add($uid, -$amount, $reason)];
+}
+function chatlite_effective_role($uid = null, $role = null) {
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    if ($role > ROLE_VIP) {
+        $w = chatlite_econ_wallet($uid ?? ($_SESSION['user']['id'] ?? ''));
+        if (!empty($w['vip_until']) && intval($w['vip_until']) >= time()) return ROLE_VIP;
+    }
+    return $role;
+}
+function chatlite_server_cap($uid = null, $role = null) {
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    $er = chatlite_effective_role($uid, $role);
+    $base = $er <= ROLE_ADMIN ? 999 : ($er === ROLE_MOD ? 20 : ($er === ROLE_VIP ? 5 : 2));
+    $w = chatlite_econ_wallet($uid);
+    return $base + intval($w['extra_slots'] ?? 0);
+}
+function chatlite_server_cost($role = null) {
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    return $role <= ROLE_ADMIN ? 0 : 200;
+}
+function chatlite_communities() {
+    $c = read_json('communities.json');
+    return is_array($c) ? $c : [];
+}
+function chatlite_community_find($id) {
+    foreach (chatlite_communities() as $c) if (($c['id'] ?? '') === $id) return $c;
+    return null;
+}
+function chatlite_user_can_manage_community($c, $uid = null, $role = null) {
+    if (!$c) return false;
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    return ($c['owner_id'] ?? '') === $uid || $role <= ROLE_MOD;
+}

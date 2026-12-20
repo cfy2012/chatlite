@@ -308,7 +308,86 @@ function handle_send() {
     }
 
     write_json('messages.json', $messages);
-    echo json_encode(['success' => true, 'msg' => $new_msg]);
+    $aiErr = '';
+    if ($type === 'text' && !empty(trim($msg))) {
+        $aiErr = chat_try_ai_reply($room, trim($msg));
+    }
+    echo json_encode(['success' => true, 'msg' => $new_msg, 'ai_error' => $aiErr]);
+}
+
+// 服务器 AI 机器人：消息以触发词开头时，调用服主配置的 OpenAI 兼容接口并回帖
+function chat_try_ai_reply($room, $text) {
+    $rooms = read_json('rooms.json');
+    $roomObj = null;
+    foreach ($rooms as $r) if (($r['id'] ?? '') === $room) { $roomObj = $r; break; }
+    if (!$roomObj || empty($roomObj['server_id'])) return '';
+    $sid = $roomObj['server_id'];
+    $bots = read_json('bots.json');
+    $bot = $bots[$sid] ?? null;
+    if (!$bot || empty($bot['enabled']) || empty($bot['endpoint'])) return '';
+    $trigger = (string)($bot['trigger'] ?? 'AI:');
+    if ($trigger === '') $trigger = 'AI:';
+    $lt = mb_strtolower($text); $ltr = mb_strtolower($trigger);
+    if (mb_strpos($lt, $ltr) !== 0) return '';
+    $prompt = trim(mb_substr($text, mb_strlen($trigger)));
+    if ($prompt === '') return '请在触发词后面写上你的问题';
+    $payload = [
+        'model' => $bot['model'] ?: 'gpt-4o-mini',
+        'messages' => [
+            ['role' => 'system', 'content' => $bot['system'] ?: '你是 ChatLite 服务器里的 AI 助手，请用简洁中文回答。'],
+            ['role' => 'user', 'content' => $prompt],
+        ],
+        'temperature' => 0.7,
+    ];
+    $headers = ['Content-Type: application/json'];
+    if (!empty($bot['api_key'])) $headers[] = 'Authorization: Bearer ' . $bot['api_key'];
+    $body = json_encode($payload, JSON_UNESCAPED_UNICODE);
+    $raw = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($bot['endpoint']);
+        curl_setopt_array($ch, [
+            CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8,
+            CURLOPT_SSL_VERIFYPEER => false,
+        ]);
+        $raw = curl_exec($ch);
+        $code = intval(curl_getinfo($ch, CURLINFO_HTTP_CODE));
+        $cerr = curl_error($ch);
+        curl_close($ch);
+        if ($raw === false) return 'AI 接口连接失败：' . $cerr;
+        if ($code < 200 || $code >= 300) return 'AI 接口返回 HTTP ' . $code;
+    } else {
+        $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'timeout' => 25, 'ignore_errors' => true]]);
+        $raw = @file_get_contents($bot['endpoint'], false, $ctx);
+        if ($raw === false) return 'AI 接口连接失败（服务器未启用 curl）';
+    }
+    $data = json_decode($raw, true);
+    $reply = '';
+    if (is_array($data)) {
+        if (isset($data['choices'][0]['message']['content'])) $reply = (string)$data['choices'][0]['message']['content'];
+        elseif (isset($data['choices'][0]['text'])) $reply = (string)$data['choices'][0]['text'];
+        elseif (isset($data['message']['content'])) $reply = (string)$data['message']['content'];
+        elseif (isset($data['error']['message'])) return 'AI 返回错误：' . mb_substr((string)$data['error']['message'], 0, 120);
+    }
+    $reply = trim($reply);
+    if ($reply === '') return 'AI 返回了空内容';
+    if (mb_strlen($reply) > 2000) $reply = mb_substr($reply, 0, 2000);
+    $messages = read_json('messages.json');
+    $messages[] = [
+        'id' => 'm_ai_' . uniqid(), 'user_id' => 'ai_bot', 'name' => 'AI 助手', 'avatar' => '',
+        'role' => 4, 'is_bot' => true, 'room' => $room, 'type' => 'text',
+        'content' => $reply, 'time' => date('Y-m-d H:i:s'), 'timestamp' => time(),
+    ];
+    if ($room !== 'lobby') {
+        $rm = array_values(array_filter($messages, fn($m) => ($m['room'] ?? '') === $room));
+        if (count($rm) > 100) {
+            $keepIds = [];
+            foreach (array_slice($rm, -100) as $k) $keepIds[$k['id']] = true;
+            $messages = array_values(array_filter($messages, fn($m) => ($m['room'] ?? '') !== $room || isset($keepIds[$m['id']])));
+        }
+    }
+    write_json('messages.json', $messages);
+    return '';
 }
 
 function handle_fetch() {
@@ -879,6 +958,23 @@ function handle_create() {
     $id = 'room_' . substr(bin2hex(random_bytes(4)), 0, 8);
     $uid = $_SESSION['user']['id'];
     $uname = $_SESSION['user']['name'] ?? '';
+    // 服务器配额与金币费用：与 api/servers.php 保持一致，防止绕过
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $owned = 0;
+    foreach (chatlite_servers() as $s) if (($s['owner_id'] ?? '') === $uid) $owned++;
+    $cap = chatlite_server_cap($uid, $role);
+    if ($owned >= $cap) {
+        echo json_encode(['error' => '你的服务器名额已满（' . $owned . '/' . $cap . '）：升级 VIP、在商店购买额外槽位或删除不用的服务器', 'code' => 'quota']);
+        return;
+    }
+    $cost = chatlite_server_cost($role);
+    if ($cost > 0) {
+        [$ok, $w] = chatlite_econ_spend($uid, $cost, '创建服务器「' . $name . '」');
+        if (!$ok) {
+            echo json_encode(['error' => '金币不足：创建服务器需要 ' . $cost . ' 金币，你当前有 ' . intval($w['coins']) . ' 金币，去签到或做任务赚金币吧', 'code' => 'coins']);
+            return;
+        }
+    }
     // Discord 式：每个新建房间自动配套一个「服务器」，建群者就是服主，可在服务器面板里管理频道与成员
     $servers = chatlite_servers();
     $srv = [
@@ -887,6 +983,8 @@ function handle_create() {
         'desc' => $desc,
         'owner_id' => $uid,
         'owner_name' => $uname,
+        'community_id' => '',
+        'community_name' => '',
         'members' => [$uid],
         'invite_code' => substr(bin2hex(random_bytes(4)), 0, 8),
         'created_at' => date('Y-m-d H:i:s')

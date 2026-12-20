@@ -22,7 +22,39 @@ switch ($action) {
     case 'import':       import_data(); break;
     case 'stats':        stats(); break;
     case 'logs':         logs(); break;
+    case 'economy_list': economy_list(); break;
+    case 'economy_grant': economy_grant(); break;
     default:             echo json_encode(['error' => '未知操作']); break;
+}
+
+function economy_list() {
+    $users = read_json('users.json');
+    $out = [];
+    foreach ($users as $u) {
+        $w = chatlite_econ_wallet($u['id'] ?? '');
+        $out[] = [
+            'id' => $u['id'] ?? '', 'name' => $u['name'] ?? '', 'code' => $u['code'] ?? '',
+            'role' => $u['role'] ?? ROLE_USER, 'coins' => intval($w['coins']),
+            'streak' => intval($w['streak'] ?? 0), 'extra_slots' => intval($w['extra_slots'] ?? 0),
+            'vip_until' => intval($w['vip_until'] ?? 0),
+        ];
+    }
+    usort($out, fn($a, $b) => $b['coins'] <=> $a['coins']);
+    echo json_encode(['users' => $out], JSON_UNESCAPED_UNICODE);
+}
+function economy_grant() {
+    $input = json_decode(file_get_contents('php://input'), true);
+    $uid = trim((string)($input['user_id'] ?? ''));
+    $amount = intval($input['amount'] ?? 0);
+    $reason = trim((string)($input['reason'] ?? '管理员发放'));
+    if ($uid === '') { echo json_encode(['error' => '请选择用户']); return; }
+    if ($amount < 1 || $amount > 100000) { echo json_encode(['error' => '发放金额需在 1~100000 金币之间']); return; }
+    if (mb_strlen($reason) > 40) $reason = mb_substr($reason, 0, 40);
+    $found = false;
+    foreach (read_json('users.json') as $u) if (($u['id'] ?? '') === $uid) { $found = true; break; }
+    if (!$found) { echo json_encode(['error' => '用户不存在']); return; }
+    $w = chatlite_econ_add($uid, $amount, '管理员发放：' . ($reason ?: '活动奖励'));
+    echo json_encode(['success' => true, 'coins' => intval($w['coins'])], JSON_UNESCAPED_UNICODE);
 }
 
 function list_users() {

@@ -50,6 +50,9 @@ function srv_out($s, $myId, $role) {
         'owner_id' => $s['owner_id'] ?? '',
         'owner_name' => $s['owner_name'] ?? '',
         'invite_code' => chatlite_user_can_manage_server($s, $myId, $role) ? ($s['invite_code'] ?? '') : '',
+        'server_id' => $s['id'],
+        'community_id' => $s['community_id'] ?? '',
+        'community_name' => $s['community_name'] ?? '',
         'is_owner' => ($s['owner_id'] ?? '') === $myId,
         'can_manage' => chatlite_user_can_manage_server($s, $myId, $role),
         'is_member' => in_array($myId, $s['members'] ?? [], true) || ($s['owner_id'] ?? '') === $myId,
@@ -102,12 +105,39 @@ switch ($action) {
         if (mb_strlen($chan) > 20) srv_err('频道名不能超过 20 字');
         $servers = chatlite_servers();
         if (count($servers) >= 200) srv_err('服务器数量已达上限');
+        // 角色配额：普通用户 2 个 / VIP 5 个 / 版主 20 个 / 管理员不限（可用金币买额外槽位）
+        $owned = 0;
+        foreach ($servers as $s) if (($s['owner_id'] ?? '') === $me) $owned++;
+        $cap = chatlite_server_cap($me, $role);
+        if ($owned >= $cap) {
+            http_response_code(403);
+            echo json_encode(['error' => '你的服务器名额已满（' . $owned . '/' . $cap . '）：升级 VIP、在商店购买额外槽位或删除不用的服务器', 'code' => 'quota', 'owned' => $owned, 'cap' => $cap], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        // 金币费用（普通 / VIP / 版主 200 金币，管理员免费）
+        $cost = chatlite_server_cost($role);
+        if ($cost > 0) {
+            [$ok, $w] = chatlite_econ_spend($me, $cost, '创建服务器「' . $name . '」');
+            if (!$ok) {
+                echo json_encode(['error' => '金币不足：创建服务器需要 ' . $cost . ' 金币，你当前有 ' . intval($w['coins']) . ' 金币，去签到或做任务赚金币吧', 'code' => 'coins', 'need' => $cost, 'coins' => intval($w['coins'])], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+        $cid = trim((string)($input['community_id'] ?? ''));
+        $cname = '';
+        if ($cid !== '') {
+            $c = chatlite_community_find($cid);
+            if (!$c || !chatlite_user_can_manage_community($c, $me, $role)) srv_err('无权将服务器加入该社区', 403);
+            $cname = $c['name'] ?? '';
+        }
         $srv = [
             'id' => 'srv_' . bin2hex(random_bytes(5)),
             'name' => $name,
             'desc' => $desc,
             'owner_id' => $me,
             'owner_name' => $_SESSION['user']['name'] ?? '',
+            'community_id' => $cid,
+            'community_name' => $cname,
             'members' => [$me],
             'invite_code' => bin2hex(random_bytes(4)),
             'created_at' => date('Y-m-d H:i:s'),
@@ -123,7 +153,7 @@ switch ($action) {
         write_json('rooms.json', $rooms);
         $servers[] = $srv;
         write_json('servers.json', $servers);
-        echo json_encode(['success' => true, 'server' => srv_out($srv, $me, $role), 'room_id' => $rid]);
+        echo json_encode(['success' => true, 'server' => srv_out($srv, $me, $role), 'room_id' => $rid, 'cost' => $cost], JSON_UNESCAPED_UNICODE);
         break;
     }
     case 'update': {
@@ -255,6 +285,51 @@ switch ($action) {
         unset($x);
         write_json('servers.json', chatlite_servers());
         echo json_encode(['success' => true]);
+        break;
+    }
+    case 'directory': {
+        // 服务器广场：所有登录用户可浏览全站服务器（不暴露邀请码与私密消息）
+        $rooms = read_json('rooms.json');
+        $out = [];
+        foreach (chatlite_servers() as $s) {
+            $isMem = in_array($me, $s['members'] ?? [], true) || ($s['owner_id'] ?? '') === $me;
+            $channels = [];
+            foreach ($rooms as $r) if (($r['server_id'] ?? '') === $s['id']) $channels[] = ['id' => $r['id'] ?? '', 'name' => $r['name'] ?? ''];
+            $com = !empty($s['community_id']) ? chatlite_community_find($s['community_id']) : null;
+            $out[] = [
+                'id' => $s['id'], 'name' => $s['name'], 'desc' => $s['desc'] ?? '',
+                'owner_id' => $s['owner_id'] ?? '', 'owner_name' => $s['owner_name'] ?? '匿名',
+                'owner_avatar' => '', 'members_count' => count(array_unique(array_merge([$s['owner_id'] ?? ''], $s['members'] ?? []))),
+                'channels_count' => count($channels), 'channels' => $channels,
+                'community_id' => $s['community_id'] ?? '', 'community_name' => $com['name'] ?? '',
+                'created_at' => $s['created_at'] ?? '',
+                'is_member' => $isMem, 'is_owner' => ($s['owner_id'] ?? '') === $me,
+                'can_manage' => chatlite_user_can_manage_server($s, $me, $role),
+            ];
+        }
+        usort($out, fn($a, $b) => strcmp($b['created_at'] ?? '', $a['created_at'] ?? ''));
+        echo json_encode(['servers' => $out], JSON_UNESCAPED_UNICODE);
+        break;
+    }
+    case 'join_open': {
+        $sid = trim((string)($input['id'] ?? ''));
+        $found = chatlite_server_find($sid);
+        if (!$found) srv_err('服务器不存在', 404);
+        $mem = $found['members'] ?? [];
+        if (($found['owner_id'] ?? '') !== $me && !in_array($me, $mem, true)) {
+            if (count($mem) >= 500) srv_err('成员数量已达上限');
+            $all = chatlite_servers();
+            foreach ($all as &$x) {
+                if ($x['id'] === $sid) { $x['members'][] = $me; break; }
+            }
+            unset($x);
+            write_json('servers.json', $all);
+            $found['members'][] = $me;
+        }
+        $rooms = read_json('rooms.json');
+        $first = '';
+        foreach ($rooms as $r) if (($r['server_id'] ?? '') === $sid) { $first = $r['id'] ?? ''; break; }
+        echo json_encode(['success' => true, 'server' => srv_out($found, $me, $role), 'room_id' => $first], JSON_UNESCAPED_UNICODE);
         break;
     }
     case 'join': {
