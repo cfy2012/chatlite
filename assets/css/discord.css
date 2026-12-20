@@ -2714,3 +2714,5 @@ body.view-open .main .chat-header{display:none!important}
   .xcs-paper-text{font-size:14.5px}
   .xcs-detail-scene .xcs-gift-string{height:15px}
 }
+/* 有头像图片时隐藏首字母回退层，避免字母 c 叠在头像上 */
+img + .av-fallback{display:none!important}
