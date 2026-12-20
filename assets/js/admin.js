@@ -29,6 +29,7 @@ function switchTab(tab, el) {
   else if (tab === 'rooms') loadRooms();
   else if (tab === 'logs') loadLogs();
   else if (tab === 'economy') { loadEconomyAdmin(); loadEventsAdmin(); }
+  else if (tab === 'storage') loadStorageAdmin();
 }
 
 // 加载统计（仪表盘）
@@ -335,7 +336,7 @@ async function loadEconomyAdmin() {
       <td><span class="role-badge role-${u.role}">${roleNames[u.role] || '普通用户'}</span></td>
       <td><b>🪙 ${u.coins}</b></td>
       <td>${u.streak} 天</td>
-      <td>${u.extra_slots}</td>
+      <td>${u.vip_until ? new Date(u.vip_until * 1000).toLocaleDateString('zh-CN') : '—'}</td>
     </tr>`).join('');
   } catch (e) {
     tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;color:var(--danger)">加载失败</td></tr>';
@@ -363,14 +364,40 @@ async function adminGrantCoins() {
 }
 async function loadEventsAdmin() {
   const box = document.getElementById('eventsAdminList');
-  if (!box) return;
   try {
     const data = await fetch('api/events.php?action=list', {cache:'no-store'}).then(r => r.json());
-    if (data.error) { box.innerHTML = '<div class="tiny-empty">' + escapeHtml(data.error) + '</div>'; return; }
-    const events = data.events || [];
-    if (!events.length) { box.innerHTML = '<div class="tiny-empty">暂无活动</div>'; return; }
+    if (data && data.error) {
+      if (box) box.innerHTML = '<div class="tiny-empty">' + escapeHtml(data.error) + '</div>';
+      return;
+    }
+    // 文件节日列表
+    const fbox = document.getElementById('festivalAdminList');
+    if (fbox) {
+      const files = (data && data.festivals) || [];
+      if (!files.length) {
+        fbox.innerHTML = '<div class="tiny-empty">festivals/ 里还没有节日文件；上传一个 HTML 就会自动生效</div>';
+      } else {
+        fbox.innerHTML = files.map(f => `<div class="event-admin-row">
+          <div class="event-admin-head">
+            <b>🎪 ${escapeHtml(f.title || f.id)} <span style="font-weight:400;color:var(--text-secondary);font-size:11.5px">· ${escapeHtml(f.file)}</span></b>
+            <span class="st-badge ${f.active ? 'on' : ''}">${f.active ? '✅ 生效中' : '⏳ 未生效/已停用'}</span>
+          </div>
+          <div style="font-size:12px;color:var(--text-secondary);line-height:1.7;margin-bottom:8px">
+            ${f.desc ? escapeHtml(f.desc) + '<br>' : ''}
+            时间：${escapeHtml(f.start || '文件在即生效')} ~ ${escapeHtml(f.end || '长期')} · 模式：${escapeHtml(f.mode)} · ${f.wishes ? '支持许愿' : '纯展示'}
+          </div>
+          <div class="form-inline">
+            <button class="btn-sm danger" onclick="adminDeleteFestival('${escapeHtml(f.file)}', this)">🗑️ 删除这个节日文件</button>
+            <span style="font-size:11.5px;color:var(--text-secondary)">删掉文件后，首页特效会立刻消失</span>
+          </div>
+        </div>`).join('');
+      }
+    }
+    if (!box) return;
+    const events = (data && data.events) || [];
+    if (!events.length) { box.innerHTML = '<div class="tiny-empty">暂无内置活动</div>'; return; }
     box.innerHTML = events.map(ev => `<div class="event-admin-row" data-id="${escapeHtml(ev.id)}">
-      <div class="event-admin-head"><b>${ev.type === 'christmas' ? '🎄' : '🎮'} ${escapeHtml(ev.title || ev.id)}</b><span>${escapeHtml(ev.type)}</span></div>
+      <div class="event-admin-head"><b>🎮 ${escapeHtml(ev.title || ev.id)}</b><span>${escapeHtml(ev.type)}</span></div>
       <div class="form-inline" style="flex-wrap:wrap;margin-bottom:8px">
         <input type="text" class="ev-title" value="${escapeHtml(ev.title || '')}" placeholder="活动标题" style="flex:1;min-width:150px">
         <input type="text" class="ev-desc" value="${escapeHtml(ev.desc || '')}" placeholder="活动说明" style="flex:2;min-width:180px">
@@ -383,7 +410,136 @@ async function loadEventsAdmin() {
         <span class="ev-msg" style="font-size:12px;color:var(--text-secondary)"></span>
       </div>
     </div>`).join('');
-  } catch (e) { box.innerHTML = '<div class="tiny-empty">活动配置加载失败</div>'; }
+  } catch (e) {
+    if (box) box.innerHTML = '<div class="tiny-empty">活动配置加载失败</div>';
+  }
+}
+async function adminUploadFestival() {
+  const inp = document.getElementById('festivalUploadInput');
+  const msg = document.getElementById('festivalUploadMsg');
+  if (!inp || !inp.files || !inp.files.length) { if (msg) msg.textContent = '请先选择一个 .html 文件'; return; }
+  const fd = new FormData();
+  fd.append('file', inp.files[0]);
+  if (msg) msg.textContent = '上传中…';
+  try {
+    const res = await fetch('api/events.php?action=upload_festival', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (data.error) { if (msg) msg.textContent = '❌ ' + data.error; return; }
+    if (msg) msg.textContent = '✅ 已上传，按文件里的时间自动生效';
+    inp.value = '';
+    loadEventsAdmin();
+  } catch (e) { if (msg) msg.textContent = '❌ 上传失败，请检查网络'; }
+}
+async function adminDeleteFestival(file, btn) {
+  if (!confirm('确定删除节日文件 ' + file + '？删除后对应特效会立即消失（重新上传即可恢复）')) return;
+  try {
+    const res = await fetch('api/events.php?action=delete_festival', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ file })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+    loadEventsAdmin();
+  } catch (e) { alert('删除失败'); }
+}
+
+// ===== build v: 存储分级管理 =====
+function stEsc(s) { return escapeHtml(String(s == null ? '' : s)); }
+function stRoomRow(r, kind) {
+  const canDel = !r.is_lobby && !r.server_id && kind !== 'channel';
+  return `<div class="st-room">
+    <div class="st-room-main">
+      <span class="st-ico">${r.is_lobby ? '🏠' : (r.locked ? '🔒' : (kind === 'channel' ? '#' : '💬'))}</span>
+      <div class="st-room-info">
+        <b>${stEsc(r.name)} ${r.is_lobby ? '<em class="st-tag">系统大厅</em>' : ''}</b>
+        <i>${r.owner_name ? '创建者 ' + stEsc(r.owner_name) + ' · ' : ''}${r.msg_count} 条消息 · ${stEsc(r.bytes_fmt)}${r.last_time ? ' · 最后 ' + stEsc(r.last_time.slice(5, 16)) : ''}</i>
+      </div>
+    </div>
+    <div class="st-ops">
+      <button class="btn-sm" onclick="adminStorageClearRoom('${stEsc(r.id)}', this)">🧹 清空消息</button>
+      ${canDel ? `<button class="btn-sm danger" onclick="adminStorageDeleteRoom('${stEsc(r.id)}', this)">🗑️ 删除群聊</button>` : ''}
+    </div>
+  </div>`;
+}
+function stServerCard(s) {
+  const chans = (s.channels || []).map(c => stRoomRow(c, 'channel')).join('') || '<div class="st-empty">这个服务器还没有频道</div>';
+  return `<details class="st-server" open>
+    <summary>
+      <span class="st-ico">🖥️</span>
+      <span class="st-srv-name"><b>${stEsc(s.name)}</b><i>服主 ${stEsc(s.owner_name || '—')} · ${s.member_count} 成员 · ${s.channel_count} 频道 · ${s.msg_count} 条消息 · ${stEsc(s.bytes_fmt)}</i></span>
+    </summary>
+    <div class="st-channels">${chans}</div>
+  </details>`;
+}
+async function loadStorageAdmin() {
+  const root = document.getElementById('storageRoot');
+  if (!root) return;
+  root.innerHTML = '<div class="tiny-empty">加载存储结构…</div>';
+  try {
+    const d = await fetch('api/admin.php?action=storage_tree', { cache: 'no-store' }).then(r => r.json());
+    if (d.error) { root.innerHTML = '<div class="tiny-empty">' + stEsc(d.error) + '</div>'; return; }
+    const r = d.root || {};
+    const t = d.totals || {};
+    const coms = (r.direct_communities || []).map(c => `<details class="st-com" open>
+      <summary><span class="st-ico">🏛️</span><span class="st-srv-name"><b>${stEsc(c.name)}</b><i>社区创建者 ${stEsc(c.owner_name || '—')} · ${c.server_count} 个服务器 · ${c.msg_count} 条消息 · ${stEsc(c.bytes_fmt)}</i></span></summary>
+      <div class="st-com-body">${(c.servers || []).map(stServerCard).join('') || '<div class="st-empty">这个社区还没有挂服务器</div>'}</div>
+    </details>`).join('');
+    const directSrvs = (r.direct_servers || []).map(stServerCard).join('');
+    const directRooms = (r.direct_rooms || []).map(x => stRoomRow(x, 'room')).join('');
+    const filesHtml = (d.files || []).map(f => `<span class="st-file">${stEsc(f.name)} <b>${stEsc(f.bytes_fmt)}</b></span>`).join('');
+    root.innerHTML = `
+      <div class="st-totals">
+        <div><b>${t.communities || 0}</b><span>社区</span></div>
+        <div><b>${t.servers || 0}</b><span>服务器</span></div>
+        <div><b>${t.rooms || 0}</b><span>房间 / 频道</span></div>
+        <div><b>${t.messages || 0}</b><span>消息总数</span></div>
+        <div><b>${stEsc(t.bytes_fmt || '0 B')}</b><span>逻辑占用</span></div>
+        <div><b>${stEsc(t.message_bytes_file_fmt || '0 B')}</b><span>messages.json</span></div>
+      </div>
+      <div class="st-root-card">
+        <div class="st-root-head"><span class="st-ico big">🌐</span><div><b>${stEsc(r.name || 'ChatLite 主服务器')}（含系统大厅）</b><i>整站存储根节点</i></div></div>
+        <div class="st-root-sec">
+          <div class="st-sec-title">🏠 系统大厅</div>
+          ${r.lobby ? stRoomRow(r.lobby, 'lobby') : '<div class="st-empty">没有大厅</div>'}
+        </div>
+        <div class="st-root-sec">
+          <div class="st-sec-title">🏛️ 用户社区 <em>${(r.direct_communities || []).length}</em></div>
+          ${coms || '<div class="st-empty">还没有社区（版主可创建社区，社区下挂多个服务器）</div>'}
+        </div>
+        <div class="st-root-sec">
+          <div class="st-sec-title">🖥️ 直接挂在主服务器下的用户服务器 <em>${(r.direct_servers || []).length}</em></div>
+          ${directSrvs || '<div class="st-empty">还没有直接归属主服务器的用户服务器</div>'}
+        </div>
+        <div class="st-root-sec">
+          <div class="st-sec-title">💬 主服务器下的用户群聊（不属于服务器的普通群聊） <em>${(r.direct_rooms || []).length}</em></div>
+          ${directRooms || '<div class="st-empty">还没有普通群聊</div>'}
+        </div>
+      </div>
+      <div class="st-files"><span class="st-sec-title" style="margin:0">📦 数据文件</span>${filesHtml}</div>`;
+  } catch (e) {
+    root.innerHTML = '<div class="tiny-empty">存储结构加载失败</div>';
+  }
+}
+async function adminStorageClearRoom(rid, btn) {
+  const row = btn && btn.closest('.st-room');
+  const name = (row && row.querySelector('.st-room-info b') ? row.querySelector('.st-room-info b').textContent : rid).trim();
+  if (!confirm('清空「' + name + '」里的全部聊天消息？房间本身保留，此操作不可撤销')) return;
+  try {
+    const res = await fetch('api/admin.php?action=storage_clear_room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: rid }) });
+    const d = await res.json();
+    if (d.error) { alert(d.error); return; }
+    loadStorageAdmin(); loadStats();
+  } catch (e) { alert('清空失败'); }
+}
+async function adminStorageDeleteRoom(rid, btn) {
+  const row = btn && btn.closest('.st-room');
+  const name = (row && row.querySelector('.st-room-info b') ? row.querySelector('.st-room-info b').textContent : rid).trim();
+  if (!confirm('删除普通群聊「' + name + '」及其全部消息？此操作不可撤销')) return;
+  try {
+    const res = await fetch('api/admin.php?action=storage_delete_room', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ room: rid }) });
+    const d = await res.json();
+    if (d.error) { alert(d.error); return; }
+    loadStorageAdmin(); loadStats(); loadRooms();
+  } catch (e) { alert('删除失败'); }
 }
 async function adminSaveEvent(id, btn) {
   const row = btn && btn.closest('.event-admin-row');

@@ -420,12 +420,6 @@ function chatlite_events_all() {
     if (!file_exists(DATA_DIR . '/events.json')) {
         $defaults = [
             [
-                'id' => 'evt_xmas2026', 'type' => 'christmas', 'title' => '圣诞快乐 · 许愿树',
-                'desc' => '把祝福挂上圣诞树，愿大家愿望成真',
-                'start' => '2026-12-20 00:00', 'end' => '2026-12-27 23:59', 'enabled' => true,
-                'config' => ['ornaments' => ['🎄','⭐','🔔','🎁','❄️','🦌','⛄','🍬']]
-            ],
-            [
                 'id' => 'evt_freegame', 'type' => 'free_games', 'title' => '周末游戏限免',
                 'desc' => '活动期间所有小游戏免费畅玩', 'start' => '2026-12-20 00:00', 'end' => '2026-12-21 23:59', 'enabled' => true,
                 'config' => []
@@ -434,12 +428,22 @@ function chatlite_events_all() {
         write_json('events.json', $defaults);
         return $defaults;
     }
-    return read_json('events.json');
+    $list = read_json('events.json');
+    if (!is_array($list)) $list = [];
+    // 旧版内置圣诞树迁移为文件节日（festivals/christmas.html），这里过滤掉旧内置记录，避免重复/删文件后仍出现
+    return array_values(array_filter($list, function ($ev) {
+        $t = $ev['type'] ?? '';
+        return $t !== 'christmas' && !empty($ev['id']) && ($ev['id'] ?? '') !== 'evt_xmas2026';
+    }));
 }
 function chatlite_event_active($ev) {
     if (empty($ev['enabled'])) return false;
     $now = date('Y-m-d H:i');
-    return $now >= ($ev['start'] ?? '0000-00-00 00:00') && $now <= ($ev['end'] ?? '9999-12-31 23:59');
+    $start = trim((string)($ev['start'] ?? ''));
+    $end = trim((string)($ev['end'] ?? ''));
+    if ($start === '') $start = '0000-00-00 00:00';
+    if ($end === '') $end = '9999-12-31 23:59';
+    return $now >= $start && $now <= $end;
 }
 function chatlite_active_event($type) {
     foreach (chatlite_events_all() as $ev) {
@@ -501,11 +505,64 @@ function chatlite_effective_role($uid = null, $role = null) {
     return $role;
 }
 function chatlite_server_cap($uid = null, $role = null) {
-    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
-    $er = chatlite_effective_role($uid, $role);
-    $base = $er <= ROLE_ADMIN ? 999 : ($er === ROLE_MOD ? 20 : ($er === ROLE_VIP ? 5 : 2));
-    $w = chatlite_econ_wallet($uid);
-    return $base + intval($w['extra_slots'] ?? 0);
+    // ChatLite 注重自由：不再用硬配额限制创建数量，只用金币成本约束（200 金币 / 个）
+    return 999999;
+}
+// ============================================================
+// build v: 文件节日特效（一个节日 = festivals/ 目录里的一个 HTML 文件）
+// ============================================================
+if (!defined('CHATLITE_FESTIVALS_DIR')) define('CHATLITE_FESTIVALS_DIR', __DIR__ . '/festivals');
+function chatlite_festival_parse($path, $with_html = true) {
+    if (!is_file($path)) return null;
+    $size = @filesize($path);
+    if ($size === false || $size > 900000) return null; // 单文件上限约 900KB
+    $raw = @file_get_contents($path);
+    if ($raw === false) return null;
+    $meta = null;
+    if (preg_match('/<!--\s*chatlite-festival\s*(.*?)\s*-->/s', $raw, $m)) {
+        $meta = json_decode(trim($m[1]), true);
+    }
+    if (!is_array($meta)) return null;
+    $file = basename($path);
+    $id = preg_replace('/[^a-zA-Z0-9_\-]/', '', (string)($meta['id'] ?? pathinfo($path, PATHINFO_FILENAME)));
+    if ($id === '') $id = preg_replace('/[^a-zA-Z0-9_\-]/', '', pathinfo($path, PATHINFO_FILENAME));
+    $mode = (string)($meta['mode'] ?? 'home');
+    if (!in_array($mode, ['home', 'global'], true)) $mode = 'home';
+    $out = [
+        'id' => $id,
+        'type' => 'file',
+        'title' => mb_substr((string)($meta['name'] ?? $meta['title'] ?? $id), 0, 40),
+        'desc' => mb_substr((string)($meta['desc'] ?? ''), 0, 120),
+        'start' => (string)($meta['start'] ?? ''),
+        'end' => (string)($meta['end'] ?? ''),
+        'enabled' => !isset($meta['enabled']) || $meta['enabled'] !== false,
+        'mode' => $mode,
+        'wishes' => !empty($meta['wishes']),
+        'ornaments' => (isset($meta['ornaments']) && is_array($meta['ornaments'])) ? array_values(array_slice($meta['ornaments'], 0, 12)) : [],
+        'file' => $file,
+    ];
+    if ($with_html) $out['html'] = $raw;
+    return $out;
+}
+function chatlite_festivals_all($with_html = true) {
+    $dir = CHATLITE_FESTIVALS_DIR;
+    if (!is_dir($dir)) return [];
+    $out = [];
+    foreach ((array)@scandir($dir) as $f) {
+        if (!preg_match('/\.html?$/i', (string)$f)) continue;
+        if ($f === '.' || $f === '..') continue;
+        $ev = chatlite_festival_parse($dir . '/' . $f, $with_html);
+        if ($ev) $out[] = $ev;
+    }
+    usort($out, fn($a, $b) => strcmp($a['start'] ?: '0000', $b['start'] ?: '0000'));
+    return $out;
+}
+function chatlite_festivals_active($with_html = true) {
+    $out = [];
+    foreach (chatlite_festivals_all($with_html) as $ev) {
+        if (chatlite_event_active($ev)) $out[] = $ev;
+    }
+    return $out;
 }
 function chatlite_server_cost($role = null) {
     if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;

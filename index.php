@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220u">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220v">
 </head>
 <body class="page-gradient">
 
@@ -604,7 +604,11 @@ input,textarea,select{font-family:inherit}
 
     <div class="sidebar-tabs">
       <div class="sidebar-tab active" data-pane="rooms" onclick="switchSidePane('rooms',this)">
-        <span>💬 私信</span>
+        <span>💬 群聊</span>
+        <span class="count-pill" id="roomTabCount"><?php echo count($rooms); ?></span>
+      </div>
+      <div class="sidebar-tab" data-pane="friends" onclick="switchSidePane('friends',this)">
+        <span>👤 私信</span>
         <span class="count-pill" id="friendTabCount">0</span>
       </div>
       <div class="sidebar-tab" data-pane="notices" onclick="switchSidePane('notices',this)">
@@ -618,7 +622,7 @@ input,textarea,select{font-family:inherit}
         <div class="channel-cat">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>群聊</span>
+            <span>我的群聊</span>
             <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
           </button>
           <button type="button" onclick="openCreateRoomModal()" title="新建群聊">＋</button>
@@ -649,6 +653,15 @@ input,textarea,select{font-family:inherit}
         </div>
       </div>
 
+      <div class="side-tools">
+        <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
+        <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
+        <button type="button" onclick="switchRoom('lobby')"><span>🏠</span>回到大厅</button>
+        <button type="button" onclick="sidebarOpenRoomSettings()"><span>⚙️</span>房间设置</button>
+      </div>
+    </div>
+
+    <div class="sidebar-pane" id="pane-friends">
       <div class="side-section" id="friendsSection">
         <div class="channel-cat">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('friends')">
@@ -662,22 +675,22 @@ input,textarea,select{font-family:inherit}
           <div class="side-empty">正在加载好友…</div>
         </div>
       </div>
-
-      <div class="side-tools">
-        <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
-        <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
-        <button type="button" onclick="switchRoom('lobby')"><span>🏠</span>回到大厅</button>
-        <button type="button" onclick="sidebarOpenRoomSettings()"><span>⚙️</span>房间设置</button>
-      </div>
     </div>
 
     <div class="sidebar-pane" id="pane-notices">
-      <div style="padding:8px 12px;display:flex;gap:6px;border-bottom:1px solid var(--border)">
-        <button class="btn-sm primary" style="flex:1" onclick="requestNotificationPermission()">🔔 开启桌面通知</button>
+      <div class="notices-toolbar">
+        <button class="btn-sm primary" onclick="requestNotificationPermission()">🔔 桌面通知</button>
+        <button class="btn-sm" onclick="clearAllNotices()" title="清空所有通知">🧹 清空</button>
       </div>
       <div class="room-list" id="sideNoticeList">
         <div class="empty-hint" style="padding:30px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>
       </div>
+    </div>
+
+    <!-- 首页下半区：节日特效 + 烟火气（只在主页显示，进服务器/聊天时自动隐藏） -->
+    <div class="home-bottom" id="homeBottom">
+      <div id="homeSeasonSlot" class="home-season-slot"></div>
+      <div id="homeVibe" class="home-vibe"></div>
     </div>
 
     <div class="sidebar-footer">
@@ -1609,12 +1622,12 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220u"></script>
-<script src="assets/js/social.js?v=20261220u"></script>
-<script src="assets/js/server-workspace.js?v=20261220u"></script>
-<script src="assets/js/discord.js?v=20261220u"></script>
-<script src="assets/js/sidebar.js?v=20261220u"></script>
-<script src="assets/js/season.js?v=20261220t"></script>
+<script src="assets/js/chat.js?v=20261220v"></script>
+<script src="assets/js/social.js?v=20261220v"></script>
+<script src="assets/js/server-workspace.js?v=20261220v"></script>
+<script src="assets/js/discord.js?v=20261220v"></script>
+<script src="assets/js/sidebar.js?v=20261220v"></script>
+<script src="assets/js/season.js?v=20261220v2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

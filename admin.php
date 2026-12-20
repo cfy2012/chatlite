@@ -99,6 +99,46 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
 .event-admin-head span{font-size:11px;color:var(--text-secondary);background:var(--bg-hover);padding:2px 8px;border-radius:999px}
 .event-admin-row input[type=text],.event-admin-row input[type=number],.form-inline select,.form-inline input{padding:7px 9px;border-radius:9px;border:1px solid var(--border);font-size:12.5px;background:var(--bg);color:var(--text-primary)}
 .tiny-empty{text-align:center;font-size:12px;color:var(--text-secondary);padding:12px}
+/* build v 存储管理 */
+.st-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:14px}
+.st-totals > div{background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:14px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.st-totals b{font-size:16px;color:var(--text-primary);line-height:1.2;word-break:break-all}
+.st-totals span{font-size:11px;color:var(--text-secondary)}
+.st-root-card{background:rgba(255,255,255,.04);border:1px solid var(--border);border-radius:18px;padding:14px;margin-bottom:14px}
+.st-root-head{display:flex;align-items:center;gap:10px;padding-bottom:10px;border-bottom:1px dashed var(--border);margin-bottom:10px}
+.st-root-head b{display:block;font-size:15px;color:var(--text-primary)}
+.st-root-head i{font-style:normal;font-size:11.5px;color:var(--text-secondary)}
+.st-root-sec{margin-bottom:14px}
+.st-root-sec:last-child{margin-bottom:0}
+.st-sec-title{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--text-primary);margin-bottom:8px}
+.st-sec-title em{font-style:normal;font-size:11px;font-weight:600;color:var(--text-secondary);background:rgba(255,255,255,.08);border-radius:99px;padding:1px 7px}
+.st-ico{width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);font-size:14px;flex-shrink:0}
+.st-ico.big{width:38px;height:38px;border-radius:12px;font-size:20px}
+.st-room{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:rgba(255,255,255,.045);border:1px solid var(--border);border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.st-room-main{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+.st-room-info{min-width:0}
+.st-room-info b{display:block;font-size:12.5px;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(58vw,520px)}
+.st-room-info i{display:block;font-style:normal;font-size:11px;color:var(--text-secondary);margin-top:2px;line-height:1.4;word-break:break-word}
+.st-tag{font-style:normal;font-size:10px;font-weight:600;color:#93c5fd;background:rgba(96,165,250,.14);border-radius:6px;padding:1px 6px;margin-left:4px}
+.st-ops{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+.st-server{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.st-server summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.st-server summary::-webkit-details-marker{display:none}
+.st-srv-name{min-width:0}
+.st-srv-name b{display:block;font-size:13px;color:var(--text-primary)}
+.st-srv-name i{display:block;font-style:normal;font-size:11px;color:var(--text-secondary);line-height:1.5;word-break:break-word}
+.st-channels{margin-top:8px;padding-left:6px;border-left:2px solid rgba(99,102,241,.35)}
+.st-com{background:rgba(255,255,255,.035);border:1px solid var(--border);border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.st-com summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
+.st-com summary::-webkit-details-marker{display:none}
+.st-com-body{margin-top:8px;padding-left:8px;border-left:2px solid rgba(251,191,36,.35)}
+.st-empty{font-size:11.5px;color:var(--text-secondary);padding:6px 8px;opacity:.8}
+.st-badge{font-size:11px;font-weight:600;color:var(--text-secondary);background:rgba(255,255,255,.07);border-radius:99px;padding:2px 8px;flex-shrink:0}
+.st-badge.on{color:#86efac;background:rgba(34,197,94,.14)}
+.st-files{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.st-file{font-size:11.5px;color:var(--text-secondary);background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:99px;padding:4px 10px}
+.st-file b{color:var(--text-primary);font-weight:600}
+@media (max-width:640px){.st-room-info b{max-width:70vw}.st-ops{width:100%}.st-ops .btn-sm{flex:1;justify-content:center}}
 </style>
 </head>
 <body class="page-gradient">
@@ -129,6 +169,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <button class="tab-btn" onclick="switchTab('rooms', this)">🏠 房间管理</button>
     <button class="tab-btn" onclick="switchTab('logs', this)">📋 登录日志</button>
     <button class="tab-btn" onclick="switchTab('economy', this)">🪙 金币 / 活动</button>
+    <button class="tab-btn" onclick="switchTab('storage', this)">💾 存储管理</button>
     <button class="tab-btn" onclick="switchTab('tools', this)">🔧 系统工具</button>
     <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ 关于系统</button>
   </div>
@@ -208,14 +249,41 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       </div>
       <div id="grantResult" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px"></div>
       <table class="admin-table">
-        <thead><tr><th>用户</th><th>编码</th><th>角色</th><th>金币</th><th>连续签到</th><th>额外槽位</th></tr></thead>
+        <thead><tr><th>用户</th><th>编码</th><th>角色</th><th>金币</th><th>连续签到</th><th>VIP 至</th></tr></thead>
         <tbody id="econTableBody"><tr><td colspan="6" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
       </table>
     </div>
     <div class="panel-card">
-      <h3>🎄 节日活动配置</h3>
-      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px">活动按开始/结束时间自动生效，不需要重新上传部署。圣诞活动会在所有用户主页立起圣诞许愿树并飘雪；游戏限免活动期间所有小游戏免费。</p>
+      <h3>🎪 文件节日特效（一个节日 = 一个 HTML 文件）</h3>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px;line-height:1.7">
+        把写好的节日 HTML 文件放进服务器的 <code>festivals/</code> 目录，或在下面直接上传：<b>文件在 → 到时间自动出现特效；删掉文件 → 自动恢复普通</b>，不用改代码、不用重新部署。<br>
+        文件头部写一段 <code>&lt;!-- chatlite-festival { ... } --&gt;</code> 元数据（格式见 <code>festivals/README.md</code> 和自带的 <code>christmas.html</code>）。首页圣诞树就是 <code>festivals/christmas.html</code>。
+      </p>
+      <div class="form-inline" style="flex-wrap:wrap;margin-bottom:12px">
+        <input type="file" id="festivalUploadInput" accept=".html,.htm,text/html" style="font-size:12px;flex:1;min-width:200px">
+        <button class="btn-sm primary" onclick="adminUploadFestival()">⬆️ 上传节日文件</button>
+        <span id="festivalUploadMsg" style="font-size:12px;color:var(--text-secondary)"></span>
+      </div>
+      <div id="festivalAdminList"><div class="tiny-empty">加载中...</div></div>
+    </div>
+    <div class="panel-card">
+      <h3>🎮 内置活动时间（游戏限免等）</h3>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px">按开始/结束时间自动生效，不需要重新部署；游戏限免活动期间所有小游戏免费。</p>
       <div id="eventsAdminList"><div class="tiny-empty">加载中...</div></div>
+    </div>
+  </div>
+
+  <!-- 存储管理 -->
+  <div class="tab-content" id="tab-storage">
+    <div class="panel-card">
+      <div class="panel-head">
+        <h3>💾 服务器存储分级管理</h3>
+        <button class="btn-sm primary" onclick="loadStorageAdmin()">⟳ 刷新</button>
+      </div>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 14px;line-height:1.7">
+        层级：<b>ChatLite 主服务器（含系统大厅）</b> → <b>用户社区 / 直接用户服务器</b> → <b>服务器频道（群聊）</b> / <b>主服务器下的用户群聊</b>。每个服务器可以建多个频道；可以按房间清理消息或删除普通群聊。
+      </p>
+      <div id="storageRoot"><div class="tiny-empty">加载中...</div></div>
     </div>
   </div>
 
@@ -264,7 +332,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220u
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220v
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -342,7 +410,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.20 build u</b> · 服务器与群聊彻底分开：左侧图标栏只放服务器，进入服务器后侧栏切换为频道列表，普通群聊/好友私信回到主页侧栏；AI 机器人新增 OpenClaw Gateway 一键预设</li>
+        <li><b>v2026.12.20 build v</b> · 首页大圣诞树移入侧栏空白区（放节日文件即生效、删文件即恢复）；通知可单条删除/一键清空；侧栏恢复干净的三分页（群聊/私信/通知）+ 首页烟火气卡片；取消服务器创建数量限制（仅金币约束）；后台新增存储分级管理（主服务器→社区/服务器→频道/群聊→用户群聊）与节日文件上传/删除</li>
+<li><b>v2026.12.20 build u</b> · 服务器与群聊彻底分开：左侧图标栏只放服务器，进入服务器后侧栏切换为频道列表，普通群聊/好友私信回到主页侧栏；AI 机器人新增 OpenClaw Gateway 一键预设</li>
 <li><b>v2026.12.20 build t</b> · 平台化大版本：主页改为全站服务器广场 + 社区→服务器→频道层级；新增金币经济（注册100、每日签到10~30、任务、商店、建服200、游戏10/次、节假日限免）与后台金币发放；新增节日活动配置（圣诞许愿树自动上线、全站飘雪、树上挂祝福，无需重新部署）；新增小程序平台（iframe 沙箱 + SDK 金币桥接）；服务器可接 OpenAI 兼容 AI 机器人</li>
 <li><b>v2026.12.20 build r</b> · 「我」页面替换为 Discord 式服务器中心（个人横幅/统计/快捷入口/我的服务器/主题与设置），旧「我」入口自动落到服务器中心；桌面端视图层保留左侧好友·私信栏，点左栏好友直接进私聊；六套主题各配一枚同色系小鸟图标（rail/顶栏/登录/后台同步切换）；全站视觉升级（主题渐变背景、玻璃顶栏、卡片高光、渐变按钮、聚焦光晕、细腻滚动条）</li>
 <li><b>v2026.12.20 build q</b> · 管理后台「最近登录日志」条数可调（10/20/30/40/50，默认 10，本机记住选择）；用户/日志表格长邮箱与编码自动换行、卡片内横向滚动，修复文字露到卡片外；后台表格字段统一转义</li>
@@ -396,8 +465,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220u"></script>
-<script src="assets/js/pwa.js?v=20261220u"></script>
+<script src="assets/js/admin.js?v=20261220v"></script>
+<script src="assets/js/pwa.js?v=20261220v"></script>
 <script>
 (function(){
   try {

@@ -1191,7 +1191,7 @@
     const set = (id, v) => { const el = $v(id); if (el) el.textContent = String(v); };
     set('srvCoinCount', w.coins);
     set('srvRolePill', w.role_name + (w.vip_active ? ' · VIP生效中' : ''));
-    set('srvQuotaLine', '服务器 ' + w.owned_servers + '/' + w.server_cap + ' · 新建 ' + (w.server_cost ? w.server_cost + ' 金币' : '免费'));
+    set('srvQuotaLine', '不限数量 · 新建 ' + (w.server_cost ? w.server_cost + ' 金币' : '免费'));
     set('srvStatOwned', w.owned_servers);
   }
   async function loadMyServers() {
@@ -1226,7 +1226,7 @@
     if (typeof window.backToRoomList === 'function' && window.innerWidth <= 880) { try { window.backToRoomList(); } catch (e) {} }
     const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
     if (roomsTab && typeof window.switchSidePane === 'function') window.switchSidePane('rooms', roomsTab);
-    if (window.innerWidth <= 880) toastS('在左侧「好友 · 私信」里点好友即可发消息');
+    if (window.innerWidth <= 880) toastS('在左侧「私信」标签里点好友即可发消息');
   }
   // ---------- 金币：签到 / 任务 / 商店 / 账单 ----------
   async function doDailyCheckin() {
@@ -1258,7 +1258,7 @@
       <div id="tasksSheetRoot">
         <div class="econ-wallet-card">
           <div><span>当前金币</span><b>🪙 ${w.coins}</b></div>
-          <div class="econ-wallet-sub">${escS(w.role_name)} · 服务器 ${w.owned_servers}/${w.server_cap} · 已赚 ${w.earned} / 已花 ${w.spent}</div>
+          <div class="econ-wallet-sub">${escS(w.role_name)} · 拥有 ${w.owned_servers} 个服务器（数量不限）· 已赚 ${w.earned} / 已花 ${w.spent}</div>
           <button class="vh-btn primary econ-checkin-btn" onclick="doDailyCheckin()" ${w.checked_in_today ? 'disabled' : ''}>${w.checked_in_today ? '✅ 今日已签到（连续 ' + w.streak + ' 天）' : '📅 立即签到 +' + w.next_checkin_reward + ' 金币'}</button>
         </div>
         <div class="section-label" style="margin-top:14px">每日任务</div>
@@ -1574,7 +1574,7 @@
     const comSelect = manageableComs.length ? `<select class="srv-input" id="srvNewCommunity"><option value="">不归属社区</option>${manageableComs.map(c => `<option value="${escS(c.id)}">🏛️ ${escS(c.name)}</option>`).join('')}</select>` : '';
     const createBox = srvState.showCreate ? `
       <div class="srv-card srv-form">
-        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 金币' : '管理员免费'} · 名额 ${w.owned_servers}/${w.server_cap}</span>` : ''}</div>
+        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 金币' : '管理员免费'} · 数量不限，自由创建</span>` : ''}</div>
         <input class="srv-input" id="srvNewName" maxlength="30" placeholder="服务器名称（必填）">
         <input class="srv-input" id="srvNewDesc" maxlength="120" placeholder="简介（可选）">
         <input class="srv-input" id="srvNewChan" maxlength="20" placeholder="第一个频道名（默认：大厅）">

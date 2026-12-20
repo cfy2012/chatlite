@@ -24,6 +24,9 @@ switch ($action) {
     case 'logs':         logs(); break;
     case 'economy_list': economy_list(); break;
     case 'economy_grant': economy_grant(); break;
+    case 'storage_tree': storage_tree(); break;
+    case 'storage_clear_room': storage_clear_room(); break;
+    case 'storage_delete_room': storage_delete_room(); break;
     default:             echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -367,4 +370,204 @@ function import_data() {
     write_json('messages.json', $data['messages']);
     write_json('login_log.json', $data['login_log']);
     echo json_encode(['success' => true, 'message' => '导入成功，请重新登录以刷新会话']);
+}
+
+// ============================================================
+// build v: 服务器存储分级管理
+// 主服务器（含系统大厅） => 用户社区 / 直接用户服务器 => 服务器频道（群聊） / 主服务器下用户群聊
+// ============================================================
+function storage_fmt_bytes($b) {
+    $b = intval($b);
+    if ($b < 1024) return $b . ' B';
+    if ($b < 1048576) return round($b / 1024, 1) . ' KB';
+    return round($b / 1048576, 2) . ' MB';
+}
+function storage_room_node($r, $stats) {
+    $id = (string)($r['id'] ?? '');
+    $st = $stats[$id] ?? ['count' => 0, 'bytes' => 0, 'last_ts' => 0, 'last_time' => ''];
+    return [
+        'id' => $id,
+        'name' => (string)($r['name'] ?? $id),
+        'owner_id' => (string)($r['owner_id'] ?? ''),
+        'owner_name' => (string)($r['owner_name'] ?? ''),
+        'locked' => !empty($r['password']),
+        'is_lobby' => $id === 'lobby',
+        'server_id' => (string)($r['server_id'] ?? ''),
+        'created_at' => (string)($r['created_at'] ?? ''),
+        'msg_count' => intval($st['count']),
+        'bytes' => intval($st['bytes']),
+        'bytes_fmt' => storage_fmt_bytes($st['bytes']),
+        'last_time' => (string)$st['last_time'],
+        'last_ts' => intval($st['last_ts']),
+    ];
+}
+function storage_tree() {
+    $rooms = read_json('rooms.json');
+    if (!is_array($rooms)) $rooms = [];
+    $messages = read_json('messages.json');
+    if (!is_array($messages)) $messages = [];
+    $servers = chatlite_servers();
+    $coms = read_json('communities.json');
+    if (!is_array($coms)) $coms = [];
+
+    // 按房间统计消息数 / 估算占用字节 / 最后消息时间
+    $stats = [];
+    foreach ($messages as $m) {
+        $rid = (string)($m['room'] ?? '');
+        if ($rid === '') continue;
+        if (!isset($stats[$rid])) $stats[$rid] = ['count' => 0, 'bytes' => 0, 'last_ts' => 0, 'last_time' => ''];
+        $stats[$rid]['count']++;
+        $stats[$rid]['bytes'] += strlen(json_encode($m, JSON_UNESCAPED_UNICODE));
+        $ts = intval($m['timestamp'] ?? 0);
+        if ($ts >= $stats[$rid]['last_ts']) {
+            $stats[$rid]['last_ts'] = $ts;
+            $stats[$rid]['last_time'] = (string)($m['time'] ?? ($ts ? date('Y-m-d H:i:s', $ts) : ''));
+        }
+    }
+
+    $lobby = null;
+    $directRooms = [];
+    $channelsByServer = [];
+    foreach ($rooms as $r) {
+        $rid = (string)($r['id'] ?? '');
+        if ($rid === '') continue;
+        if ($rid === 'lobby') { $lobby = storage_room_node($r, $stats); continue; }
+        $sid = (string)($r['server_id'] ?? '');
+        $node = storage_room_node($r, $stats);
+        if ($sid !== '') $channelsByServer[$sid][] = $node;
+        else $directRooms[] = $node;
+    }
+
+    $serverNodes = [];
+    foreach ($servers as $s) {
+        $sid = (string)($s['id'] ?? '');
+        if ($sid === '') continue;
+        $chans = $channelsByServer[$sid] ?? [];
+        $mc = 0; $mb = 0;
+        foreach ($chans as $c) { $mc += $c['msg_count']; $mb += $c['bytes']; }
+        $serverNodes[$sid] = [
+            'id' => $sid,
+            'name' => (string)($s['name'] ?? $sid),
+            'desc' => (string)($s['desc'] ?? ''),
+            'owner_id' => (string)($s['owner_id'] ?? ''),
+            'owner_name' => (string)($s['owner_name'] ?? ''),
+            'community_id' => (string)($s['community_id'] ?? ''),
+            'community_name' => (string)($s['community_name'] ?? ''),
+            'member_count' => count($s['members'] ?? []),
+            'created_at' => (string)($s['created_at'] ?? ''),
+            'channels' => $chans,
+            'channel_count' => count($chans),
+            'msg_count' => $mc,
+            'bytes' => $mb,
+            'bytes_fmt' => storage_fmt_bytes($mb),
+        ];
+    }
+
+    // 社区 => 服务器 => 频道
+    $communities = [];
+    $usedServers = [];
+    foreach ($coms as $c) {
+        $cid = (string)($c['id'] ?? '');
+        if ($cid === '') continue;
+        $svs = [];
+        $mc = 0; $mb = 0;
+        foreach ($serverNodes as $sid => $sn) {
+            if ($sn['community_id'] === $cid) { $svs[] = $sn; $usedServers[$sid] = true; $mc += $sn['msg_count']; $mb += $sn['bytes']; }
+        }
+        $communities[] = [
+            'id' => $cid, 'name' => (string)($c['name'] ?? ''), 'desc' => (string)($c['desc'] ?? ''),
+            'owner_name' => (string)($c['owner_name'] ?? ''), 'servers' => $svs,
+            'server_count' => count($svs), 'msg_count' => $mc, 'bytes' => $mb, 'bytes_fmt' => storage_fmt_bytes($mb),
+        ];
+    }
+    // 不属于任何社区（或社区已不存在）的用户服务器，直接挂在主服务器下
+    $directServers = [];
+    foreach ($serverNodes as $sid => $sn) {
+        if (!empty($usedServers[$sid])) continue;
+        $sn['community_id'] = '';
+        $sn['community_name'] = '';
+        $directServers[] = $sn;
+    }
+
+    $totRooms = 0; $totMsgs = 0; $totBytes = 0;
+    $sumRooms = function ($list) use (&$totRooms, &$totMsgs, &$totBytes) {
+        foreach ($list as $r) { $totRooms++; $totMsgs += $r['msg_count']; $totBytes += $r['bytes']; }
+    };
+    if ($lobby) $sumRooms([$lobby]);
+    $sumRooms($directRooms);
+    $sumSrv = function ($list) use (&$totRooms, &$totMsgs, &$totBytes, $sumRooms) {
+        foreach ($list as $s) $sumRooms($s['channels']);
+    };
+    $sumSrv($directServers);
+    foreach ($communities as $c) $sumSrv($c['servers']);
+
+    $files = [];
+    foreach (['messages.json', 'rooms.json', 'servers.json', 'communities.json', 'notifications.json', 'notices.json', 'economy.json'] as $f) {
+        $p = DATA_DIR . '/' . $f;
+        $files[] = ['name' => $f, 'exists' => is_file($p), 'bytes' => is_file($p) ? filesize($p) : 0, 'bytes_fmt' => storage_fmt_bytes(is_file($p) ? filesize($p) : 0)];
+    }
+
+    echo json_encode([
+        'root' => [
+            'name' => 'ChatLite 主服务器',
+            'lobby' => $lobby,
+            'direct_communities' => $communities,
+            'direct_servers' => $directServers,
+            'direct_rooms' => $directRooms,
+        ],
+        'totals' => [
+            'communities' => count($communities),
+            'servers' => count($serverNodes),
+            'rooms' => $totRooms,
+            'messages' => $totMsgs,
+            'bytes' => $totBytes,
+            'bytes_fmt' => storage_fmt_bytes($totBytes),
+            'message_bytes_file' => is_file(DATA_DIR . '/messages.json') ? filesize(DATA_DIR . '/messages.json') : 0,
+            'message_bytes_file_fmt' => storage_fmt_bytes(is_file(DATA_DIR . '/messages.json') ? filesize(DATA_DIR . '/messages.json') : 0),
+        ],
+        'files' => $files,
+        'server_time' => time(),
+    ], JSON_UNESCAPED_UNICODE);
+}
+function storage_cleanup_room_files($roomId) {
+    $msgs = read_json('messages.json');
+    $msgs = array_values(array_filter($msgs, fn($m) => ($m['room'] ?? '') !== $roomId));
+    write_json('messages.json', $msgs);
+    $notices = read_json('notices.json');
+    $notices = array_values(array_filter($notices, fn($n) => ($n['room_id'] ?? '') !== $roomId));
+    write_json('notices.json', $notices);
+    foreach (['reads.json', 'mutes.json', 'typing.json'] as $f) {
+        $d = read_json($f);
+        if (is_array($d) && isset($d[$roomId])) { unset($d[$roomId]); write_json($f, $d); }
+    }
+}
+function storage_clear_room() {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) $input = $_POST;
+    $rid = trim((string)($input['room'] ?? ''));
+    if ($rid === '') { echo json_encode(['error' => '缺少房间 ID']); return; }
+    $rooms = read_json('rooms.json');
+    $found = false;
+    foreach ($rooms as $r) if (($r['id'] ?? '') === $rid) { $found = true; break; }
+    if (!$found) { echo json_encode(['error' => '房间不存在']); return; }
+    $msgs = read_json('messages.json');
+    $before = count($msgs);
+    $msgs = array_values(array_filter($msgs, fn($m) => ($m['room'] ?? '') !== $rid));
+    write_json('messages.json', $msgs);
+    echo json_encode(['success' => true, 'removed' => $before - count($msgs)], JSON_UNESCAPED_UNICODE);
+}
+function storage_delete_room() {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) $input = $_POST;
+    $rid = trim((string)($input['room'] ?? ''));
+    if ($rid === '' || $rid === 'lobby') { echo json_encode(['error' => '系统大厅不能删除']); return; }
+    $rooms = read_json('rooms.json');
+    $target = null;
+    foreach ($rooms as $r) if (($r['id'] ?? '') === $rid) { $target = $r; break; }
+    if (!$target) { echo json_encode(['error' => '房间不存在']); return; }
+    if (!empty($target['server_id'])) { echo json_encode(['error' => '服务器频道请在服务器管理里删除，或直接解散整个服务器']); return; }
+    $keep = array_values(array_filter($rooms, fn($r) => ($r['id'] ?? '') !== $rid));
+    write_json('rooms.json', $keep);
+    storage_cleanup_room_files($rid);
+    echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
 }

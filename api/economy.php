@@ -42,8 +42,7 @@ function econ_tasks_state($uid, $wallet) {
 }
 function econ_shop_items() {
     return [
-        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：最多 5 个服务器、专属徽章', 'price' => 300, 'icon' => '👑'],
-        ['id' => 'slot1', 'name' => '额外服务器槽位 +1', 'desc' => '永久增加 1 个可创建的服务器数量', 'price' => 120, 'icon' => '🧩'],
+        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：专属徽章、商店折扣，建服不限数量', 'price' => 300, 'icon' => '👑'],
         ['id' => 'frame_xmas', 'name' => '圣诞限定装扮', 'desc' => '解锁圣诞树主页装扮标识', 'price' => 80, 'icon' => '🎄'],
     ];
 }
@@ -75,7 +74,8 @@ function econ_wallet_view($uid, $role) {
         'spent' => intval($w['spent']),
         'effective_role' => $er,
         'role_name' => $roleNames[$er] ?? '普通用户',
-        'server_cap' => chatlite_server_cap($uid, $role),
+        'server_cap' => 0,
+        'server_unlimited' => true,
         'owned_servers' => econ_count_owned_servers($uid),
         'server_cost' => chatlite_server_cost($role),
         'tasks' => econ_tasks_state($uid, $w),

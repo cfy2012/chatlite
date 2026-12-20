@@ -104,16 +104,7 @@ switch ($action) {
         if ($chan === '') $chan = '大厅';
         if (mb_strlen($chan) > 20) srv_err('频道名不能超过 20 字');
         $servers = chatlite_servers();
-        if (count($servers) >= 200) srv_err('服务器数量已达上限');
-        // 角色配额：普通用户 2 个 / VIP 5 个 / 版主 20 个 / 管理员不限（可用金币买额外槽位）
-        $owned = 0;
-        foreach ($servers as $s) if (($s['owner_id'] ?? '') === $me) $owned++;
-        $cap = chatlite_server_cap($me, $role);
-        if ($owned >= $cap) {
-            http_response_code(403);
-            echo json_encode(['error' => '你的服务器名额已满（' . $owned . '/' . $cap . '）：升级 VIP、在商店购买额外槽位或删除不用的服务器', 'code' => 'quota', 'owned' => $owned, 'cap' => $cap], JSON_UNESCAPED_UNICODE);
-            exit;
-        }
+        // ChatLite 注重自由：不限创建数量、不设平台硬上限，只用金币成本约束（管理员免费）
         // 金币费用（普通 / VIP / 版主 200 金币，管理员免费）
         $cost = chatlite_server_cost($role);
         if ($cost > 0) {

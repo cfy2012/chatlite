@@ -108,6 +108,68 @@
     }
     const rc = document.getElementById('roomCatCount');
     if (rc) rc.textContent = rooms.length;
+    const rt = document.getElementById('roomTabCount');
+    if (rt) rt.textContent = rooms.length;
+  }
+
+  /* ---------- 首页烟火气卡片 ---------- */
+  const SB_QUOTES = [
+    '外面也许很冷，但这里有盏灯一直亮着。',
+    '把今天过完就很棒了，剩下的明天再说。',
+    '有人在认真生活，也有人在等你回一句消息。',
+    '慢慢来，比较快；常来坐坐，就很好。',
+    '日子是具体的：一杯热水，一句晚安，一个群聊。',
+    '愿你说的话有人接，愿你发的消息有人回。',
+    '不必每天都闪闪发光，偶尔发发呆也很好。',
+    '热闹是大家的，这里也可以是你的。'
+  ];
+  function sbRenderVibe() {
+    const box = document.getElementById('homeVibe');
+    if (!box) return;
+    const now = new Date();
+    const h = now.getHours();
+    let greet = '晚上好', gIcon = '🌙', sub = '今天也辛苦啦，回来就好。';
+    if (h < 5) { greet = '夜深了'; gIcon = '🌌'; sub = '还没睡吗？聊两句就去休息吧。'; }
+    else if (h < 9) { greet = '早上好'; gIcon = '🌅'; sub = '新的一天，从一句早安开始。'; }
+    else if (h < 12) { greet = '上午好'; gIcon = '☀️'; sub = '喝口水，慢慢忙，这里一直开着。'; }
+    else if (h < 14) { greet = '中午好'; gIcon = '🍵'; sub = '记得好好吃饭，别光顾着聊天。'; }
+    else if (h < 18) { greet = '下午好'; gIcon = '🌤️'; sub = '犯困的话，来大厅听点热闹的。'; }
+    else if (h < 23) { greet = '晚上好'; gIcon = '🌆'; sub = '今天也辛苦啦，回来就好。'; }
+    const uname = (typeof USER !== 'undefined' && USER && USER.name) ? USER.name : '朋友';
+    const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+    const dayIdx = Math.floor(now.getTime() / 86400000) % SB_QUOTES.length;
+    const online = parseInt(sbData.online_count || 0, 10);
+    const rooms = (sbData.rooms || []).filter(r => !r.server_id);
+    const recent = rooms.filter(r => r.last && r.last.timestamp).sort((a, b) => (b.last.timestamp || 0) - (a.last.timestamp || 0)).slice(0, 2);
+    const recentHtml = recent.length ? recent.map(r => {
+      const l = r.last;
+      const safeId = String(r.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+      const t = sbTime(l.timestamp || 0);
+      return `<button type="button" class="vibe-msg" onclick="switchRoom('${safeId}')">
+        <span class="vibe-msg-av">${sbEsc((r.name || '群').charAt(0))}</span>
+        <span class="vibe-msg-body"><b>${sbEsc(r.name || '群聊')}</b><i>${sbEsc(l.name ? l.name + '：' : '')}${sbEsc(l.preview || '')}</i></span>
+        <em>${sbEsc(t)}</em>
+      </button>`;
+    }).join('') : '<div class="vibe-empty">大厅现在静悄悄的，来发第一句吧 ☕</div>';
+    box.innerHTML = `
+      <div class="vibe-card">
+        <div class="vibe-greet">
+          <span class="vibe-emoji">${gIcon}</span>
+          <div><b>${greet}，${sbEsc(uname)}</b><i>${sub}</i></div>
+        </div>
+        <div class="vibe-quote">“${SB_QUOTES[dayIdx]}”</div>
+        <div class="vibe-stats">
+          <span><b>${online}</b> 人在线</span><i>·</i>
+          <span><b>${rooms.length}</b> 个群聊</span><i>·</i>
+          <span>${now.getMonth() + 1}月${now.getDate()}日 周${wd}</span>
+        </div>
+        <div class="vibe-recent-title">🫖 刚刚的动静</div>
+        <div class="vibe-recent">${recentHtml}</div>
+        <div class="vibe-actions">
+          <button type="button" onclick="openAppView('servers')">🖥️ 逛逛服务器</button>
+          <button type="button" onclick="switchRoom('lobby')">💬 去大厅坐坐</button>
+        </div>
+      </div>`;
   }
 
   /* ---------- 好友 · 私信 ---------- */
@@ -288,9 +350,11 @@
     sbRenderOverview();
     sbRenderRooms();
     sbRenderFriends();
+    sbRenderVibe();
     sbApplyCats();
     sbApplySearch();
   }
+  window.sbRenderVibe = sbRenderVibe;
   async function sbRefresh(manual) {
     if (sbLoading) return;
     sbLoading = true;

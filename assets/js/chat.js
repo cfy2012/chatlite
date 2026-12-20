@@ -400,16 +400,42 @@ async function renderSideNotices() {
     const typeIcon = { login: '🔐', message: '💬', system: '⚙️', friend: '👥', invite: '📨', moment: '🖼️', call: '📞' }[n.type] || '🔔';
     const clickable = n._srv !== undefined ? (`onclick="openServerNotice(${n._srv})"`) : (n.action ? `onclick="openLocalNotice(${n._loc})"` : '');
     const act = n.action && n.action.label ? `<span class="notice-act">${esc(n.action.label)} ›</span>` : '';
+    const delCall = n._srv !== undefined ? `deleteServerNotice(${n._srv})` : `deleteLocalNotice(${n._loc})`;
     return `<div class="room-item notice-item${n.read ? '' : ' unread'}" style="cursor:${clickable ? 'pointer' : 'default'};flex-direction:column;align-items:flex-start;gap:4px;padding:10px 12px" ${clickable}>
       <div style="display:flex;align-items:center;gap:6px;width:100%">
         <span style="font-size:14px">${typeIcon}</span>
-        <b style="font-size:13px;flex:1">${esc(n.title)}</b>
-        <span style="font-size:10.5px;color:var(--text-secondary)">${timeStr}</span>
+        <b style="font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(n.title)}</b>
+        <span style="font-size:10.5px;color:var(--text-secondary);flex-shrink:0">${timeStr}</span>
+        <button type="button" class="notice-del" title="删除这条通知" onclick="event.stopPropagation();${delCall}">✕</button>
       </div>
-      <div style="font-size:12px;color:var(--text-secondary);line-height:1.5;width:100%">${esc(n.content)}</div>
+      <div style="font-size:12px;color:var(--text-secondary);line-height:1.5;width:100%;padding-right:18px">${esc(n.content)}</div>
       ${act}
     </div>`;
   }).join('');
+}
+async function deleteServerNotice(idx) {
+  const n = serverNotices[idx];
+  if (!n) return;
+  serverNotices.splice(idx, 1);
+  renderSideNotices();
+  try {
+    await fetch('api/notices.php?action=delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: n.id }) });
+  } catch (e) {}
+  renderSideNotices();
+}
+function deleteLocalNotice(idx) {
+  const arr = localNotices();
+  if (idx < 0 || idx >= arr.length) return;
+  arr.splice(idx, 1);
+  saveLocalNotices(arr);
+  renderSideNotices();
+}
+async function clearAllNotices() {
+  if (!confirm('清空所有通知？此操作不可撤销')) return;
+  try { localStorage.removeItem(NOTICE_KEY); } catch (e) {}
+  try { await fetch('api/notices.php?action=clear', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }); } catch (e) {}
+  serverNotices = [];
+  renderSideNotices();
 }
 async function markNoticesRead() {
   const local = localNotices();

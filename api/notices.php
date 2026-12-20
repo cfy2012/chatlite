@@ -16,6 +16,8 @@ switch ($action) {
     case 'list':             notices_list(); break;
     case 'read':             notices_read(); break;
     case 'read_all':         notices_read_all(); break;
+    case 'delete':           notices_delete(); break;
+    case 'clear':            notices_clear(); break;
     case 'send_room_invite': send_room_invite(); break;
     default:                 echo json_encode(['error' => '未知操作']); break;
 }
@@ -26,6 +28,7 @@ function notices_visible($list, $me) {
     foreach ($list as $n) {
         $to = $n['to'] ?? '';
         if ($to !== '' && $to !== $me) continue;
+        if (in_array($me, $n['deleted_by'] ?? [], true)) continue; // 本人删除过的不再出现
         if ($now - (int)($n['ts'] ?? 0) > 14 * 86400) continue; // 只保留 14 天
         $n['read'] = in_array($me, $n['read_by'] ?? [], true);
         $out[] = $n;
@@ -99,6 +102,78 @@ function notices_read_all() {
     }
     unset($n);
     write_json('notifications.json', $list);
+    echo json_encode(['success' => true]);
+}
+
+function notices_delete() {
+    $me = $_SESSION['user']['id'];
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) $input = $_POST;
+    $id = trim((string)($input['id'] ?? ''));
+    if ($id === '') { echo json_encode(['error' => '缺少 id']); return; }
+    // 好友申请通知：删除 = 忽略这条申请（不再提醒）
+    if (strpos($id, 'fr_') === 0) {
+        $rid = substr($id, 3);
+        $reqs = read_json('friend_req.json');
+        if (!is_array($reqs)) $reqs = [];
+        $changed = false;
+        foreach ($reqs as &$r) {
+            if (($r['id'] ?? '') === $rid && ($r['to'] ?? '') === $me && ($r['status'] ?? '') === 'pending') {
+                $r['status'] = 'dismissed';
+                $changed = true;
+            }
+        }
+        unset($r);
+        if ($changed) write_json('friend_req.json', $reqs);
+        echo json_encode(['success' => true]);
+        return;
+    }
+    $list = read_json('notifications.json');
+    if (!is_array($list)) $list = [];
+    $changed = false;
+    foreach ($list as $i => $n) {
+        if (($n['id'] ?? '') !== $id) continue;
+        $to = $n['to'] ?? '';
+        if ($to !== '' && $to !== $me) break;
+        $db = $n['deleted_by'] ?? [];
+        if (!is_array($db)) $db = [];
+        if (!in_array($me, $db, true)) { $db[] = $me; $list[$i]['deleted_by'] = $db; $changed = true; }
+        // 定向发给自己的通知直接移除；公告类保留 deleted_by 只为对本人隐藏
+        if ($to === $me) { unset($list[$i]); $changed = true; }
+        break;
+    }
+    if ($changed) write_json('notifications.json', array_values($list));
+    echo json_encode(['success' => true]);
+}
+
+function notices_clear() {
+    $me = $_SESSION['user']['id'];
+    $list = read_json('notifications.json');
+    if (!is_array($list)) $list = [];
+    $now = time();
+    $kept = [];
+    foreach ($list as $n) {
+        $to = $n['to'] ?? '';
+        $visible = ($to === '' || $to === $me) && $now - (int)($n['ts'] ?? 0) <= 14 * 86400;
+        if ($to === $me && $visible) continue; // 发给自己的直接删掉
+        if ($visible) {
+            $db = $n['deleted_by'] ?? [];
+            if (!is_array($db)) $db = [];
+            if (!in_array($me, $db, true)) $db[] = $me;
+            $n['deleted_by'] = $db;
+        }
+        $kept[] = $n;
+    }
+    write_json('notifications.json', $kept);
+    // 待处理好友申请一并忽略
+    $reqs = read_json('friend_req.json');
+    if (is_array($reqs) && $reqs) {
+        foreach ($reqs as &$r) {
+            if (($r['to'] ?? '') === $me && ($r['status'] ?? '') === 'pending') $r['status'] = 'dismissed';
+        }
+        unset($r);
+        write_json('friend_req.json', $reqs);
+    }
     echo json_encode(['success' => true]);
 }
 

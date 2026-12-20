@@ -971,14 +971,8 @@ function handle_create() {
     $uid = $_SESSION['user']['id'];
     $uname = $_SESSION['user']['name'] ?? '';
     // 服务器配额与金币费用：与 api/servers.php 保持一致，防止绕过
+    // 不受创建数量限制，只用金币成本约束（与 api/servers.php 一致，防止绕过）
     $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    $owned = 0;
-    foreach (chatlite_servers() as $s) if (($s['owner_id'] ?? '') === $uid) $owned++;
-    $cap = chatlite_server_cap($uid, $role);
-    if ($owned >= $cap) {
-        echo json_encode(['error' => '你的服务器名额已满（' . $owned . '/' . $cap . '）：升级 VIP、在商店购买额外槽位或删除不用的服务器', 'code' => 'quota']);
-        return;
-    }
     $cost = chatlite_server_cost($role);
     if ($cost > 0) {
         [$ok, $w] = chatlite_econ_spend($uid, $cost, '创建服务器「' . $name . '」');
