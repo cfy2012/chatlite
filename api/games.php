@@ -60,7 +60,7 @@ function games_list() {
     echo json_encode([
         'games' => array_values($games),
         'categories' => $cats,
-        'can_manage' => (($_SESSION['user']['role'] ?? 9) <= ROLE_ADMIN),
+        'can_manage' => (intval($_SESSION['user']['role'] ?? 9) === ROLE_SUPER),
     ]);
 }
 
@@ -107,7 +107,7 @@ function games_add() {
 }
 
 function games_delete() {
-    require_admin();
+    require_role(ROLE_SUPER);
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $id = trim($input['id'] ?? '');
     if ($id === '') { echo json_encode(['error' => '缺少 id']); return; }

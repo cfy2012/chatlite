@@ -94,7 +94,7 @@ foreach ($rooms as $r) {
         'parent_ids' => !empty($r['parent_ids']) && is_array($r['parent_ids']) ? array_values($r['parent_ids']) : (!empty($r['server_id']) ? [$r['server_id']] : [CHATLITE_MAIN_ID]),
         'parents' => chatlite_room_parent_labels($r, $communities, $servers),
         'is_owner' => $isOwner,
-        'can_manage' => $id === 'lobby' ? ($roleNow <= ROLE_ADMIN) : ($isOwner || $roleNow <= ROLE_ADMIN),
+        'can_manage' => $id === 'lobby' ? ($roleNow === ROLE_SUPER) : ($isOwner || $roleNow === ROLE_SUPER),
         'created_at' => $r['created_at'] ?? '',
         'last' => sidebar_last_payload($lastByRoom[$id] ?? null),
         'unread' => (int)($unreadByRoom[$id] ?? 0),

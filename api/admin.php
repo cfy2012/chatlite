@@ -6,7 +6,22 @@ require_once __DIR__ . '/../config.php';
 header('Content-Type: application/json; charset=utf-8');
 require_role(ROLE_ADMIN);
 
+function admin_is_super() {
+    return intval($_SESSION['user']['role'] ?? ROLE_USER) === ROLE_SUPER;
+}
+
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
+
+// 权限分层：超级管理员 = 系统管理（删除/导入/房间/活动/存储等）；管理员 = 仅用户与积分管理
+$super_only_actions = [
+    'update_role', 'delete_user', 'add_room', 'set_room_pwd', 'clear_all', 'export', 'import',
+    'storage_tree', 'storage_clear_room', 'storage_delete_room', 'main_server_get', 'main_server_save', 'logs'
+];
+if (in_array($action, $super_only_actions, true) && !admin_is_super()) {
+    http_response_code(403);
+    echo json_encode(['error' => '仅超级管理员可执行该操作', 'code' => 'super_only'], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
 switch ($action) {
     case 'users':        list_users(); break;
@@ -51,22 +66,41 @@ function economy_grant() {
     $input = json_decode(file_get_contents('php://input'), true);
     $uid = trim((string)($input['user_id'] ?? ''));
     $amount = intval($input['amount'] ?? 0);
-    $reason = trim((string)($input['reason'] ?? '管理员发放'));
-    if ($uid === '') { echo json_encode(['error' => '请选择用户']); return; }
-    if ($amount < 1 || $amount > 100000) { echo json_encode(['error' => '发放金额需在 1~100000 金币之间']); return; }
+    $isDeduct = $amount < 0;
+    $absAmount = abs($amount);
+    $reason = trim((string)($input['reason'] ?? ($isDeduct ? '管理员扣除' : '管理员发放')));
+    if ($uid === '') { echo json_encode(['error' => '请选择用户'], JSON_UNESCAPED_UNICODE); return; }
+    if ($absAmount < 1 || $absAmount > 100000) { echo json_encode(['error' => '积分数量需在 1~100000 之间'], JSON_UNESCAPED_UNICODE); return; }
     if (mb_strlen($reason) > 40) $reason = mb_substr($reason, 0, 40);
-    $found = false;
-    foreach (read_json('users.json') as $u) if (($u['id'] ?? '') === $uid) { $found = true; break; }
-    if (!$found) { echo json_encode(['error' => '用户不存在']); return; }
-    $w = chatlite_econ_add($uid, $amount, '管理员发放：' . ($reason ?: '活动奖励'));
-    echo json_encode(['success' => true, 'coins' => intval($w['coins'])], JSON_UNESCAPED_UNICODE);
+    $target = null;
+    foreach (read_json('users.json') as $u) if (($u['id'] ?? '') === $uid) { $target = $u; break; }
+    if (!$target) { echo json_encode(['error' => '用户不存在'], JSON_UNESCAPED_UNICODE); return; }
+    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
+        echo json_encode(['error' => '管理员只能调整版主及以下用户的积分'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    $cur = chatlite_econ_wallet($uid);
+    if ($isDeduct) {
+        if (intval($cur['coins']) < $absAmount) {
+            echo json_encode(['error' => '该用户当前只有 ' . intval($cur['coins']) . ' 积分，最多扣除 ' . intval($cur['coins']) . ' 积分'], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        $w = chatlite_econ_add($uid, -$absAmount, '管理员扣除：' . ($reason ?: '违规处罚'));
+    } else {
+        $w = chatlite_econ_add($uid, $absAmount, '管理员发放：' . ($reason ?: '活动奖励'));
+    }
+    echo json_encode(['success' => true, 'coins' => intval($w['coins']), 'delta' => $isDeduct ? -$absAmount : $absAmount, 'mode' => $isDeduct ? 'deduct' : 'grant'], JSON_UNESCAPED_UNICODE);
 }
 
 function list_users() {
     $users = read_json('users.json');
+    $econ = chatlite_econ_raw();
     $result = [];
     foreach ($users as $u) {
         unset($u['code_hash']);
+        $uid = $u['id'] ?? '';
+        $w = $econ['wallets'][$uid] ?? chatlite_econ_default_wallet();
+        $u['coins'] = intval($w['coins'] ?? 100);
         $result[] = $u;
     }
     echo json_encode(['users' => $result]);
@@ -77,8 +111,16 @@ function update_role() {
     $user_id = $input['user_id'] ?? '';
     $new_role = intval($input['role'] ?? ROLE_USER);
 
-    if ($_SESSION['user']['role'] !== ROLE_SUPER) {
-        echo json_encode(['error' => '仅超级管理员可修改角色']);
+    if (!admin_is_super()) {
+        echo json_encode(['error' => '仅超级管理员可修改角色'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    if ($new_role < ROLE_SUPER || $new_role > ROLE_GUEST) {
+        echo json_encode(['error' => '角色无效'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    if ($user_id === ($_SESSION['user']['id'] ?? '')) {
+        echo json_encode(['error' => '不能修改自己的角色'], JSON_UNESCAPED_UNICODE);
         return;
     }
 
@@ -89,6 +131,7 @@ function update_role() {
             break;
         }
     }
+    unset($u);
     write_json('users.json', $users);
     echo json_encode(['success' => true]);
 }
@@ -97,23 +140,35 @@ function toggle_user() {
     $input = json_decode(file_get_contents('php://input'), true);
     $user_id = $input['user_id'] ?? '';
 
-    $users = read_json('users.json');
-    foreach ($users as &$u) {
-        if ($u['id'] === $user_id) {
-            $u['status'] = $u['status'] ? 0 : 1;
-            break;
-        }
+    if ($user_id === ($_SESSION['user']['id'] ?? '')) {
+        echo json_encode(['error' => '不能禁用/启用自己的账号'], JSON_UNESCAPED_UNICODE);
+        return;
     }
+    $users = read_json('users.json');
+    $target = null;
+    foreach ($users as $idx => $u) {
+        if (($u['id'] ?? '') === $user_id) { $target = $u; $targetIdx = $idx; break; }
+    }
+    if (!$target) { echo json_encode(['error' => '用户不存在'], JSON_UNESCAPED_UNICODE); return; }
+    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
+        echo json_encode(['error' => '管理员只能管理版主及以下用户'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    $users[$targetIdx]['status'] = empty($target['status']) ? 1 : 0;
     write_json('users.json', $users);
-    echo json_encode(['success' => true]);
+    echo json_encode(['success' => true, 'status' => $users[$targetIdx]['status']]);
 }
 
 function delete_user() {
     $input = json_decode(file_get_contents('php://input'), true);
     $user_id = $input['user_id'] ?? '';
 
-    if ($_SESSION['user']['role'] !== ROLE_SUPER) {
-        echo json_encode(['error' => '仅超级管理员可删除用户']);
+    if (!admin_is_super()) {
+        echo json_encode(['error' => '仅超级管理员可删除用户'], JSON_UNESCAPED_UNICODE);
+        return;
+    }
+    if ($user_id === ($_SESSION['user']['id'] ?? '')) {
+        echo json_encode(['error' => '不能删除自己的账号'], JSON_UNESCAPED_UNICODE);
         return;
     }
 
@@ -151,20 +206,20 @@ function set_notice() {
     $content = trim($input['content'] ?? '');
     if ($room === '') { echo json_encode(['error' => '缺少 room']); return; }
 
-    // 权限：房间公告 = 群主 / 管理员 / 超管；大厅公告 = 仅管理员
+    // 权限：房间公告 = 群主 / 超管；大厅公告 = 仅超管
     $rooms = read_json('rooms.json');
     $is_owner = false;
     foreach ($rooms as $r) {
         if (($r['id'] ?? '') === $room && ($r['owner_id'] ?? '') === ($_SESSION['user']['id'] ?? '')) { $is_owner = true; break; }
     }
     $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    $is_admin = ($role <= ROLE_ADMIN);
+    $is_admin = ($role === ROLE_SUPER);
     if (!$is_owner && !$is_admin) {
-        echo json_encode(['error' => '仅群主/管理员可修改公告']);
+        echo json_encode(['error' => '仅群主/超级管理员可修改公告'], JSON_UNESCAPED_UNICODE);
         return;
     }
     if ($room === 'lobby' && !$is_admin) {
-        echo json_encode(['error' => '仅管理员可修改大厅公告']);
+        echo json_encode(['error' => '仅超级管理员可修改大厅公告'], JSON_UNESCAPED_UNICODE);
         return;
     }
 
@@ -256,8 +311,12 @@ function create_user() {
         echo json_encode(['error' => '角色无效']);
         return;
     }
-    if ($role === ROLE_SUPER && $_SESSION['user']['role'] !== ROLE_SUPER) {
+    if ($role === ROLE_SUPER && !admin_is_super()) {
         echo json_encode(['error' => '仅超级管理员可创建超级管理员']);
+        return;
+    }
+    if (!admin_is_super() && $role < ROLE_MOD) {
+        echo json_encode(['error' => '管理员只能创建版主及以下角色']);
         return;
     }
     if (empty($code)) {
@@ -308,7 +367,7 @@ function set_room_pwd() {
 
 // 清空所有数据（仅超级管理员，需前端反复确认）
 function clear_all() {
-    if ($_SESSION['user']['role'] !== ROLE_SUPER) {
+    if (!admin_is_super()) {
         echo json_encode(['error' => '仅超级管理员可执行清空操作']);
         return;
     }

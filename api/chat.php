@@ -1514,7 +1514,7 @@ function handle_mute() {
 // 是否有权管理该房间：管理员及以上，或该房间的群主
 function can_manage_room($room) {
     $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    if ($role <= ROLE_ADMIN) return true; // 超管/管理
+    if ($role === ROLE_SUPER) return true; // 超管/群主
     $rooms = read_json('rooms.json');
     foreach ($rooms as $r) {
         if (($r['id'] ?? '') === $room && ($r['owner_id'] ?? '') === ($_SESSION['user']['id'] ?? '')) return true;

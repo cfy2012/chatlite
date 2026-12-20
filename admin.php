@@ -4,6 +4,7 @@ if (empty($_SESSION['user']) || $_SESSION['user']['role'] > ROLE_ADMIN) {
     header('Location: login.php'); exit;
 }
 $user = $_SESSION['user'];
+$isSuper = (intval($user['role'] ?? ROLE_ADMIN) === ROLE_SUPER);
 ?>
 <!DOCTYPE html>
 <html lang="zh-CN">
@@ -196,7 +197,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
 <body class="page-gradient">
 <div class="admin-layout">
   <div class="admin-header">
-    <h1>⚙️ 管理面板</h1>
+    <h1>⚙️ 管理面板 <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:<?php echo $isSuper ? '#f9a8d4' : '#93c5fd'; ?>"><?php echo $isSuper ? '超级管理员 · 系统 + 用户' : '管理员 · 仅用户管理'; ?></span></h1>
     <div class="nav">
       <a href="index.php">← 返回聊天</a>
       <select id="adminTheme" onchange="switchTheme(this.value)" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;background:var(--bg);color:var(--text-primary)">
@@ -217,17 +218,20 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
   </div>
 
   <div class="tab-bar">
-    <button class="tab-btn active" onclick="switchTab('main', this)">🏛️ 主服务器</button>
-    <button class="tab-btn" onclick="switchTab('users', this)">👥 用户管理</button>
+    <?php if ($isSuper): ?><button class="tab-btn active" onclick="switchTab('main', this)">🏛️ 主服务器</button><?php endif; ?>
+    <button class="tab-btn <?php echo $isSuper ? '' : 'active'; ?>" onclick="switchTab('users', this)">👥 用户管理</button>
+    <?php if ($isSuper): ?>
     <button class="tab-btn" onclick="switchTab('rooms', this)">🏠 房间管理</button>
     <button class="tab-btn" onclick="switchTab('logs', this)">📋 登录日志</button>
     <button class="tab-btn" onclick="switchTab('economy', this)">🪙 金币 / 活动</button>
     <button class="tab-btn" onclick="switchTab('storage', this)">💾 存储管理</button>
     <button class="tab-btn" onclick="switchTab('tools', this)">🔧 系统工具</button>
     <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ 关于系统</button>
+    <?php endif; ?>
   </div>
 
   <!-- ===== build x：主服务器（不可删除 / 大厅限流与自动清理） ===== -->
+  <?php if ($isSuper): ?>
   <div class="tab-content active" id="tab-main">
     <div class="main-hero">
       <div class="mh-icon">🏛️</div>
@@ -261,20 +265,28 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     </div>
   </div>
 
+  <?php endif; ?>
+
   <!-- 用户管理 -->
-  <div class="tab-content" id="tab-users">
+  <div class="tab-content <?php echo $isSuper ? '' : 'active'; ?>" id="tab-users">
     <div class="panel-card">
       <div class="panel-head">
-        <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（超级管理员可修改角色和删除）</span></h3>
+        <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（<?php echo $isSuper ? '超级管理员可修改角色、删除用户及操作系统' : '管理员可禁用/启用用户、创建普通用户、发放或扣除积分'; ?>）</span></h3>
         <button class="btn-sm primary" onclick="openCreateUser()">＋ 创建用户</button>
       </div>
+      <?php if (!$isSuper): ?>
+      <div class="tool-desc" style="background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.28);border-radius:12px;padding:10px 12px;margin-bottom:12px">
+        🛡️ 当前为<b>管理员</b>：只能管理版主及以下用户的账号状态与积分；修改角色、删除用户、房间/活动/存储/导入导出等系统操作仅<b>超级管理员</b>可用。
+      </div>
+      <?php endif; ?>
       <table class="admin-table users-table">
-        <thead><tr><th>头像</th><th>昵称</th><th>编码</th><th>邮箱</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
-        <tbody id="userTableBody"><tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
+        <thead><tr><th>头像</th><th>昵称</th><th>编码</th><th>邮箱</th><th>角色</th><th>金币</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+        <tbody id="userTableBody"><tr><td colspan="9" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
       </table>
     </div>
   </div>
 
+  <?php if ($isSuper): ?>
   <!-- 房间管理 -->
   <div class="tab-content" id="tab-rooms">
     <div class="panel-card">
@@ -326,13 +338,17 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
   <!-- 金币 / 节日活动 -->
   <div class="tab-content" id="tab-economy">
     <div class="panel-card">
-      <h3>🪙 发放金币</h3>
-      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px">管理员可直接给用户发金币（例如活动奖励、补偿）。金币不可充值，发放记录会计入用户金币账单。</p>
+      <h3>🪙 发放 / 扣除金币</h3>
+      <p style="font-size:12.5px;color:var(--text-secondary);margin:0 0 12px">可给用户发放金币，也可以扣除指定数量金币；发放/扣除记录都会计入用户金币账单，扣除不会让余额变成负数。</p>
       <div class="form-inline" style="margin-bottom:12px;flex-wrap:wrap">
         <select id="grantUserSelect" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:13px;background:var(--bg);color:var(--text-primary);min-width:170px"></select>
+        <select id="grantMode" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:13px;background:var(--bg);color:var(--text-primary)">
+          <option value="1">🎁 发放</option>
+          <option value="-1">➖ 扣除</option>
+        </select>
         <input type="number" id="grantAmount" min="1" max="100000" placeholder="金币数量" style="width:120px">
-        <input type="text" id="grantReason" maxlength="40" placeholder="发放理由（如：圣诞活动奖励）" style="flex:1;min-width:170px">
-        <button class="btn-sm primary" onclick="adminGrantCoins()">🎁 发放金币</button>
+        <input type="text" id="grantReason" maxlength="40" placeholder="理由（如：活动奖励 / 违规扣除）" style="flex:1;min-width:170px">
+        <button class="btn-sm primary" onclick="adminGrantCoins()">执行</button>
       </div>
       <div id="grantResult" style="font-size:12.5px;color:var(--text-secondary);margin-bottom:8px"></div>
       <table class="admin-table">
@@ -419,7 +435,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z4
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z5
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -497,7 +513,8 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.21 build z4</b> · 点小鸟/ChatLite 回主页（横幅 + 社区 + 服务器广场）；主页圣诞许愿树卡片（取消悬浮按钮和自动弹窗）；游戏中心增加限免横幅；新增「我的」管理页（我的服务器 / 我的群聊 / 社区）；群主可在群详情或「我的」里换群聊头像；侧栏重新分区美化，主题设置移出服务器页</li>
+        <li><b>v2026.12.21 build z5</b> · 管理员/超级管理员权限分层：管理员只能管理版主及以下用户的账号状态与积分（新增发放/扣除指定积分），改角色、删除用户和房间/活动/存储/导入导出等系统操作仅超级管理员可用；后台按身份只显示有权使用的标签页</li>
+    <li><b>v2026.12.21 build z4</b> · 点小鸟/ChatLite 回主页（横幅 + 社区 + 服务器广场）；主页圣诞许愿树卡片（取消悬浮按钮和自动弹窗）；游戏中心增加限免横幅；新增「我的」管理页（我的服务器 / 我的群聊 / 社区）；群主可在群详情或「我的」里换群聊头像；侧栏重新分区美化，主题设置移出服务器页</li>
     <li><b>v2026.12.21 build z3</b> · 积分系统独立成「积分中心」整页：概览 / 每日任务 / 积分商店 / 收支明细四个标签页，不再和签到、商店弹层混在一起；左侧功能栏与最左导航栏均增加直接入口，统一文案为「积分」</li>
     <li><b>v2026.12.21 build y</b> · 圣诞许愿树重做为全屏主舞台：按照片重绘大圣诞树插画，祝福纸条直接挂在树枝上，每天首次打开自动展示一次，收起后可从右下角「圣诞许愿树」随时再开；左栏人性化精简：常用工具收进「更多功能」、烟火气卡片压缩、文案改直白（当前位置/正在看/好友私聊），新增「❓ 一分钟看懂 ChatLite」新手指引</li>
         <li><b>v2026.12.21 build x</b> · 层级重构：主服务器（不可删）→ 大厅（不可删，每人每日发言上限 + 条数/体积自动清理，后台可调）→ 社区/服务器 → 群聊（可隶属多个父级）→ 用户私信；左栏分区为 父级切换 / 用户 / 服务器 / 系统功能 / 常用群聊 / 通知；每个群聊标注所属父级；群主可改归属、清空/删除群聊；查找聊天记录升级为微信式多条件筛选（类型/发送人/日期）；VIP·版主可建社区，身份阶梯定价（建群 60/40/30/0，建服 200/150/120/0），成长线自动升 VIP；公开界面隐藏归属人；管理后台新增主服务器面板并整体升级视觉</li>
@@ -532,6 +549,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       </ul>
     </div>
   </div>
+  <?php endif; ?>
 </div>
 
 <!-- 创建用户模态 -->
@@ -545,9 +563,12 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
         <option value="4">普通用户</option>
         <option value="3">VIP</option>
         <option value="2">版主</option>
+        <?php if ($isSuper): ?>
         <option value="1">管理员</option>
         <option value="0">超级管理员</option>
+        <?php endif; ?>
       </select>
+      <?php if (!$isSuper): ?><div style="font-size:11.5px;color:var(--text-secondary);margin-top:5px">管理员只能创建版主及以下角色</div><?php endif; ?>
     </div>
     <div class="form-group"><label>用户编码（留空自动生成）</label><input type="text" id="cuCode" maxlength="20" placeholder="留空则系统生成"></div>
     <div class="btn-row">
@@ -557,7 +578,30 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261221x"></script>
+<!-- 积分调整模态（管理员/超管） -->
+<div class="modal-overlay" id="coinAdjustModal" onclick="if(event.target===this)closeCoinModal()">
+  <div class="modal-box">
+    <h3>🪙 调整积分</h3>
+    <div class="form-group"><label>用户</label><input type="text" id="caUser" readonly style="opacity:.9"></div>
+    <div class="form-group"><label>当前余额</label><input type="text" id="caBalance" readonly style="opacity:.9"></div>
+    <div class="form-group"><label>操作</label>
+      <select id="caMode">
+        <option value="1">🎁 发放积分</option>
+        <option value="-1">➖ 扣除积分</option>
+      </select>
+    </div>
+    <div class="form-group"><label>积分数量（1~100000）</label><input type="number" id="caAmount" min="1" max="100000" placeholder="输入要发放或扣除的积分"></div>
+    <div class="form-group"><label>理由（可选）</label><input type="text" id="caReason" maxlength="40" placeholder="如：活动奖励 / 违规扣除"></div>
+    <div id="caMsg" style="font-size:12.5px;color:var(--text-secondary);min-height:18px"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeCoinModal()">取消</button>
+      <button class="btn-confirm" onclick="submitCoinAdjust()">确定</button>
+    </div>
+  </div>
+</div>
+
+<script>window.ADMIN_IS_SUPER = <?php echo $isSuper ? 'true' : 'false'; ?>; window.ADMIN_ME_ID = <?php echo json_encode((string)$user['id']); ?>;</script>
+<script src="assets/js/admin.js?v=20261221y"></script>
 <script src="assets/js/pwa.js?v=20261221x"></script>
 <script>
 (function(){

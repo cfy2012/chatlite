@@ -1,7 +1,11 @@
 /**
  * 管理面板模块
  */
-let currentTab = 'main';
+const ADMIN_IS_SUPER = window.ADMIN_IS_SUPER === true;
+const ADMIN_ME_ID = window.ADMIN_ME_ID || '';
+let currentTab = ADMIN_IS_SUPER ? 'main' : 'users';
+let adminUsersCache = [];
+let coinAdjustUserId = '';
 
 // 主题切换
 function switchTheme(theme) {
@@ -14,17 +18,19 @@ function switchTheme(theme) {
   const saved = localStorage.getItem('chat_theme');
   if (saved) switchTheme(saved);
   loadStats();
-  loadMainServer();
   loadUsers();
+  if (ADMIN_IS_SUPER) loadMainServer();
 })();
 
 // 切换Tab
 function switchTab(tab, el) {
+  const target = document.getElementById('tab-' + tab);
+  if (!target) return;
   currentTab = tab;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
   if (el) el.classList.add('active');
-  document.getElementById('tab-' + tab).classList.add('active');
+  target.classList.add('active');
 
   if (tab === 'main') loadMainServer();
   else if (tab === 'users') loadUsers();
@@ -116,13 +122,18 @@ async function loadStats() {
 async function loadUsers() {
   const tbody = document.getElementById('userTableBody');
   if (!tbody) return;
-  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr>';
 
   try {
     const res = await fetch('api/admin.php?action=users');
     const data = await res.json();
+    if (data.error) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--danger)">' + escapeHtml(data.error) + '</td></tr>';
+      return;
+    }
+    adminUsersCache = data.users || [];
     if (!data.users || data.users.length === 0) {
-      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">暂无用户</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--text-secondary)">暂无用户</td></tr>';
       return;
     }
 
@@ -130,26 +141,88 @@ async function loadUsers() {
     const roleClasses = ['role-0','role-1','role-2','role-3','role-4','role-5'];
 
     tbody.innerHTML = data.users.map(u => {
-      const avatar = u.avatar
-        ? '<img src="uploads/avatars/' + u.avatar + '" style="width:30px;height:30px;border-radius:50%;object-fit:cover" onerror="this.style.display=\'none\'">'
-        : '<div style="width:30px;height:30px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700">' + (u.name||'?').charAt(0) + '</div>';
+      const initial = escapeHtml((u.name || '?').charAt(0).toUpperCase());
+      const avUrl = u.avatar
+        ? (u.avatar.indexOf('preset_') === 0 ? 'assets/avatars/' + encodeURIComponent(u.avatar) : 'uploads/avatars/' + encodeURIComponent(u.avatar))
+        : '';
+      const avatar = avUrl
+        ? '<span style="position:relative;display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;overflow:hidden;background:var(--accent);color:#fff;font-size:12px;font-weight:700">' + initial + '<img src="' + escapeHtml(avUrl) + '" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1" onerror="this.remove()"></span>'
+        : '<div style="width:30px;height:30px;border-radius:50%;background:var(--accent);display:flex;align-items:center;justify-content:center;color:#fff;font-size:12px;font-weight:700">' + initial + '</div>';
+      const role = Number(u.role);
+      const isSelf = u.id === ADMIN_ME_ID;
+      let ops = '';
+      if (ADMIN_IS_SUPER) {
+        if (!isSelf) ops += '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>';
+        ops += '<button class="btn-sm" onclick="openCoinModal(\'' + u.id + '\')">🪙 积分</button>';
+        if (!isSelf) {
+          ops += '<button class="btn-sm" onclick="changeRole(\'' + u.id + '\',' + u.role + ')">改角色</button>';
+          ops += '<button class="btn-sm danger" onclick="deleteUser(\'' + u.id + '\')">删除</button>';
+        }
+      } else if (role >= 2) {
+        ops += '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>';
+        ops += '<button class="btn-sm" onclick="openCoinModal(\'' + u.id + '\')">🪙 积分</button>';
+      } else {
+        ops = '<span style="font-size:12px;color:var(--text-secondary)">无权操作</span>';
+      }
 
       return '<tr>' +
         '<td>' + avatar + '</td>' +
         '<td>' + escapeHtml(u.name) + '</td>' +
         '<td><code>' + escapeHtml(u.code || '-') + '</code></td>' +
         '<td>' + escapeHtml(u.email || '-') + '</td>' +
-        '<td><span class="role-badge ' + (roleClasses[u.role] || 'role-4') + '">' + (roleNames[u.role] || '用户') + '</span></td>' +
+        '<td><span class="role-badge ' + (roleClasses[role] || 'role-4') + '">' + (roleNames[role] || '用户') + '</span></td>' +
+        '<td><b>🪙 ' + Number(u.coins || 0) + '</b></td>' +
         '<td><span class="' + (u.status ? 'status-active' : 'status-banned') + '">' + (u.status ? '正常' : '禁用') + '</span></td>' +
         '<td style="font-size:12px;color:var(--text-secondary)">' + escapeHtml(u.created_at || '-') + '</td>' +
-        '<td>' +
-        '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>' +
-        '<button class="btn-sm" onclick="changeRole(\'' + u.id + '\',' + u.role + ')">改角色</button>' +
-        '<button class="btn-sm danger" onclick="deleteUser(\'' + u.id + '\')">删除</button>' +
-        '</td></tr>';
+        '<td>' + ops + '</td></tr>';
     }).join('');
   } catch(e) {
-    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--danger)">加载失败</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--danger)">加载失败</td></tr>';
+  }
+}
+
+// 积分调整弹窗（管理员可扣分/加分）
+function openCoinModal(userId) {
+  const u = adminUsersCache.find(x => x.id === userId);
+  if (!u) { alert('找不到该用户，请刷新列表'); return; }
+  const modal = document.getElementById('coinAdjustModal');
+  if (!modal) return;
+  coinAdjustUserId = u.id;
+  document.getElementById('caUser').value = (u.name || '') + '（' + (u.code || u.id) + '）';
+  document.getElementById('caBalance').value = '🪙 ' + Number(u.coins || 0);
+  document.getElementById('caMode').value = '1';
+  document.getElementById('caAmount').value = '';
+  document.getElementById('caReason').value = '';
+  document.getElementById('caMsg').textContent = '';
+  modal.classList.add('show');
+}
+function closeCoinModal() {
+  const modal = document.getElementById('coinAdjustModal');
+  if (modal) modal.classList.remove('show');
+}
+async function submitCoinAdjust() {
+  const u = adminUsersCache.find(x => x.id === coinAdjustUserId);
+  if (!u) { document.getElementById('caMsg').textContent = '找不到该用户，请关闭后重试'; return; }
+  const mode = parseInt(document.getElementById('caMode').value, 10) || 1;
+  const num = parseInt(document.getElementById('caAmount').value, 10);
+  const reason = (document.getElementById('caReason').value || '').trim();
+  const msg = document.getElementById('caMsg');
+  if (!(num >= 1 && num <= 100000)) { msg.style.color = 'var(--danger)'; msg.textContent = '积分数量需在 1~100000 之间'; return; }
+  try {
+    const res = await fetch('api/admin.php?action=economy_grant', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ user_id: u.id, amount: mode < 0 ? -num : num, reason: reason || (mode < 0 ? '违规扣除' : '管理员发放') })
+    });
+    const data = await res.json();
+    if (data.error) { msg.style.color = 'var(--danger)'; msg.textContent = '❌ ' + data.error; return; }
+    msg.style.color = 'var(--success)';
+    msg.textContent = '✅ 已' + (mode < 0 ? '扣除 ' + num : '发放 ' + num) + ' 积分，当前余额 🪙 ' + data.coins;
+    document.getElementById('caAmount').value = '';
+    loadUsers();
+    if (document.getElementById('tab-economy') && document.getElementById('tab-economy').classList.contains('active')) loadEconomyAdmin();
+    setTimeout(closeCoinModal, 650);
+  } catch (e) {
+    msg.style.color = 'var(--danger)'; msg.textContent = '❌ 操作失败，请检查网络';
   }
 }
 
@@ -401,23 +474,26 @@ async function loadEconomyAdmin() {
 }
 async function adminGrantCoins() {
   const uid = (document.getElementById('grantUserSelect') || {}).value || '';
-  const amount = parseInt((document.getElementById('grantAmount') || {}).value || '0', 10);
+  const mode = parseInt((document.getElementById('grantMode') || {}).value || '1', 10) || 1;
+  const num = parseInt((document.getElementById('grantAmount') || {}).value || '0', 10);
+  const amount = mode < 0 ? -num : num;
   const reason = ((document.getElementById('grantReason') || {}).value || '').trim();
   const out = document.getElementById('grantResult');
   if (!uid) { if (out) out.textContent = '请先选择用户'; return; }
-  if (!(amount >= 1 && amount <= 100000)) { if (out) out.textContent = '发放数量需在 1~100000 金币之间'; return; }
+  if (!(num >= 1 && num <= 100000)) { if (out) out.textContent = '积分数量需在 1~100000 之间'; return; }
   try {
     const res = await fetch('api/admin.php?action=economy_grant', {
       method: 'POST', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({ user_id: uid, amount, reason: reason || '管理员发放' })
+      body: JSON.stringify({ user_id: uid, amount, reason: reason || (mode < 0 ? '管理员扣除' : '管理员发放') })
     });
     const data = await res.json();
     if (data.error) { if (out) out.textContent = '❌ ' + data.error; return; }
-    if (out) out.textContent = '✅ 已发放 ' + amount + ' 金币，对方当前余额 🪙 ' + data.coins;
+    if (out) out.textContent = (mode < 0 ? '✅ 已扣除 ' + num : '✅ 已发放 ' + num) + ' 积分，对方当前余额 🪙 ' + data.coins;
     const amtEl = document.getElementById('grantAmount'); if (amtEl) amtEl.value = '';
     const reasonEl = document.getElementById('grantReason'); if (reasonEl) reasonEl.value = '';
     loadEconomyAdmin();
-  } catch (e) { if (out) out.textContent = '❌ 发放失败，请检查网络'; }
+    loadUsers();
+  } catch (e) { if (out) out.textContent = '❌ 操作失败，请检查网络'; }
 }
 async function loadEventsAdmin() {
   const box = document.getElementById('eventsAdminList');
