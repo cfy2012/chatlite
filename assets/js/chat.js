@@ -4333,3 +4333,74 @@ document.addEventListener('click', (e) => {
   closeServerMenu();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeServerMenu(); });
+
+// ====== build n: 手机端头部「⋯」更多功能菜单 ======
+function closeHeaderMore() {
+  const m = document.getElementById('headerMoreMenu');
+  const b = document.getElementById('headerMoreBtn');
+  if (m) m.hidden = true;
+  if (b) b.classList.remove('active');
+}
+function toggleHeaderMore(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById('headerMoreMenu');
+  const b = document.getElementById('headerMoreBtn');
+  if (!m) return;
+  const willOpen = m.hidden;
+  // 打开时只显示当前被手机端 CSS 隐藏掉的头部功能
+  if (willOpen) {
+    m.querySelectorAll('.hmm-item').forEach(it => {
+      const o = it._orig;
+      it.style.display = (o && getComputedStyle(o).display === 'none') ? '' : 'none';
+    });
+  }
+  m.hidden = !willOpen;
+  if (b) b.classList.toggle('active', willOpen);
+}
+function initHeaderMore() {
+  const acts = document.querySelector('.room-actions');
+  if (!acts || document.getElementById('headerMoreBtn')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'icon-btn head-more-btn';
+  btn.id = 'headerMoreBtn';
+  btn.title = '更多功能';
+  btn.textContent = '⋯';
+  btn.addEventListener('click', toggleHeaderMore);
+  const menu = document.createElement('div');
+  menu.className = 'header-more-menu';
+  menu.id = 'headerMoreMenu';
+  menu.hidden = true;
+  menu.addEventListener('click', e => e.stopPropagation());
+  acts.querySelectorAll(':scope > .icon-btn').forEach(o => {
+    if (o === btn) return;
+    const t = o.getAttribute('title') || '';
+    if (!t) return;
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = 'hmm-item';
+    const ic = o.querySelector('svg');
+    if (ic) { const c = ic.cloneNode(true); c.removeAttribute('width'); c.removeAttribute('height'); item.appendChild(c); }
+    const sp = document.createElement('span');
+    sp.textContent = t;
+    item.appendChild(sp);
+    item._orig = o;
+    item.addEventListener('click', e => {
+      e.stopPropagation();
+      closeHeaderMore();
+      o.click();
+    });
+    menu.appendChild(item);
+  });
+  acts.appendChild(btn);
+  acts.appendChild(menu);
+}
+document.addEventListener('DOMContentLoaded', initHeaderMore);
+document.addEventListener('click', (e) => {
+  const m = document.getElementById('headerMoreMenu');
+  if (!m || m.hidden) return;
+  const b = document.getElementById('headerMoreBtn');
+  if (b && b.contains(e.target)) return;
+  closeHeaderMore();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHeaderMore(); });

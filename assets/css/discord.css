@@ -1000,3 +1000,26 @@ body.view-open .drawer{display:none !important}
   .msg-hover-actions{display:none!important}
   .msg-row:hover .msg-hover-actions,.msg-row:focus-within .msg-hover-actions{display:none!important}
 }
+
+/* ===== build n: 手机端聊天头部操作收进「⋯」菜单（功能不再缺失） ===== */
+.chat-header{position:relative}
+.head-more-btn{display:none}
+.header-more-menu{
+  position:absolute;right:8px;top:calc(100% + 4px);z-index:230;
+  width:192px;max-height:72vh;overflow-y:auto;padding:6px;
+  background:#1e1f22;border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  box-shadow:0 16px 42px rgba(0,0,0,.55);display:flex;flex-direction:column;gap:2px;
+}
+.header-more-menu[hidden]{display:none}
+.header-more-menu .hmm-item{
+  display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:none;border-radius:8px;
+  background:transparent;color:#dbdee1;font-size:13px;font-family:inherit;text-align:left;cursor:pointer;
+}
+.header-more-menu .hmm-item:hover{background:rgba(88,101,242,.22);color:#fff}
+.header-more-menu .hmm-item svg{width:18px;height:18px;flex-shrink:0;stroke:currentColor;fill:none}
+@media (max-width:880px){
+  .chat-header .room-actions .head-more-btn{
+    display:inline-flex!important;font-size:21px;font-weight:700;line-height:1;color:#b5bac1;
+  }
+  .chat-header .room-actions .head-more-btn.active{background:rgba(88,101,242,.3)!important;color:#fff!important}
+}
