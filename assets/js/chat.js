@@ -2899,8 +2899,32 @@ function openMessageSearch() {
 function togglePin() { toast('已置顶（演示）'); }
 function toggleMute() { toast('已切换免打扰（演示）'); }
 
-// ====== 导出聊天记录 ======
+// ====== 导出聊天记录 / 账号全量备份 ======
 function openExportModal() { openModal('exportModal'); }
+async function exportMyServerData() {
+  toast('正在打包服务器上的全部个人数据…');
+  try {
+    const res = await fetch('api/export.php', { cache: 'no-store', credentials: 'include' });
+    const text = await res.text();
+    let data = null;
+    try { data = JSON.parse(text); } catch (e) {}
+    if (!res.ok || !data || data.error) {
+      toast((data && data.error) || '导出失败，请确认登录状态');
+      return;
+    }
+    const code = (USER && (USER.code || USER.id)) ? String(USER.code || USER.id).replace(/[^A-Za-z0-9_-]/g, '') : 'account';
+    const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ChatLite_Backup_${code || 'account'}_${formatDate()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 800);
+    const s = data.summary || {};
+    toast(`已导出全部数据：${s.messages || 0} 条消息 / ${s.rooms || 0} 个房间 / ${s.moments || 0} 条动态 / ${s.favorites || 0} 条收藏`);
+    closeModal('exportModal');
+  } catch (e) { toast('导出失败：网络异常'); }
+}
 async function exportCurrentRoom() {
   toast('准备导出...');
   try {

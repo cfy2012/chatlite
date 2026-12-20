@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220g">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220h">
 </head>
 <body class="page-gradient">
 
@@ -1250,8 +1250,9 @@ input,textarea,select{font-family:inherit}
     <div class="export-card">
       <div class="export-tip">
         <b>📌 保存到本地后将永久保留</b><br>
-        已导出的数据过了天，导出的 TXT 可使用纯备份信息，请不要上传到公开网络或转发给无关人员。
+        导出的备份包含你的账号资料与服务器个人数据，请妥善保管，不要上传到公开网络或转发给无关人员。
       </div>
+      <button class="export-btn export-full" onclick="exportMyServerData()">🗂️ 导出我的全部数据（服务器完整备份）</button>
       <button class="export-btn export-current" onclick="exportCurrentRoom()">📄 导出当前聊天室</button>
       <button class="export-btn export-all" onclick="exportAllRooms()">📚 导出全部可见会话</button>
     </div>
@@ -1392,7 +1393,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220k"></script>
+<script src="assets/js/chat.js?v=20261220l"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220d"></script>
