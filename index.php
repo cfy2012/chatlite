@@ -506,7 +506,7 @@ input,textarea,select{font-family:inherit}
   <!-- ============ 服务器栏（Discord 风格最左侧） ============ -->
   <nav class="rail" id="rail" aria-label="服务器切换">
     <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
-      <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite">
+      <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite">
     </button>
     <div class="rail-sep"></div>
     <!-- 聊天频道直接集成在图标栏 -->
@@ -553,7 +553,7 @@ input,textarea,select{font-family:inherit}
   <!-- ============ 左侧栏（频道栏） ============ -->
   <aside class="sidebar">
     <div class="server-head" id="serverHead" onclick="toggleServerMenu(event)" title="ChatLite 菜单">
-      <div class="sh-logo"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite"></div>
+      <div class="sh-logo"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite"></div>
       <div class="sh-name">ChatLite</div>
       <span class="sh-sub"><?php echo htmlspecialchars($roleName); ?></span>
       <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
@@ -1604,7 +1604,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220r"></script>
+<script src="assets/js/chat.js?v=20261220s"></script>
 <script src="assets/js/social.js?v=20261220r"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220r"></script>

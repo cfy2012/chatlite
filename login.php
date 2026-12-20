@@ -116,7 +116,7 @@
 <div class="login-container">
   <div class="login-box">
     <div class="brand-logo">
-      <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite">
+      <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite">
       <h1><span>ChatLite</span></h1>
     </div>
     <p class="sub">选择登录方式，开启聊天</p>
@@ -179,7 +179,7 @@
 <div class="pwa-modal" id="pwaModal" onclick="if(event.target===this)closePwaModal()">
   <div class="pwa-card">
     <button class="pwa-close" onclick="closePwaModal()" aria-label="关闭">&times;</button>
-    <img class="pwa-icon js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite">
+    <img class="pwa-icon js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite">
     <h3 class="pwa-title">把 ChatLite 装到主屏 📲</h3>
     <p class="pwa-desc">添加到桌面，离线也能打开，像原生 App 一样随时聊天。</p>
     <button class="btn btn-primary pwa-install" onclick="installPwa()">一键安装 / 下载</button>
@@ -230,7 +230,7 @@
 </div>
 
 <script src="assets/js/pwd.js?v=20261213a"></script>
-<script src="assets/js/auth.js?v=20261220r"></script>
+<script src="assets/js/auth.js?v=20261220s"></script>
 <script src="assets/js/pwa.js?v=20260822l"></script>
 <script>
 window.addEventListener('pwa:installable', () => {

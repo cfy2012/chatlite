@@ -204,7 +204,7 @@ function switchTheme(theme) {
   document.documentElement.dataset.theme = theme;
   // 每个主题对应一套配色的小鸟图标（rail / 顶栏 / 登录后各处）
   document.querySelectorAll('.js-theme-logo').forEach(img => {
-    var want = 'assets/icons/bird-' + theme + '.png?v=20261220r';
+    var want = 'assets/icons/bird-' + theme + '.png?v=20261220s';
     if (img.getAttribute('src') !== want) img.setAttribute('src', want);
   });
 }

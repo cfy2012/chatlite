@@ -11,15 +11,15 @@ $user = $_SESSION['user'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理面板 - 轻量聊天室</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261220r">
+<link rel="stylesheet" href="assets/css/style.css?v=20261220s">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220r">
-<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220r">
-<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220r">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220s">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220s">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220s">
 <style>
 .admin-layout{max-width:1200px;margin:0 auto;padding:24px}
 .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
@@ -224,7 +224,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 关于系统 -->
   <div class="tab-content" id="tab-about">
     <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
-      <img id="adminThemeLogo" class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite Logo"
+      <img id="adminThemeLogo" class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite Logo"
            onerror="this.onerror=null;this.src='assets/logo.jpg';"
            style="width:140px;height:140px;border-radius:32px;object-fit:cover;
                   box-shadow:0 14px 40px rgba(20,30,60,.18);
@@ -234,7 +234,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220r
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220s
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -294,7 +294,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <div class="tool-item">
           <div class="tool-title">⭐ 我的收藏</div>
           <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
-          <a class="btn-sm primary" href="favorites.html?v=20261220r" target="_blank">打开收藏页</a>
+          <a class="btn-sm primary" href="favorites.html?v=20261220s" target="_blank">打开收藏页</a>
         </div>
         <div class="tool-item">
           <div class="tool-title">📖 朋友圈</div>
@@ -364,8 +364,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220r"></script>
-<script src="assets/js/pwa.js?v=20261220r"></script>
+<script src="assets/js/admin.js?v=20261220s"></script>
+<script src="assets/js/pwa.js?v=20261220s"></script>
 <script>
 (function(){
   try {
@@ -374,7 +374,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     var link = document.getElementById('theme-css');
     if (link) link.href = 'assets/css/themes/' + th + '.css';
     document.querySelectorAll('.js-theme-logo').forEach(function(img){
-      img.src = 'assets/icons/bird-' + th + '.png?v=20261220r';
+      img.src = 'assets/icons/bird-' + th + '.png?v=20261220s';
     });
   } catch(e) {}
 })();

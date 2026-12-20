@@ -19,7 +19,7 @@ function switchTheme(theme) {
     meta.setAttribute('content', colors[theme] || '#5b6cf7');
   }
   document.querySelectorAll('.js-theme-logo').forEach(img => {
-    var want = 'assets/icons/bird-' + (theme || 'default') + '.png?v=20261220r';
+    var want = 'assets/icons/bird-' + (theme || 'default') + '.png?v=20261220s';
     if (img.getAttribute('src') !== want) img.setAttribute('src', want);
   });
 }
