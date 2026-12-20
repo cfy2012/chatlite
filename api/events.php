@@ -29,7 +29,121 @@ function evt_festival_public($f, $with_html = true) {
     return $out;
 }
 
+/* ===== 每人一棵圣诞树（背景 / 树样式 / 朋友挂祝福） ===== */
+function xmas_bg_ok($v) { return in_array($v, ['aurora', 'snow', 'cabin', 'galaxy'], true) ? $v : 'aurora'; }
+function xmas_tree_ok($v) { return in_array($v, ['classic', 'frost', 'gold', 'crystal'], true) ? $v : 'classic'; }
+function xmas_orn_ok($v) { return in_array($v, ['⭐', '🎁', '🔔', '❄️', '🍬', '🦌', '⛄', '❤️'], true) ? $v : '⭐'; }
+function xmas_is_active() {
+    foreach (chatlite_festivals_active(false) as $f) {
+        if (($f['id'] ?? '') === 'christmas') return true;
+    }
+    return false;
+}
+function xmas_find_index($trees, $uid) {
+    foreach ($trees as $i => $t) {
+        if (($t['uid'] ?? '') === $uid) return $i;
+    }
+    return -1;
+}
+function xmas_public_tree($t, $self = false) {
+    if (!is_array($t)) return null;
+    $out = [
+        'uid' => (string)($t['uid'] ?? ''),
+        'name' => (string)($t['name'] ?? '朋友'),
+        'avatar' => (string)($t['avatar'] ?? ''),
+        'bg' => xmas_bg_ok((string)($t['bg'] ?? 'aurora')),
+        'tree' => xmas_tree_ok((string)($t['tree'] ?? 'classic')),
+        'greeting' => (string)($t['greeting'] ?? ''),
+        'date' => (string)($t['date'] ?? ''),
+        'updated' => (int)($t['updated'] ?? 0),
+        'wishes' => array_slice(array_values(is_array($t['wishes'] ?? null) ? $t['wishes'] : []), -60),
+    ];
+    if ($self) $out['configured_today'] = (($t['date'] ?? '') === date('Y-m-d'));
+    return $out;
+}
+
 switch ($action) {
+    case 'xmas_get': {
+        $trees = read_json('xmas_trees.json');
+        if (!is_array($trees)) $trees = [];
+        $idx = xmas_find_index($trees, $uid);
+        $mine = $idx >= 0 ? xmas_public_tree($trees[$idx], true) : null;
+        $others = [];
+        foreach ($trees as $t) {
+            if (($t['uid'] ?? '') === $uid) continue;
+            $p = xmas_public_tree($t, false);
+            if ($p) $others[] = $p;
+        }
+        usort($others, function ($a, $b) { return ($b['updated'] ?? 0) <=> ($a['updated'] ?? 0); });
+        echo json_encode([
+            'active' => xmas_is_active(),
+            'today' => date('Y-m-d'),
+            'configured_today' => $idx >= 0 && (($trees[$idx]['date'] ?? '') === date('Y-m-d')),
+            'mine' => $mine,
+            'others' => array_slice($others, 0, 36),
+        ], JSON_UNESCAPED_UNICODE);
+        break;
+    }
+    case 'xmas_save': {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') evt_err('请使用 POST', 405);
+        $bg = xmas_bg_ok(trim((string)($input['bg'] ?? 'aurora')));
+        $tree = xmas_tree_ok(trim((string)($input['tree'] ?? 'classic')));
+        $greeting = mb_substr(trim((string)($input['greeting'] ?? '')), 0, 40);
+        $trees = read_json('xmas_trees.json');
+        if (!is_array($trees)) $trees = [];
+        $idx = xmas_find_index($trees, $uid);
+        $prev = $idx >= 0 ? $trees[$idx] : [];
+        $entry = [
+            'uid' => $uid,
+            'name' => (string)($_SESSION['user']['name'] ?? '我'),
+            'avatar' => (string)($_SESSION['user']['avatar'] ?? ''),
+            'bg' => $bg,
+            'tree' => $tree,
+            'greeting' => $greeting,
+            'date' => date('Y-m-d'),
+            'updated' => time(),
+            'wishes' => is_array($prev['wishes'] ?? null) ? $prev['wishes'] : [],
+        ];
+        if ($idx >= 0) $trees[$idx] = $entry; else $trees[] = $entry;
+        if (count($trees) > 500) $trees = array_slice($trees, -500);
+        write_json('xmas_trees.json', $trees);
+        echo json_encode(['success' => true, 'today' => date('Y-m-d'), 'tree' => xmas_public_tree($entry, true)], JSON_UNESCAPED_UNICODE);
+        break;
+    }
+    case 'xmas_wish': {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') evt_err('请使用 POST', 405);
+        $target = trim((string)($input['target_uid'] ?? ''));
+        $text = trim((string)($input['text'] ?? ''));
+        $ornament = xmas_orn_ok(trim((string)($input['ornament'] ?? '⭐')));
+        if ($target === '') evt_err('没找到要挂祝福的圣诞树');
+        if ($text === '' || mb_strlen($text) > 60) evt_err('祝福语需为 1~60 个字符');
+        $trees = read_json('xmas_trees.json');
+        if (!is_array($trees)) $trees = [];
+        $idx = xmas_find_index($trees, $target);
+        if ($idx < 0) evt_err('对方的圣诞树还没装扮好', 404);
+        $wishes = is_array($trees[$idx]['wishes'] ?? null) ? $trees[$idx]['wishes'] : [];
+        $today = date('Y-m-d');
+        $mineToday = 0;
+        foreach ($wishes as $w) {
+            if (($w['from_uid'] ?? '') === $uid && strpos((string)($w['time'] ?? ''), $today) === 0) $mineToday++;
+        }
+        if ($mineToday >= 3) evt_err('今天已经给 TA 挂了 3 条祝福，明天再来吧');
+        $wish = [
+            'id' => 'xw_' . bin2hex(random_bytes(4)),
+            'from_uid' => $uid,
+            'from_name' => (string)($_SESSION['user']['name'] ?? '朋友'),
+            'from_avatar' => (string)($_SESSION['user']['avatar'] ?? ''),
+            'text' => $text,
+            'ornament' => $ornament,
+            'time' => date('Y-m-d H:i:s'),
+        ];
+        $wishes[] = $wish;
+        $trees[$idx]['wishes'] = array_slice($wishes, -100);
+        $trees[$idx]['updated'] = max((int)($trees[$idx]['updated'] ?? 0), time());
+        write_json('xmas_trees.json', $trees);
+        echo json_encode(['success' => true, 'wish' => $wish], JSON_UNESCAPED_UNICODE);
+        break;
+    }
     case 'active': {
         $active = [];
         foreach (chatlite_events_all() as $ev) {

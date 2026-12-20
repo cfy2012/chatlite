@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221z12">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z14">
 </head>
 <body class="page-gradient">
 
@@ -524,6 +524,9 @@ input,textarea,select{font-family:inherit}
     <div class="rail-sep"></div>
     <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="favorites" data-tip="我的收藏" onclick="openAppView('favorites')">
+      <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/></svg>
     </button>
     <button class="rail-btn" data-rail="games" data-tip="游戏中心" onclick="openAppView('games')">
       <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4m-2-2v4M15 11h.01M18 13h.01"/></svg>
@@ -1720,7 +1723,8 @@ const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
 <script src="assets/js/chat.js?v=20261221z7"></script>
-<script src="assets/js/social.js?v=20261221z6"></script>
+<script src="assets/js/social.js?v=20261221z7"></script>
+<script src="assets/js/xmas.js?v=20261221b"></script>
 <script src="assets/js/server-workspace.js?v=20261221z"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
 <script src="assets/js/sidebar.js?v=20261221z12"></script>

@@ -237,9 +237,11 @@
           <span>分享这一刻的想法…</span>
         </button>
       </div>
+      <div id="xmasMomentSection"></div>
       <div class="moments-feed" id="momentFeedList">
         <div class="tiny-empty">加载中…</div>
       </div>`;
+    if (window.Xmas) { try { window.Xmas.renderMomentsSection(); } catch (e) {} }
     loadMoments(true);
   }
 
@@ -1197,6 +1199,7 @@
       const list = d.festivals || [];
       if (!list.length) { box.innerHTML = ''; return; }
       const f = list[0];
+      if (window.Xmas && f.id === 'christmas') { window.Xmas.mountHome(box); return; }
       box.innerHTML = `<div class="home-festival-card">
         <div class="hfc-tree">🎄</div>
         <div class="hfc-txt"><b>${escS(f.title || '节日活动')}</b><span>${escS(f.desc || '节日限定特效已上线，来看看大家留下的祝福。')}</span></div>
@@ -1205,6 +1208,11 @@
     } catch (e) { box.innerHTML = ''; }
   }
   function openFestivalFromHome() {
+    if (window.Xmas) {
+      if (window.Xmas.state && window.Xmas.state.configuredToday) window.Xmas.goMoments();
+      else window.Xmas.openSetup();
+      return;
+    }
     if (typeof window.__cfxOpen === 'function') { try { window.__cfxOpen(); return; } catch (e) {} }
     toastS('节日特效还在加载，稍等一秒再点');
   }

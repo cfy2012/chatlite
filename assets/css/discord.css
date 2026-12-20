@@ -2447,3 +2447,184 @@ body.view-open .main .chat-header{display:none!important}
   flex-wrap:wrap;
   pointer-events:auto;
 }
+/* ================= 每人一棵圣诞树（背景 / 树样式 / 朋友圈） ================= */
+.xcs-modal-open{overflow:hidden!important}
+.xcs-overlay{position:fixed;inset:0;z-index:99980;background:rgba(6,8,16,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto}
+.xcs-overlay[hidden]{display:none!important}
+.xcs-modal{width:min(760px,96vw);max-height:92vh;overflow-y:auto;background:#181a22;border:1px solid rgba(255,255,255,.12);border-radius:18px;box-shadow:0 24px 80px rgba(0,0,0,.62);padding:16px 18px 18px;color:#eef1f8}
+.xcs-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.xcs-modal-head b{display:block;font-size:16px;font-weight:800;color:#fff}
+.xcs-modal-head span{display:block;margin-top:3px;font-size:11.5px;color:#9aa1b2}
+.xcs-x{width:32px;height:32px;border-radius:50%;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.06);color:#dfe4ef;font-size:14px;cursor:pointer;flex:0 0 auto}
+.xcs-x:hover{background:rgba(255,255,255,.14)}
+.xcs-scene{position:relative;overflow:hidden;border-radius:14px;min-height:220px;display:flex;align-items:center;justify-content:center;isolation:isolate}
+.xbg-aurora{background:radial-gradient(110% 85% at 18% 12%,rgba(64,224,180,.5),transparent 55%),radial-gradient(95% 75% at 82% 18%,rgba(124,96,255,.58),transparent 60%),linear-gradient(180deg,#071a2c 0%,#0d2444 55%,#1d3a63 100%)}
+.xbg-snow{background:radial-gradient(100% 80% at 70% 10%,rgba(255,196,140,.8),transparent 55%),linear-gradient(180deg,#4a3b6b 0%,#b06a86 45%,#f3b79b 78%,#fbe5d4 100%)}
+.xbg-cabin{background:radial-gradient(80% 70% at 50% 30%,rgba(255,180,92,.5),transparent 60%),linear-gradient(180deg,#2b170f,#5b3220 58%,#8b5535 100%)}
+.xbg-galaxy{background:radial-gradient(70% 60% at 25% 20%,rgba(140,96,255,.45),transparent 60%),radial-gradient(80% 70% at 78% 70%,rgba(64,170,255,.35),transparent 62%),linear-gradient(180deg,#060816,#10143a 60%,#1c2352 100%)}
+.xcs-ground{position:absolute;left:-10%;right:-10%;bottom:-12%;height:30%;background:radial-gradient(60% 100% at 50% 0%,rgba(255,255,255,.86),rgba(224,238,255,.52) 55%,transparent 78%);pointer-events:none;z-index:0}
+.xbg-cabin .xcs-ground{background:radial-gradient(60% 100% at 50% 0%,rgba(255,214,160,.55),transparent 72%)}
+.xcs-snow{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.9) 0 1.4px,transparent 1.8px),radial-gradient(circle,rgba(255,255,255,.65) 0 1.2px,transparent 1.6px),radial-gradient(circle,rgba(255,255,255,.5) 0 1px,transparent 1.4px);background-size:70px 70px,110px 110px,150px 150px;background-position:0 0,18px 30px,45px 10px;opacity:.55;pointer-events:none;z-index:1}
+.xcs-stars{position:absolute;inset:0;background-image:radial-gradient(circle,rgba(255,255,255,.85) 0 1px,transparent 1.4px),radial-gradient(circle,rgba(255,235,180,.8) 0 1px,transparent 1.4px);background-size:120px 100px,170px 130px;background-position:20px 18px,70px 42px;opacity:.35;pointer-events:none;z-index:1}
+.xcs-tree-wrap{position:relative;z-index:2;display:flex;align-items:flex-end;justify-content:center;filter:drop-shadow(0 10px 18px rgba(0,0,0,.35))}
+.xcs-tree-wrap .xtree{width:132px;height:156px;display:block}
+.xtree .xt-shadow{fill:rgba(0,0,0,.32)}
+.xtree .xt-trunk{fill:#7a4a2a}
+.xtree .xt-l1,.xtree .xt-l2,.xtree .xt-l3{stroke:rgba(255,255,255,.14);stroke-width:1}
+.xtree .xt-snowcap{opacity:0;fill:#fff}
+.xtree.xst-classic .xt-l1{fill:#2f9e5f}
+.xtree.xst-classic .xt-l2{fill:#278a52}
+.xtree.xst-classic .xt-l3{fill:#1f7445}
+.xtree.xst-classic .xt-star{fill:#ffd866}
+.xtree.xst-classic .xt-orns circle{fill:#ff5a5f}
+.xtree.xst-classic .xt-orns circle:nth-child(2n){fill:#ffd866}
+.xtree.xst-frost .xt-l1{fill:#d9f4ff}
+.xtree.xst-frost .xt-l2{fill:#b9e8ff}
+.xtree.xst-frost .xt-l3{fill:#96d8fb}
+.xtree.xst-frost .xt-star{fill:#ffd1e8}
+.xtree.xst-frost .xt-orns circle{fill:#ff8fb8}
+.xtree.xst-frost .xt-orns circle:nth-child(2n){fill:#ffffff}
+.xtree.xst-frost .xt-snowcap{opacity:.92}
+.xtree.xst-gold .xt-l1{fill:#e2b342}
+.xtree.xst-gold .xt-l2{fill:#ce9a2c}
+.xtree.xst-gold .xt-l3{fill:#b7821f}
+.xtree.xst-gold .xt-star{fill:#fff4c2}
+.xtree.xst-gold .xt-orns circle{fill:#fff8dc}
+.xtree.xst-gold .xt-orns circle:nth-child(2n){fill:#ffdf8a}
+.xtree.xst-crystal .xt-l1{fill:#8fd0ff}
+.xtree.xst-crystal .xt-l2{fill:#63b4ff}
+.xtree.xst-crystal .xt-l3{fill:#3f8fe0}
+.xtree.xst-crystal .xt-star{fill:#eaf8ff}
+.xtree.xst-crystal .xt-orns circle{fill:#d7f2ff}
+.xtree.xst-crystal .xt-orns circle:nth-child(2n){fill:#ffffff}
+.xcs-greeting{position:absolute;left:12px;right:12px;bottom:10px;z-index:3;padding:6px 10px;border-radius:10px;background:rgba(8,10,20,.5);backdrop-filter:blur(8px);color:#fff;font-size:12px;font-weight:700;text-align:center;text-shadow:0 1px 3px rgba(0,0,0,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xcs-btn-main{border:0;border-radius:10px;padding:8px 14px;background:linear-gradient(135deg,#ffd166,#ffb347);color:#3b2412;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap}
+.xcs-btn-main:hover{filter:brightness(1.05)}
+.xcs-btn-main:disabled{opacity:.6;cursor:default}
+.xcs-btn-wide{width:100%;padding:10px 14px;margin-bottom:10px}
+.xcs-btn-soft{border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:6px 10px;background:rgba(255,255,255,.08);color:#eef1f8;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+.xcs-btn-soft:hover{background:rgba(255,255,255,.16)}
+
+/* 主页圣诞树卡片 */
+.xcs-home-card{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:linear-gradient(120deg,rgba(24,30,54,.96),rgba(40,27,66,.96));border:1px solid rgba(255,255,255,.1);box-shadow:0 10px 28px rgba(0,0,0,.22);margin-bottom:12px}
+.xcs-home-preview{width:104px;height:74px;flex:0 0 auto;border-radius:12px;overflow:hidden}
+.xcs-home-preview .xcs-scene{min-height:0;height:100%;border-radius:12px}
+.xcs-home-scene .xcs-tree-wrap .xtree{width:48px;height:58px}
+.xcs-home-scene .xcs-ground{bottom:-16%;height:34%}
+.xcs-home-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.xcs-home-txt b{font-size:14px;color:#fff;font-weight:800}
+.xcs-home-txt span{font-size:11.5px;color:#aeb5c6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* 朋友圈里的圣诞树区 */
+#xmasMomentSection{padding:12px 16px 0}
+.xcs-m-loading{padding:18px;text-align:center;color:#9aa1b2;font-size:12.5px}
+.xcs-m-wrap{padding:14px;border-radius:16px;background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid rgba(255,255,255,.09)}
+.xcs-m-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:10px}
+.xcs-m-head b{font-size:14px;color:#fff;font-weight:800}
+.xcs-m-head span{font-size:11.5px;color:#939baa}
+.xcs-mine-card{border-radius:14px;overflow:hidden;border:1px solid rgba(255,255,255,.12);cursor:pointer;transition:transform .16s,box-shadow .16s}
+.xcs-mine-card:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(0,0,0,.28)}
+.xcs-mine-scene{height:230px;border-radius:0;min-height:230px}
+.xcs-mine-scene .xcs-tree-wrap .xtree{width:172px;height:202px}
+.xcs-mine-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;background:rgba(10,12,20,.4)}
+.xcs-mine-info{min-width:0;display:flex;flex-direction:column;gap:2px}
+.xcs-mine-info b{font-size:13.5px;color:#fff}
+.xcs-mine-info span{font-size:11.5px;color:#a4acbc}
+.xcs-mine-empty{display:flex;align-items:center;gap:12px;padding:14px;border-radius:14px;border:1px dashed rgba(255,255,255,.18);background:rgba(255,255,255,.03)}
+.xcs-empty-tree{font-size:30px;line-height:1}
+.xcs-mine-empty>div:nth-child(2){flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.xcs-mine-empty b{font-size:13.5px;color:#fff}
+.xcs-mine-empty span{font-size:11.5px;color:#9aa1b2}
+.xcs-others{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.xcs-other-card{position:relative;display:flex;flex-direction:column;padding:0;border-radius:13px;overflow:hidden;border:1px solid rgba(255,255,255,.1);background:#1a1d28;color:#eef1f8;cursor:pointer;text-align:left;transition:transform .16s,box-shadow .16s}
+.xcs-other-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(0,0,0,.3)}
+.xcs-other-scene{height:116px;min-height:116px;border-radius:0}
+.xcs-other-scene .xcs-tree-wrap .xtree{width:70px;height:84px}
+.xcs-other-foot{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:7px 9px;background:rgba(10,12,20,.35)}
+.xcs-other-foot b{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.xcs-other-foot i{font-style:normal;font-size:11px;color:#ffd166;flex:0 0 auto}
+.xcs-m-divider{height:1px;margin:14px 0 2px;background:rgba(255,255,255,.08)}
+
+/* 装扮弹窗 */
+.xcs-setup-preview{height:210px;border-radius:14px;overflow:hidden;margin-bottom:12px}
+.xcs-setup-scene{height:100%;min-height:210px}
+.xcs-setup-scene .xcs-tree-wrap .xtree{width:150px;height:178px}
+.xcs-pick-sec{margin-bottom:11px}
+.xcs-pick-title{font-size:12px;font-weight:800;color:#dfe4ef;margin-bottom:7px}
+.xcs-bg-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.xcs-bg-opt{position:relative;display:flex;flex-direction:column;align-items:center;gap:5px;padding:6px;border-radius:12px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#cdd3e1;font-size:11.5px;font-weight:700;cursor:pointer;overflow:hidden}
+.xcs-bg-opt.active{border-color:#ffd166;color:#fff;box-shadow:0 0 0 2px rgba(255,209,102,.22)}
+.xcs-bg-thumb{display:block;width:100%;height:36px;border-radius:8px}
+.xcs-bg-opt.xbg-aurora .xcs-bg-thumb{background:linear-gradient(135deg,#143b5e,#4a7fe0,#63e0b0)}
+.xcs-bg-opt.xbg-snow .xcs-bg-thumb{background:linear-gradient(135deg,#6e4c7e,#e79a9e,#ffe3cc)}
+.xcs-bg-opt.xbg-cabin .xcs-bg-thumb{background:linear-gradient(135deg,#3a1f14,#8b5535,#ffbd6b)}
+.xcs-bg-opt.xbg-galaxy .xcs-bg-thumb{background:linear-gradient(135deg,#0a0d24,#4b3fa8,#5aa8ff)}
+.xcs-tree-pick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.xcs-tree-opt{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 4px 6px;border-radius:12px;border:1.5px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#cdd3e1;font-size:11.5px;font-weight:700;cursor:pointer}
+.xcs-tree-opt .xtree{width:42px;height:50px;display:block}
+.xcs-tree-opt.active{border-color:#ffd166;color:#fff;background:rgba(255,209,102,.08);box-shadow:0 0 0 2px rgba(255,209,102,.18)}
+.xcs-greet-row{margin:4px 0 12px}
+.xcs-greet-row input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.05);color:#fff;font-size:13px;outline:none}
+.xcs-greet-row input:focus{border-color:rgba(255,209,102,.7)}
+.xcs-modal-foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.xcs-modal-foot>span{font-size:11.5px;color:#939baa}
+
+/* 别人树详情 + 挂祝福 */
+.xcs-detail-body{display:flex;gap:14px;align-items:flex-start}
+.xcs-detail-art{flex:0 0 46%;min-width:0;border-radius:14px;overflow:hidden}
+.xcs-detail-scene{height:340px;min-height:300px}
+.xcs-detail-scene .xcs-tree-wrap .xtree{width:190px;height:222px}
+.xcs-detail-side{flex:1;min-width:0}
+.xcs-self-tip{padding:10px 12px;border-radius:11px;background:rgba(255,209,102,.09);border:1px solid rgba(255,209,102,.22);color:#f2e3b8;font-size:12px;line-height:1.55;margin-bottom:10px}
+.xcs-wish-form{padding:10px 12px 8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);margin-bottom:10px}
+.xcs-orn-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap}
+.xcs-orn-row>span{font-size:11.5px;color:#9aa1b2}
+.xcs-orn-list{display:flex;gap:4px;flex-wrap:wrap}
+.xcs-orn{width:28px;height:28px;border-radius:8px;border:1.5px solid transparent;background:rgba(255,255,255,.06);font-size:15px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.xcs-orn.active{border-color:#ffd166;background:rgba(255,209,102,.14)}
+.xcs-wish-input{display:flex;gap:6px}
+.xcs-wish-input input{flex:1;min-width:0;padding:9px 10px;border-radius:9px;border:1px solid rgba(255,255,255,.13);background:rgba(255,255,255,.05);color:#fff;font-size:12.5px;outline:none}
+.xcs-wish-input input:focus{border-color:rgba(255,209,102,.7)}
+.xcs-wish-input button{border:0;border-radius:9px;padding:0 12px;background:linear-gradient(135deg,#ffd166,#ffb347);color:#3b2412;font-weight:800;font-size:12.5px;cursor:pointer;white-space:nowrap}
+.xcs-wish-input button:disabled{opacity:.6}
+.xcs-wish-msg{margin-top:6px;min-height:16px;font-size:11.5px;color:#ff9a9a}
+.xcs-wish-msg.ok{color:#8ee6a8}
+.xcs-detail-wishes .xcs-wish-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:7px}
+.xcs-wish-head b{font-size:12.5px;color:#fff}
+.xcs-wish-head span{font-size:11px;color:#939baa}
+.xcs-detail-wishes{max-height:240px;overflow-y:auto;padding-right:2px}
+.xcs-wish-empty{padding:14px;text-align:center;font-size:12px;color:#939baa;border:1px dashed rgba(255,255,255,.14);border-radius:11px}
+.xcs-wish-item{display:flex;gap:8px;padding:8px 9px;border-radius:10px;background:rgba(255,255,255,.035);margin-bottom:6px}
+.xcs-wish-orn{font-size:16px;line-height:1.2;flex:0 0 auto}
+.xcs-wish-body{min-width:0;flex:1}
+.xcs-wish-body>div{font-size:12.5px;color:#eef1f8;word-break:break-word}
+.xcs-wish-body i{display:block;margin-top:3px;font-style:normal;font-size:10.5px;color:#8f97a8}
+
+@media (max-width:880px){
+  .xcs-overlay{padding:10px;align-items:flex-end}
+  .xcs-modal{width:100%;max-height:92vh;border-radius:18px 18px 14px 14px;padding:14px 13px 16px}
+  .xcs-setup-preview{height:170px}
+  .xcs-setup-scene{min-height:170px}
+  .xcs-setup-scene .xcs-tree-wrap .xtree{width:118px;height:140px}
+  .xcs-bg-pick,.xcs-tree-pick{grid-template-columns:repeat(4,1fr);gap:6px}
+  .xcs-bg-opt{font-size:10.5px;padding:5px 3px}
+  .xcs-tree-opt{font-size:10.5px;padding:6px 2px 5px}
+  .xcs-tree-opt .xtree{width:34px;height:40px}
+  .xcs-modal-foot{flex-direction:column;align-items:stretch}
+  .xcs-modal-foot>span{text-align:center}
+  .xcs-detail-body{flex-direction:column}
+  .xcs-detail-art{flex:none;width:100%}
+  .xcs-detail-scene{height:250px;min-height:250px}
+  .xcs-detail-scene .xcs-tree-wrap .xtree{width:150px;height:176px}
+  .xcs-detail-side{width:100%}
+  .xcs-detail-wishes{max-height:180px}
+  #xmasMomentSection{padding:10px 12px 0}
+  .xcs-mine-scene{height:190px;min-height:190px}
+  .xcs-mine-scene .xcs-tree-wrap .xtree{width:140px;height:164px}
+  .xcs-m-head{flex-direction:column;gap:2px}
+  .xcs-others{grid-template-columns:repeat(2,1fr)}
+  .xcs-home-card{gap:9px;padding:10px}
+  .xcs-home-preview{width:88px;height:64px}
+  .xcs-home-txt b{font-size:13px}
+  .xcs-home-txt span{font-size:10.5px}
+}
