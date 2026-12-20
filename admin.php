@@ -332,7 +332,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220v
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221w
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -410,6 +410,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.12.21 build w</b> · 群聊界面精修：700~880px 中窄屏改为「左侧栏常驻 + 聊天/服务器广场等视图在右栏打开」，不再点开群聊就把侧栏挤掉；聊天背景图降为低调纹理，标题栏/输入框/消息区层次收紧，更像正经 IM</li>
         <li><b>v2026.12.20 build v</b> · 首页大圣诞树移入侧栏空白区（放节日文件即生效、删文件即恢复）；通知可单条删除/一键清空；侧栏恢复干净的三分页（群聊/私信/通知）+ 首页烟火气卡片；取消服务器创建数量限制（仅金币约束）；后台新增存储分级管理（主服务器→社区/服务器→频道/群聊→用户群聊）与节日文件上传/删除</li>
 <li><b>v2026.12.20 build u</b> · 服务器与群聊彻底分开：左侧图标栏只放服务器，进入服务器后侧栏切换为频道列表，普通群聊/好友私信回到主页侧栏；AI 机器人新增 OpenClaw Gateway 一键预设</li>
 <li><b>v2026.12.20 build t</b> · 平台化大版本：主页改为全站服务器广场 + 社区→服务器→频道层级；新增金币经济（注册100、每日签到10~30、任务、商店、建服200、游戏10/次、节假日限免）与后台金币发放；新增节日活动配置（圣诞许愿树自动上线、全站飘雪、树上挂祝福，无需重新部署）；新增小程序平台（iframe 沙箱 + SDK 金币桥接）；服务器可接 OpenAI 兼容 AI 机器人</li>

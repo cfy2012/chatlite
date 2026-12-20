@@ -1789,3 +1789,113 @@ body.server-mode .ws-chan{border-radius:9px}
 @media (max-height:720px){
   .sidebar .home-bottom{max-height:42%}
 }
+
+/* ============================================================
+   build w：群聊主区精修 + 中窄屏「侧栏常驻、聊天/视图进右栏」
+   ============================================================ */
+/* 聊天区表面做扎实：背景图只作若隐若现的纹理，标题栏和输入区有层次 */
+.main{
+  border-left:1px solid rgba(0,0,0,.28);
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.018);
+}
+.chat-bg-layer{opacity:.055;filter:saturate(.45) brightness(.55)}
+.chat-header{
+  background:linear-gradient(180deg,rgba(255,255,255,.022),transparent),var(--chat-header-bg);
+  box-shadow:0 1px 0 rgba(0,0,0,.22),0 6px 18px rgba(0,0,0,.10);
+}
+.messages{padding-bottom:10px}
+.messages::-webkit-scrollbar{width:8px}
+.messages::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px;border:2px solid transparent;background-clip:padding-box}
+.messages::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.22);background-clip:padding-box}
+.input-area{
+  padding-top:0;
+  background:linear-gradient(180deg,transparent,var(--chat-bg) 42%);
+}
+.composer{
+  border-radius:10px;
+  box-shadow:0 1px 0 rgba(255,255,255,.035), 0 8px 20px rgba(0,0,0,.16);
+}
+.composer:focus-within{border-color:color-mix(in srgb,var(--accent) 55%,transparent)}
+
+/* 700~880px：不再是「点开群聊挤掉侧栏」，而是常驻 左栏 + 右栏 */
+@media (min-width:700px) and (max-width:880px){
+  .app,.app.with-drawer{
+    grid-template-columns:58px 224px minmax(0,1fr) !important;
+    height:100dvh !important;width:100vw !important;
+  }
+  body .app,body.mobile-room-selected .app{height:100dvh !important}
+  .rail{
+    display:flex !important;grid-column:1 !important;grid-row:1 !important;
+    height:100dvh;width:58px;box-sizing:border-box;
+    padding:8px 0 calc(10px + env(safe-area-inset-bottom));
+    gap:6px;overflow-y:auto;overflow-x:hidden;align-items:center;
+    z-index:130;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    border-right:1px solid rgba(0,0,0,.35);
+  }
+  .rail::-webkit-scrollbar{display:none}
+  .rail-btn{width:40px;height:40px;min-height:40px;border-radius:12px}
+  .rail-btn svg{width:20px;height:20px}
+  .rail-brand{border-radius:12px}
+  .rail-room .rail-room-letter{font-size:14px}
+  .rail-room[data-rail-room="lobby"] .rail-room-letter{font-size:18px}
+  .rail-room .rail-lock{width:15px;height:15px;font-size:8px;right:-1px;bottom:-1px}
+  .rail-btn::before{left:-7px;width:3px;border-radius:0 3px 3px 0}
+  .rail-btn:hover::before{height:14px}
+  .rail-btn.active::before{height:26px}
+  .rail-btn[data-tip]:hover::after{display:none}
+  .rail-sep{width:26px;margin:1px 0}
+  .rail-gh svg{width:22px;height:22px}
+  .rail-add{font-size:18px}
+
+  .sidebar{
+    display:flex !important;grid-column:2 !important;grid-row:1 !important;
+    height:100dvh !important;max-height:none !important;min-width:0;
+    overflow:hidden;border-right:1px solid rgba(0,0,0,.32);
+  }
+  body:not(.mobile-room-selected) .sidebar,
+  body.mobile-room-selected .sidebar{display:flex !important;height:100dvh !important}
+  .main{
+    display:flex !important;grid-column:3 !important;grid-row:1 !important;
+    height:100dvh !important;min-width:0 !important;
+    border-left:1px solid rgba(0,0,0,.25);
+  }
+  body.mobile-room-selected .mobile-back{display:none !important}
+  .mobile-back{display:none !important}
+
+  /* 视图层（服务器广场/游戏/通讯录等）也只在右栏打开，左侧栏一直留着 */
+  .view-layer{
+    left:282px !important;top:0 !important;right:0 !important;bottom:0 !important;z-index:90 !important;
+  }
+  body.view-open .rail{display:flex !important}
+  .view-inner{padding:12px 12px calc(56px + env(safe-area-inset-bottom)) !important}
+  .view-head{padding:10px 12px !important}
+  .view-head .vh-title{font-size:16px}
+  .srv-stats,.srv-grid,.discover-grid,.game-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important}
+
+  /* 右栏聊天：紧凑但不寒酸 */
+  .chat-header{height:48px;min-height:48px;padding:0 8px 0 12px !important;gap:6px}
+  .chat-header .room-titles .title{font-size:15px}
+  .messages{padding:12px 12px 6px}
+  .msg-row{padding:5px 6px;gap:10px}
+  .msg-avatar{width:34px;height:34px;min-width:34px;font-size:14px}
+  .msg-bubble,.msg-row.self .msg-bubble{font-size:14.5px}
+  .input-area{padding:0 10px 12px !important}
+  .composer{padding:7px 9px 4px}
+  .chat-header .room-actions .icon-btn{width:34px;height:34px}
+
+  /* 侧栏：224px 宽下的排版收紧 */
+  .sidebar .search{padding:8px 8px 4px}
+  .sidebar .actions{padding:4px 8px 6px}
+  .sidebar .sidebar-tabs{margin:4px 8px 2px}
+  .sidebar .room-item.rich{padding:8px 8px;margin:1px 6px}
+  .sidebar .room-item.rich .room-name{font-size:13px}
+  .sidebar .room-item.rich .room-preview{font-size:11px}
+  .sidebar .side-tools{padding:6px 8px 8px;gap:4px}
+  .sidebar .side-tools button,.sidebar .side-tools a{font-size:10.5px;padding:6px 2px}
+  .sidebar .home-bottom{max-height:44%;padding:2px 6px 8px}
+  .sidebar-footer{padding:8px 8px 10px}
+  .sidebar-footer .me-name{font-size:12.5px}
+  .sidebar-footer .me-code{font-size:9.5px}
+  body.server-mode .sidebar{padding-left:4px;padding-right:4px}
+  .github-cat{display:none !important}
+}
