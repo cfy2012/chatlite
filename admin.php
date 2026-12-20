@@ -197,7 +197,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
 <body class="page-gradient">
 <div class="admin-layout">
   <div class="admin-header">
-    <h1>⚙️ 管理面板 <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:<?php echo $isSuper ? '#f9a8d4' : '#93c5fd'; ?>"><?php echo $isSuper ? '超级管理员 · 系统 + 用户' : '管理员 · 仅用户管理'; ?></span></h1>
+    <h1>⚙️ 管理面板 <span style="font-size:11px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);color:<?php echo $isSuper ? '#f9a8d4' : '#93c5fd'; ?>"><?php echo $isSuper ? '超级管理员 · 全部权限' : '管理员 · 非破坏性管理'; ?></span></h1>
     <div class="nav">
       <a href="index.php">← 返回聊天</a>
       <select id="adminTheme" onchange="switchTheme(this.value)" style="padding:8px 10px;border-radius:10px;border:1px solid var(--border);font-size:12px;background:var(--bg);color:var(--text-primary)">
@@ -218,20 +218,17 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
   </div>
 
   <div class="tab-bar">
-    <?php if ($isSuper): ?><button class="tab-btn active" onclick="switchTab('main', this)">🏛️ 主服务器</button><?php endif; ?>
-    <button class="tab-btn <?php echo $isSuper ? '' : 'active'; ?>" onclick="switchTab('users', this)">👥 用户管理</button>
-    <?php if ($isSuper): ?>
+    <button class="tab-btn active" onclick="switchTab('main', this)">🏛️ 主服务器</button>
+    <button class="tab-btn" onclick="switchTab('users', this)">👥 用户管理</button>
     <button class="tab-btn" onclick="switchTab('rooms', this)">🏠 房间管理</button>
     <button class="tab-btn" onclick="switchTab('logs', this)">📋 登录日志</button>
     <button class="tab-btn" onclick="switchTab('economy', this)">🪙 金币 / 活动</button>
     <button class="tab-btn" onclick="switchTab('storage', this)">💾 存储管理</button>
     <button class="tab-btn" onclick="switchTab('tools', this)">🔧 系统工具</button>
     <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ 关于系统</button>
-    <?php endif; ?>
   </div>
 
   <!-- ===== build x：主服务器（不可删除 / 大厅限流与自动清理） ===== -->
-  <?php if ($isSuper): ?>
   <div class="tab-content active" id="tab-main">
     <div class="main-hero">
       <div class="mh-icon">🏛️</div>
@@ -265,18 +262,16 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     </div>
   </div>
 
-  <?php endif; ?>
-
   <!-- 用户管理 -->
-  <div class="tab-content <?php echo $isSuper ? '' : 'active'; ?>" id="tab-users">
+  <div class="tab-content" id="tab-users">
     <div class="panel-card">
       <div class="panel-head">
-        <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（<?php echo $isSuper ? '超级管理员可修改角色、删除用户及操作系统' : '管理员可禁用/启用用户、创建普通用户、发放或扣除积分'; ?>）</span></h3>
+        <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（<?php echo $isSuper ? '超级管理员可执行全部操作' : '管理员可禁用/启用用户、创建普通用户、发放或扣除积分'; ?>）</span></h3>
         <button class="btn-sm primary" onclick="openCreateUser()">＋ 创建用户</button>
       </div>
       <?php if (!$isSuper): ?>
       <div class="tool-desc" style="background:rgba(96,165,250,.10);border:1px solid rgba(96,165,250,.28);border-radius:12px;padding:10px 12px;margin-bottom:12px">
-        🛡️ 当前为<b>管理员</b>：只能管理版主及以下用户的账号状态与积分；修改角色、删除用户、房间/活动/存储/导入导出等系统操作仅<b>超级管理员</b>可用。
+        🛡️ 当前为<b>管理员</b>：可使用所有非破坏性管理功能（用户积分/账号状态、房间与公告、主服务器规则、活动、存储查看、导出等）；<b>修改角色、删除用户、清空/删除消息或房间、删除节日文件、导入覆盖、清空全站数据</b>仅<b>超级管理员</b>可用。
       </div>
       <?php endif; ?>
       <table class="admin-table users-table">
@@ -286,7 +281,6 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     </div>
   </div>
 
-  <?php if ($isSuper): ?>
   <!-- 房间管理 -->
   <div class="tab-content" id="tab-rooms">
     <div class="panel-card">
@@ -400,12 +394,19 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
           <div class="tool-desc">将用户、房间、消息、日志打包成一个 JSON 文件，方便迁移到其它服务器。</div>
           <a class="btn-sm primary" href="api/admin.php?action=export">下载备份</a>
         </div>
+        <?php if ($isSuper): ?>
         <div class="tool-item">
           <div class="tool-title">⬆️ 导入数据</div>
           <div class="tool-desc">从备份 JSON 恢复数据（将覆盖当前所有数据）。</div>
           <input type="file" id="importFile" accept="application/json,.json" style="font-size:12px;margin-bottom:10px;width:100%">
           <button class="btn-sm primary" onclick="importData()">选择文件并导入</button>
         </div>
+        <?php else: ?>
+        <div class="tool-item">
+          <div class="tool-title">⬆️ 导入数据 🔒</div>
+          <div class="tool-desc">导入会覆盖当前所有数据，属于破坏性操作，仅超级管理员可用。</div>
+        </div>
+        <?php endif; ?>
       </div>
       <div class="tool-row">
         <div class="tool-item">
@@ -414,11 +415,18 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
           <button class="btn-sm primary" onclick="runCleanup()">立即清理</button>
         </div>
       </div>
+      <?php if ($isSuper): ?>
       <div class="danger-zone">
         <div class="tool-title" style="color:var(--danger)">⚠️ 危险区域</div>
         <div class="tool-desc">清空网站全部数据（用户、房间、消息、日志），操作不可撤销，需要反复确认。清空后会重建默认管理员 ADMIN001。</div>
         <button class="btn-sm danger" onclick="clearAll()">🗑️ 清空所有数据</button>
       </div>
+      <?php else: ?>
+      <div class="tool-item">
+        <div class="tool-title">🔒 危险区域</div>
+        <div class="tool-desc">清空全站数据仅超级管理员可用。</div>
+      </div>
+      <?php endif; ?>
     </div>
   </div>
 
@@ -435,7 +443,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z5
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z6
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -513,7 +521,8 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.21 build z5</b> · 管理员/超级管理员权限分层：管理员只能管理版主及以下用户的账号状态与积分（新增发放/扣除指定积分），改角色、删除用户和房间/活动/存储/导入导出等系统操作仅超级管理员可用；后台按身份只显示有权使用的标签页</li>
+        <li><b>v2026.12.21 build z6</b> · 调整权限边界：管理员可做所有非破坏性管理（积分/用户状态/房间公告/主服务器规则/活动/存储查看/导出等），仅修改角色、删除用户、清空/删除房间消息、删除节日文件、导入覆盖、清空全站数据保留给超级管理员</li>
+    <li><b>v2026.12.21 build z5</b> · 管理员/超级管理员权限分层：管理员只能管理版主及以下用户的账号状态与积分（新增发放/扣除指定积分），改角色、删除用户和房间/活动/存储/导入导出等系统操作仅超级管理员可用；后台按身份只显示有权使用的标签页</li>
     <li><b>v2026.12.21 build z4</b> · 点小鸟/ChatLite 回主页（横幅 + 社区 + 服务器广场）；主页圣诞许愿树卡片（取消悬浮按钮和自动弹窗）；游戏中心增加限免横幅；新增「我的」管理页（我的服务器 / 我的群聊 / 社区）；群主可在群详情或「我的」里换群聊头像；侧栏重新分区美化，主题设置移出服务器页</li>
     <li><b>v2026.12.21 build z3</b> · 积分系统独立成「积分中心」整页：概览 / 每日任务 / 积分商店 / 收支明细四个标签页，不再和签到、商店弹层混在一起；左侧功能栏与最左导航栏均增加直接入口，统一文案为「积分」</li>
     <li><b>v2026.12.21 build y</b> · 圣诞许愿树重做为全屏主舞台：按照片重绘大圣诞树插画，祝福纸条直接挂在树枝上，每天首次打开自动展示一次，收起后可从右下角「圣诞许愿树」随时再开；左栏人性化精简：常用工具收进「更多功能」、烟火气卡片压缩、文案改直白（当前位置/正在看/好友私聊），新增「❓ 一分钟看懂 ChatLite」新手指引</li>
@@ -549,7 +558,6 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       </ul>
     </div>
   </div>
-  <?php endif; ?>
 </div>
 
 <!-- 创建用户模态 -->
@@ -601,7 +609,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
 </div>
 
 <script>window.ADMIN_IS_SUPER = <?php echo $isSuper ? 'true' : 'false'; ?>; window.ADMIN_ME_ID = <?php echo json_encode((string)$user['id']); ?>;</script>
-<script src="assets/js/admin.js?v=20261221y"></script>
+<script src="assets/js/admin.js?v=20261221z"></script>
 <script src="assets/js/pwa.js?v=20261221x"></script>
 <script>
 (function(){

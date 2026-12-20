@@ -381,7 +381,7 @@ function chatlite_user_can_manage_server($srv, $uid = null, $role = null) {
     if (!$srv) return false;
     if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
     if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    if ($role === ROLE_SUPER) return true;
+    if ($role <= ROLE_ADMIN) return true;
     return ($srv['owner_id'] ?? '') === $uid;
 }
 /**

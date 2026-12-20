@@ -3,7 +3,7 @@
  */
 const ADMIN_IS_SUPER = window.ADMIN_IS_SUPER === true;
 const ADMIN_ME_ID = window.ADMIN_ME_ID || '';
-let currentTab = ADMIN_IS_SUPER ? 'main' : 'users';
+let currentTab = 'main';
 let adminUsersCache = [];
 let coinAdjustUserId = '';
 
@@ -18,8 +18,8 @@ function switchTheme(theme) {
   const saved = localStorage.getItem('chat_theme');
   if (saved) switchTheme(saved);
   loadStats();
+  loadMainServer();
   loadUsers();
-  if (ADMIN_IS_SUPER) loadMainServer();
 })();
 
 // 切换Tab
@@ -158,8 +158,8 @@ async function loadUsers() {
           ops += '<button class="btn-sm" onclick="changeRole(\'' + u.id + '\',' + u.role + ')">改角色</button>';
           ops += '<button class="btn-sm danger" onclick="deleteUser(\'' + u.id + '\')">删除</button>';
         }
-      } else if (role >= 2) {
-        ops += '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>';
+      } else if (role > 0) {
+        if (!isSelf) ops += '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>';
         ops += '<button class="btn-sm" onclick="openCoinModal(\'' + u.id + '\')">🪙 积分</button>';
       } else {
         ops = '<span style="font-size:12px;color:var(--text-secondary)">无权操作</span>';
@@ -520,8 +520,9 @@ async function loadEventsAdmin() {
             时间：${escapeHtml(f.start || '文件在即生效')} ~ ${escapeHtml(f.end || '长期')} · 模式：${escapeHtml(f.mode)} · ${f.wishes ? '支持许愿' : '纯展示'}
           </div>
           <div class="form-inline">
-            <button class="btn-sm danger" onclick="adminDeleteFestival('${escapeHtml(f.file)}', this)">🗑️ 删除这个节日文件</button>
-            <span style="font-size:11.5px;color:var(--text-secondary)">删掉文件后，首页特效会立刻消失</span>
+            ${ADMIN_IS_SUPER
+              ? `<button class="btn-sm danger" onclick="adminDeleteFestival('${escapeHtml(f.file)}', this)">🗑️ 删除这个节日文件</button><span style="font-size:11.5px;color:var(--text-secondary)">删掉文件后，首页特效会立刻消失</span>`
+              : `<span style="font-size:11.5px;color:var(--text-secondary)">🔒 删除节日文件属于破坏性操作，仅超级管理员可用</span>`}
           </div>
         </div>`).join('');
       }
@@ -588,8 +589,9 @@ function stRoomRow(r, kind) {
       </div>
     </div>
     <div class="st-ops">
-      <button class="btn-sm" onclick="adminStorageClearRoom('${stEsc(r.id)}', this)">🧹 清空消息</button>
-      ${canDel ? `<button class="btn-sm danger" onclick="adminStorageDeleteRoom('${stEsc(r.id)}', this)">🗑️ 删除群聊</button>` : ''}
+      ${ADMIN_IS_SUPER
+        ? `<button class="btn-sm" onclick="adminStorageClearRoom('${stEsc(r.id)}', this)">🧹 清空消息</button>${canDel ? `<button class="btn-sm danger" onclick="adminStorageDeleteRoom('${stEsc(r.id)}', this)">🗑️ 删除群聊</button>` : ''}`
+        : '<span class="st-badge">🔒 清空/删除仅超管可用</span>'}
     </div>
   </div>`;
 }

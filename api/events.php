@@ -202,14 +202,14 @@ switch ($action) {
         break;
     }
     case 'list': {
-        if ($role !== ROLE_SUPER) evt_err('仅超级管理员可查看全部活动配置', 403);
+        if ($role > ROLE_ADMIN) evt_err('仅管理员可查看全部活动配置', 403);
         $files = [];
         foreach (chatlite_festivals_all(false) as $f) $files[] = evt_festival_public($f, false);
         echo json_encode(['events' => chatlite_events_all(), 'festivals' => $files], JSON_UNESCAPED_UNICODE);
         break;
     }
     case 'save': {
-        if ($role !== ROLE_SUPER) evt_err('仅超级管理员可修改活动', 403);
+        if ($role > ROLE_ADMIN) evt_err('仅管理员可修改活动', 403);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') evt_err('请使用 POST', 405);
         $id = trim((string)($input['id'] ?? ''));
         $events = chatlite_events_all();
@@ -231,7 +231,7 @@ switch ($action) {
         break;
     }
     case 'upload_festival': {
-        if ($role !== ROLE_SUPER) evt_err('仅超级管理员可上传节日文件', 403);
+        if ($role > ROLE_ADMIN) evt_err('仅管理员可上传节日文件', 403);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') evt_err('请使用 POST', 405);
         if (empty($_FILES['file']) || ($_FILES['file']['error'] ?? 1) !== UPLOAD_ERR_OK) evt_err('没有收到文件');
         $tmp = $_FILES['file']['tmp_name'];

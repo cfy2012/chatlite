@@ -182,7 +182,7 @@ switch ($action) {
     case 'delete': {
         $s = chatlite_server_find(trim((string)($input['id'] ?? '')));
         if (!$s) srv_err('服务器不存在', 404);
-        if (!chatlite_user_can_manage_server($s, $me, $role)) srv_err('仅服主或管理员可解散服务器', 403);
+        if (!(($s['owner_id'] ?? '') === $me || $role === ROLE_SUPER)) srv_err('仅服主或超级管理员可解散服务器', 403);
         $rooms = read_json('rooms.json');
         $keep = [];
         foreach ($rooms as $r) {
@@ -220,7 +220,7 @@ switch ($action) {
     case 'delete_channel': {
         $s = chatlite_server_find(trim((string)($input['id'] ?? '')));
         if (!$s) srv_err('服务器不存在', 404);
-        if (!chatlite_user_can_manage_server($s, $me, $role)) srv_err('仅服主或管理员可删除频道', 403);
+        if (!(($s['owner_id'] ?? '') === $me || $role === ROLE_SUPER)) srv_err('仅服主或超级管理员可删除频道', 403);
         $roomId = trim((string)($input['room'] ?? ''));
         $rooms = read_json('rooms.json');
         $target = null; $cnt = 0;

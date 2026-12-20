@@ -12,10 +12,10 @@ function admin_is_super() {
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
-// 权限分层：超级管理员 = 系统管理（删除/导入/房间/活动/存储等）；管理员 = 仅用户与积分管理
+// 权限分层：管理员可做所有非破坏性管理（用户/积分/房间/公告/活动/存储查看/导出等）；
+// 仅毁灭性或系统级操作保留给超级管理员。
 $super_only_actions = [
-    'update_role', 'delete_user', 'add_room', 'set_room_pwd', 'clear_all', 'export', 'import',
-    'storage_tree', 'storage_clear_room', 'storage_delete_room', 'main_server_get', 'main_server_save', 'logs'
+    'update_role', 'delete_user', 'clear_all', 'import', 'storage_clear_room', 'storage_delete_room'
 ];
 if (in_array($action, $super_only_actions, true) && !admin_is_super()) {
     http_response_code(403);
@@ -75,8 +75,8 @@ function economy_grant() {
     $target = null;
     foreach (read_json('users.json') as $u) if (($u['id'] ?? '') === $uid) { $target = $u; break; }
     if (!$target) { echo json_encode(['error' => '用户不存在'], JSON_UNESCAPED_UNICODE); return; }
-    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
-        echo json_encode(['error' => '管理员只能调整版主及以下用户的积分'], JSON_UNESCAPED_UNICODE);
+    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) === ROLE_SUPER) {
+        echo json_encode(['error' => '管理员不能调整超级管理员的积分'], JSON_UNESCAPED_UNICODE);
         return;
     }
     $cur = chatlite_econ_wallet($uid);
@@ -150,8 +150,8 @@ function toggle_user() {
         if (($u['id'] ?? '') === $user_id) { $target = $u; $targetIdx = $idx; break; }
     }
     if (!$target) { echo json_encode(['error' => '用户不存在'], JSON_UNESCAPED_UNICODE); return; }
-    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) <= ROLE_ADMIN) {
-        echo json_encode(['error' => '管理员只能管理版主及以下用户'], JSON_UNESCAPED_UNICODE);
+    if (!admin_is_super() && intval($target['role'] ?? ROLE_USER) === ROLE_SUPER) {
+        echo json_encode(['error' => '管理员不能禁用/启用超级管理员'], JSON_UNESCAPED_UNICODE);
         return;
     }
     $users[$targetIdx]['status'] = empty($target['status']) ? 1 : 0;
@@ -213,13 +213,13 @@ function set_notice() {
         if (($r['id'] ?? '') === $room && ($r['owner_id'] ?? '') === ($_SESSION['user']['id'] ?? '')) { $is_owner = true; break; }
     }
     $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    $is_admin = ($role === ROLE_SUPER);
+    $is_admin = ($role <= ROLE_ADMIN);
     if (!$is_owner && !$is_admin) {
-        echo json_encode(['error' => '仅群主/超级管理员可修改公告'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => '仅群主/管理员可修改公告'], JSON_UNESCAPED_UNICODE);
         return;
     }
     if ($room === 'lobby' && !$is_admin) {
-        echo json_encode(['error' => '仅超级管理员可修改大厅公告'], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['error' => '仅管理员可修改大厅公告'], JSON_UNESCAPED_UNICODE);
         return;
     }
 
