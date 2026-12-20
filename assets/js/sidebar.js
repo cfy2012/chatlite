@@ -107,6 +107,7 @@
       ? '<img class="sb-pop-av-img" src="' + sbEsc(o.avatar) + '" alt="">'
       : '<b class="sb-pop-av-fallback">' + sbEsc(fallback) + '</b>';
     card.innerHTML =
+      '<span class="sb-pop-tail"></span>' +
       '<span class="sb-pop-glow"></span>' +
       '<div class="sb-pop-main">' +
         '<div class="sb-pop-av">' +
