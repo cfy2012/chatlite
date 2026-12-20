@@ -8,6 +8,15 @@ require_login();
 
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 
+// 服务器频道访问控制：无权限直接 403
+function chat_room_guard($room) {
+    if (!chatlite_can_access_room($room)) {
+        http_response_code(403);
+        echo json_encode(['error' => '无权访问该服务器频道，请先通过邀请码加入服务器']);
+        exit;
+    }
+}
+
 switch ($action) {
     case 'send':      handle_send(); break;
     case 'fetch':     handle_fetch(); break;
@@ -126,6 +135,7 @@ function handle_send() {
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $msg = trim($input['msg'] ?? '');
     $room = $input['room'] ?? 'lobby';
+    chat_room_guard($room);
     $type = $input['type'] ?? 'text'; // text, image, voice, system
     $duration = intval($input['duration'] ?? 0); // 语音时长(秒)
 
@@ -304,6 +314,7 @@ function handle_send() {
 function handle_fetch() {
     $since = intval($_GET['since'] ?? 0);
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $messages = read_json('messages.json');
 
     $result = [];
@@ -474,6 +485,7 @@ function handle_pin() {
 // 当前房间置顶消息列表
 function handle_pinned() {
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $out = [];
     foreach (read_json('messages.json') as $m) {
         if (($m['room'] ?? '') !== $room || empty($m['pinned']) || !empty($m['recalled'])) continue;
@@ -745,6 +757,7 @@ function handle_room_files() {
     require_login();
     $room = trim((string)($_GET['room'] ?? 'lobby'));
     if ($room === '') $room = 'lobby';
+    chat_room_guard($room);
     $messages = read_json('messages.json');
     $out = [];
     foreach ($messages as $m) {
@@ -767,6 +780,7 @@ function handle_room_files() {
 
 function handle_history() {
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $page = max(1, intval($_GET['page'] ?? 1));
     $per_page = 30;
     $messages = read_json('messages.json');
@@ -801,6 +815,7 @@ function handle_rooms() {
     $rooms = read_json('rooms.json');
     $result = [];
     foreach ($rooms as $r) {
+        if (!chatlite_can_access_room($r['id'] ?? '')) continue;
         // 不向前端泄露明文密码，仅暴露是否加锁；暴露群主便于前端显示权限
         $result[] = [
             'id' => $r['id'] ?? '',
@@ -832,6 +847,10 @@ function handle_join() {
         echo json_encode(['error' => '房间不存在']);
         return;
     }
+    if (!chatlite_can_access_room($room)) {
+        echo json_encode(['error' => '该房间属于受保护的服务器，请先使用服务器邀请码加入']);
+        return;
+    }
     if (!empty($found['password']) && $found['password'] !== $pwd) {
         echo json_encode(['error' => '房间密码错误']);
         return;
@@ -858,13 +877,30 @@ function handle_create() {
 
     $rooms = read_json('rooms.json');
     $id = 'room_' . substr(bin2hex(random_bytes(4)), 0, 8);
+    $uid = $_SESSION['user']['id'];
+    $uname = $_SESSION['user']['name'] ?? '';
+    // Discord 式：每个新建房间自动配套一个「服务器」，建群者就是服主，可在服务器面板里管理频道与成员
+    $servers = chatlite_servers();
+    $srv = [
+        'id' => 'srv_' . substr(bin2hex(random_bytes(4)), 0, 8),
+        'name' => $name,
+        'desc' => $desc,
+        'owner_id' => $uid,
+        'owner_name' => $uname,
+        'members' => [$uid],
+        'invite_code' => substr(bin2hex(random_bytes(4)), 0, 8),
+        'created_at' => date('Y-m-d H:i:s')
+    ];
+    $servers[] = $srv;
+    write_json('servers.json', $servers);
     $new = [
         'id'         => $id,
         'name'       => $name,
         'desc'       => $desc,
         'password'   => $pwd,
-        'owner_id'   => $_SESSION['user']['id'],
-        'owner_name' => $_SESSION['user']['name'] ?? '',
+        'owner_id'   => $uid,
+        'owner_name' => $uname,
+        'server_id'  => $srv['id'],
         'created_at' => date('Y-m-d H:i:s')
     ];
     $rooms[] = $new;
@@ -884,13 +920,14 @@ function handle_create() {
     ];
     write_json('messages.json', $messages);
 
-    echo json_encode(['success' => true, 'room' => ['id' => $id, 'name' => $name, 'desc' => $desc, 'locked' => !empty($pwd)]]);
+    echo json_encode(['success' => true, 'room' => ['id' => $id, 'name' => $name, 'desc' => $desc, 'locked' => !empty($pwd)], 'server_id' => $srv['id']]);
 }
 
 // 房间成员（大厅返回全部在线用户；其它房间返回曾经发过消息的人）
 function handle_members() {
     require_login();
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $mutes = read_json('mutes.json');
     $room_mutes = $mutes[$room] ?? [];
     $mk = function ($u) use ($room_mutes) {
@@ -945,6 +982,7 @@ function handle_members() {
 function handle_search() {
     require_login();
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $q = trim($_GET['q'] ?? '');
     if (mb_strlen($q) < 1) { echo json_encode(['messages' => []]); return; }
     $messages = read_json('messages.json');
@@ -962,6 +1000,7 @@ function handle_search() {
 // 拉取某房间的群公告（任何登录用户）
 function handle_notice() {
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $notices = read_json('notices.json');
     foreach ($notices as $n) {
         if (($n['room_id'] ?? '') === $room) {
@@ -1139,6 +1178,7 @@ function handle_read() {
     require_login();
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $room = $input['room'] ?? 'lobby';
+    chat_room_guard($room);
     $ts = intval($input['ts'] ?? 0);
     if ($ts <= 0) { echo json_encode(['success' => true]); return; }
     $uid = $_SESSION['user']['id'];
@@ -1154,6 +1194,7 @@ function handle_typing() {
     require_login();
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $room = $input['room'] ?? 'lobby';
+    chat_room_guard($room);
     $on = intval($input['on'] ?? 0);
     $uid = $_SESSION['user']['id'];
     $typing = read_json('typing.json');
@@ -1169,6 +1210,7 @@ function handle_typing() {
 function handle_typing_list() {
     require_login();
     $room = $_GET['room'] ?? 'lobby';
+    chat_room_guard($room);
     $typing = read_json('typing.json');
     $now = time();
     $out = [];

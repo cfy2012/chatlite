@@ -4319,6 +4319,8 @@ function serverMenuAction(action) {
   try {
     if (action === 'invite') { if (typeof sidebarCopyInvite === 'function') sidebarCopyInvite(); }
     else if (action === 'favorites') { if (typeof openAppView === 'function') openAppView('favorites'); }
+    else if (action === 'servers') { if (typeof openAppView === 'function') openAppView('servers'); }
+    else if (action === 'api') { if (typeof openAppView === 'function') openAppView('api'); }
     else if (action === 'roomSettings') { if (typeof sidebarOpenRoomSettings === 'function') sidebarOpenRoomSettings(); }
     else if (action === 'theme') { if (typeof cycleTheme === 'function') cycleTheme(); }
     else if (action === 'refresh') { if (typeof sidebarRefresh === 'function') sidebarRefresh(true); if (typeof window.toast === 'function') window.toast('侧栏已刷新'); }

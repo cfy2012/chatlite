@@ -2,7 +2,9 @@
 require_once 'config.php';
 if (empty($_SESSION['user'])) { header('Location: login.php'); exit; }
 $user = $_SESSION['user'];
-$rooms = read_json('rooms.json');
+$rooms = array_values(array_filter(read_json('rooms.json'), function ($r) {
+    return chatlite_can_access_room($r['id'] ?? '');
+}));
 $roleNames = ['超级管理员','管理员','版主','VIP','用户','访客'];
 $roleName = $roleNames[$user['role']] ?? '用户';
 $isAdmin = ($user['role'] <= ROLE_ADMIN);
@@ -482,7 +484,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220t">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220u">
 </head>
 <body class="page-gradient">
 
@@ -558,6 +560,8 @@ input,textarea,select{font-family:inherit}
       <div class="server-menu" id="serverMenu" hidden onclick="event.stopPropagation()">
         <button type="button" onclick="serverMenuAction('invite')"><span>🔗</span>复制邀请链接</button>
         <button type="button" onclick="serverMenuAction('favorites')"><span>⭐</span>我的收藏</button>
+        <button type="button" onclick="serverMenuAction('servers')"><span>🖥️</span>我的服务器</button>
+        <button type="button" onclick="serverMenuAction('api')"><span>🔌</span>开放 API</button>
         <button type="button" onclick="serverMenuAction('roomSettings')"><span>⚙️</span>当前房间设置</button>
         <button type="button" onclick="serverMenuAction('theme')"><span>🎨</span>切换主题</button>
         <button type="button" onclick="serverMenuAction('refresh')"><span>🔄</span>刷新侧栏</button>
@@ -1600,8 +1604,8 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220v"></script>
-<script src="assets/js/social.js?v=20261220d"></script>
+<script src="assets/js/chat.js?v=20261220w"></script>
+<script src="assets/js/social.js?v=20261220e"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220g"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>

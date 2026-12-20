@@ -7,7 +7,7 @@
   'use strict';
 
   const $v = id => document.getElementById(id);
-  const VIEWS = ['discover', 'moments', 'games', 'community', 'contacts', 'me', 'favorites'];
+  const VIEWS = ['discover', 'moments', 'games', 'community', 'contacts', 'me', 'favorites', 'servers', 'api'];
   const THEME_LIST = ['default', 'dark', 'warm', 'nature', 'ocean', 'sunset'];
   const state = {
     view: null,
@@ -132,6 +132,8 @@
     else if (name === 'contacts') renderContacts();
     else if (name === 'me') renderMe();
     else if (name === 'favorites') renderFavorites();
+    else if (name === 'servers') renderServers();
+    else if (name === 'api') renderApiView();
   }
 
   function closeAppView() {
@@ -996,6 +998,10 @@
         <div class="me-list">
           <button class="me-row" onclick="openDrawer('me')"><span class="mr-icon">✏️</span><span class="mr-label">编辑资料 / 修改密码</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('community')"><span class="mr-icon">🚀</span><span class="mr-label">我的站点</span><span class="mr-val" id="mySiteCount">—</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('servers')"><span class="mr-icon">🖥️</span><span class="mr-label">我的服务器</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('api')"><span class="mr-icon">🔌</span><span class="mr-label">开放 API</span><span class="mr-val">给其它项目接入</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('servers')"><span class="mr-icon">🖥️</span><span class="mr-label">我的服务器</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('api')"><span class="mr-icon">🔌</span><span class="mr-label">开放 API</span><span class="mr-val">接入</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('favorites')"><span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span></button>
         </div>
         <div class="section-label">主题</div>
@@ -1073,6 +1079,278 @@
     if (d) d.remove();
   }
 
+  // ---------- 服务器（Discord 式：频道分组 + 服主管理面板） ----------
+  const srvState = { list: [], sel: '', showCreate: false, loading: false };
+  const apiState = { tokens: [], newToken: '' };
+
+  function renderServers() {
+    setHead('服务器', '<button class="vh-btn primary" onclick="serverToggleCreate()">＋ 新建</button>');
+    $v('viewBody').innerHTML = '<div class="view-inner" id="srvRoot"><div class="tiny-empty">加载中…</div></div>';
+    loadServers();
+  }
+  async function loadServers() {
+    try {
+      const d = await getJSON('api/servers.php?action=list');
+      srvState.list = d.servers || [];
+    } catch (e) { srvState.list = []; toastS('服务器列表加载失败'); }
+    drawServers();
+  }
+  function serverToggleCreate() {
+    srvState.showCreate = !srvState.showCreate;
+    drawServers();
+  }
+  async function serverCreate() {
+    const n = ($v('srvNewName') || {}).value || '';
+    const ds = ($v('srvNewDesc') || {}).value || '';
+    const ch = ($v('srvNewChan') || {}).value || '';
+    if (!n.trim()) { toastS('请填写服务器名称'); return; }
+    const d = await postJSON('api/servers.php?action=create', { name: n.trim(), desc: ds.trim(), channel: ch.trim() });
+    if (d.error) { toastS(d.error); return; }
+    toastS('服务器已创建');
+    srvState.showCreate = false;
+    srvState.sel = d.server.id;
+    await loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  async function serverJoin() {
+    const c = ($v('srvJoinCode') || {}).value || '';
+    if (!c.trim()) { toastS('请输入邀请码'); return; }
+    const d = await postJSON('api/servers.php?action=join', { code: c.trim() });
+    if (d.error) { toastS(d.error); return; }
+    toastS('已加入服务器：' + (d.server && d.server.name || ''));
+    await loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  function serverSelect(id) { srvState.sel = (srvState.sel === id ? '' : id); drawServers(); }
+  function serverCopyInvite(id) {
+    const s = srvState.list.find(x => x.id === id);
+    if (!s || !s.invite_code) { toastS('没有可用邀请码'); return; }
+    const txt = s.invite_code;
+    if (typeof window.copyText === 'function') window.copyText(txt); else toastS('邀请码：' + txt);
+  }
+  async function serverUpdate(id) {
+    const n = ($v('srvEditName') || {}).value || '';
+    const ds = ($v('srvEditDesc') || {}).value || '';
+    const d = await postJSON('api/servers.php?action=update', { id, name: n.trim(), desc: ds.trim() });
+    if (d.error) { toastS(d.error); return; }
+    toastS('已保存'); loadServers();
+  }
+  async function serverRegenInvite(id) {
+    const d = await postJSON('api/servers.php?action=regen_invite', { id });
+    if (d.error) { toastS(d.error); return; }
+    toastS('邀请码已重置'); loadServers();
+  }
+  async function serverAddChannel(id) {
+    const n = ($v('srvNewChannel') || {}).value || '';
+    if (!n.trim()) { toastS('请输入频道名'); return; }
+    const d = await postJSON('api/servers.php?action=add_channel', { id, name: n.trim() });
+    if (d.error) { toastS(d.error); return; }
+    toastS('频道已创建'); loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  async function serverDeleteChannel(sid, rid) {
+    if (typeof confirm === 'function' && !confirm('删除该频道及其消息？')) return;
+    const d = await postJSON('api/servers.php?action=delete_channel', { id: sid, room: rid });
+    if (d.error) { toastS(d.error); return; }
+    toastS('频道已删除'); loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  async function serverAddMember(id) {
+    const code = ($v('srvAddMemberCode') || {}).value || '';
+    if (!code.trim()) { toastS('请输入用户编码或 ID'); return; }
+    const d = await postJSON('api/servers.php?action=add_member', { id, code: code.trim() });
+    if (d.error) { toastS(d.error); return; }
+    toastS('已添加成员'); loadServers();
+  }
+  async function serverRemoveMember(id, uid) {
+    const d = await postJSON('api/servers.php?action=remove_member', { id, user: uid });
+    if (d.error) { toastS(d.error); return; }
+    toastS('已移除成员'); loadServers();
+  }
+  async function serverDelete(id) {
+    if (typeof confirm === 'function' && !confirm('确定解散该服务器？所有频道和消息都会被删除。')) return;
+    const d = await postJSON('api/servers.php?action=delete', { id });
+    if (d.error) { toastS(d.error); return; }
+    toastS('服务器已解散'); srvState.sel = ''; loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  async function serverLeave(id) {
+    const d = await postJSON('api/servers.php?action=leave', { id });
+    if (d.error) { toastS(d.error); return; }
+    toastS('已退出服务器'); srvState.sel = ''; loadServers();
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+  }
+  function serverEnterRoom(rid) {
+    if (typeof window.closeAppView === 'function') window.closeAppView();
+    if (typeof window.switchRoom === 'function') window.switchRoom(rid);
+  }
+  function drawServers() {
+    const root = $v('srvRoot');
+    if (!root) return;
+    const list = srvState.list || [];
+    const createBox = srvState.showCreate ? `
+      <div class="srv-card srv-form">
+        <div class="srv-form-title">新建服务器</div>
+        <input class="srv-input" id="srvNewName" maxlength="30" placeholder="服务器名称（必填）">
+        <input class="srv-input" id="srvNewDesc" maxlength="120" placeholder="简介（可选）">
+        <input class="srv-input" id="srvNewChan" maxlength="20" placeholder="第一个频道名（默认：大厅）">
+        <div class="srv-row-btns">
+          <button class="vh-btn primary" onclick="serverCreate()">创建</button>
+          <button class="vh-btn" onclick="serverToggleCreate()">取消</button>
+        </div>
+      </div>` : '';
+    const joinBox = `
+      <div class="srv-card srv-join">
+        <div class="srv-join-title">🔑 通过邀请码加入服务器</div>
+        <div class="srv-inline">
+          <input class="srv-input" id="srvJoinCode" maxlength="32" placeholder="输入服务器邀请码">
+          <button class="vh-btn primary" onclick="serverJoin()">加入</button>
+        </div>
+      </div>`;
+    const cards = list.map(s => {
+      const open = srvState.sel === s.id;
+      const chs = (s.channels || []).map(c => `
+        <div class="srv-item">
+          <button class="srv-item-main" onclick="serverEnterRoom('${escS(c.id)}')"># ${escS(c.name)}${c.locked ? ' 🔒' : ''}</button>
+          ${s.can_manage && (s.channels || []).length > 1 ? `<button class="srv-mini danger" onclick="serverDeleteChannel('${escS(s.id)}','${escS(c.id)}')">删除</button>` : ''}
+        </div>`).join('') || '<div class="tiny-empty">还没有频道</div>';
+      const mems = (s.members || []).map(m => `
+        <span class="srv-chip">${m.role === 'owner' ? '👑 ' : ''}${escS(m.name)}${s.can_manage && m.role !== 'owner' ? ` <button class="srv-chip-x" onclick="serverRemoveMember('${escS(s.id)}','${escS(m.id)}')" title="移除">×</button>` : ''}</span>`).join('');
+      const detail = open ? `
+        <div class="srv-detail">
+          ${s.can_manage ? `
+            <div class="srv-sec-title">基本设置</div>
+            <input class="srv-input" id="srvEditName" maxlength="30" value="${escS(s.name)}" placeholder="服务器名称">
+            <input class="srv-input" id="srvEditDesc" maxlength="120" value="${escS(s.desc || '')}" placeholder="简介">
+            <button class="vh-btn primary" onclick="serverUpdate('${escS(s.id)}')">保存设置</button>
+            <div class="srv-sec-title">邀请码</div>
+            <div class="srv-inline">
+              <code class="srv-code">${escS(s.invite_code || '—')}</code>
+              <button class="vh-btn" onclick="serverCopyInvite('${escS(s.id)}')">复制</button>
+              <button class="vh-btn" onclick="serverRegenInvite('${escS(s.id)}')">重置</button>
+            </div>` : ''}
+          <div class="srv-sec-title">频道（${(s.channels || []).length}）</div>
+          <div class="srv-list">${chs}</div>
+          ${s.can_manage ? `<div class="srv-inline"><input class="srv-input" id="srvNewChannel" maxlength="20" placeholder="新频道名"><button class="vh-btn primary" onclick="serverAddChannel('${escS(s.id)}')">＋ 加频道</button></div>` : ''}
+          <div class="srv-sec-title">成员（${(s.members || []).length}）</div>
+          <div class="srv-chips">${mems}</div>
+          ${s.can_manage ? `<div class="srv-inline"><input class="srv-input" id="srvAddMemberCode" maxlength="40" placeholder="用户编码 / 用户 ID"><button class="vh-btn primary" onclick="serverAddMember('${escS(s.id)}')">＋ 加成员</button></div>` : ''}
+          <div class="srv-danger-row">
+            ${s.is_owner || s.can_manage ? `<button class="vh-btn srv-danger" onclick="serverDelete('${escS(s.id)}')">解散服务器</button>` : ''}
+            ${!s.is_owner && s.is_member ? `<button class="vh-btn" onclick="serverLeave('${escS(s.id)}')">退出服务器</button>` : ''}
+          </div>
+        </div>` : '';
+      return `<div class="srv-card">
+        <div class="srv-head">
+          <div class="srv-icon">${escS((s.name || 'S').charAt(0).toUpperCase())}</div>
+          <div class="srv-meta">
+            <div class="srv-name">${escS(s.name)} ${s.is_owner ? '<span class="srv-badge owner">服主</span>' : '<span class="srv-badge">成员</span>'}</div>
+            <div class="srv-desc">${escS(s.desc || '这个人很懒，没有写简介')} · ${(s.channels || []).length} 频道 · ${(s.members || []).length} 人</div>
+          </div>
+          <button class="vh-btn" onclick="serverSelect('${escS(s.id)}')">${open ? '收起' : (s.can_manage ? '管理' : '查看')}</button>
+        </div>
+        ${detail}
+      </div>`;
+    }).join('');
+    root.innerHTML =
+      createBox +
+      `<div class="srv-tip">新建房间会自动生成一个服务器，你是服主：可以改名字、加频道、拉人、重置邀请码；服务器频道只有成员能看。</div>` +
+      joinBox +
+      (cards || '<div class="site-empty"><span class="se-icon">🖥️</span>你还没有服务器，点右上角「＋ 新建」创建一个</div>');
+  }
+
+  // ---------- 开放 API（令牌 + 文档） ----------
+  function renderApiView() {
+    setHead('开放 API', '');
+    $v('viewBody').innerHTML = '<div class="view-inner" id="apiRoot"><div class="tiny-empty">加载中…</div></div>';
+    loadTokens();
+  }
+  function apiBaseUrl() {
+    const u = location.origin + location.pathname.replace(/[^/]*$/, '');
+    return u + 'api/open.php';
+  }
+  async function loadTokens() {
+    try {
+      const d = await getJSON('api/tokens.php?action=list');
+      apiState.tokens = d.tokens || [];
+    } catch (e) { apiState.tokens = []; }
+    drawApiView();
+  }
+  async function apiTokCreate() {
+    const n = ($v('apiTokName') || {}).value || '';
+    const rd = !!($v('apiScopeRead') || {}).checked;
+    const wr = !!($v('apiScopeWrite') || {}).checked;
+    if (!n.trim()) { toastS('请填写令牌名称'); return; }
+    if (!rd && !wr) { toastS('至少勾选一个权限'); return; }
+    const scopes = [];
+    if (rd) scopes.push('read');
+    if (wr) scopes.push('write');
+    const d = await postJSON('api/tokens.php?action=create', { name: n.trim(), scopes });
+    if (d.error) { toastS(d.error); return; }
+    apiState.newToken = d.token;
+    toastS('令牌已创建，请立即复制保存（只显示一次）');
+    loadTokens();
+  }
+  async function apiTokRevoke(id) {
+    const d = await postJSON('api/tokens.php?action=revoke', { id });
+    if (d.error) { toastS(d.error); return; }
+    toastS('令牌已撤销'); loadTokens();
+  }
+  function apiCopy(text, okMsg) {
+    if (typeof window.copyText === 'function') window.copyText(text);
+    else toastS(okMsg || '已复制');
+  }
+  function apiCopyNewToken() { if (apiState.newToken) apiCopy(apiState.newToken, '令牌已复制'); }
+  function apiHideNewToken() { apiState.newToken = ''; drawApiView(); }
+  function drawApiView() {
+    const root = $v('apiRoot');
+    if (!root) return;
+    const base = apiBaseUrl();
+    const tokBox = apiState.newToken ? `
+      <div class="api-newtok">
+        <div class="api-newtok-title">🔑 新令牌（只显示这一次，请立即保存）</div>
+        <code id="apiNewTokVal">${escS(apiState.newToken)}</code>
+        <div class="srv-row-btns">
+          <button class="vh-btn primary" onclick="apiCopyNewToken()">复制令牌</button>
+          <button class="vh-btn" onclick="apiHideNewToken()">我已保存</button>
+        </div>
+      </div>` : '';
+    const rows = (apiState.tokens || []).map(t => `
+      <div class="api-tok-row${t.revoked ? ' revoked' : ''}">
+        <div class="api-tok-main">
+          <div class="api-tok-name">${escS(t.name)} <span class="srv-badge">${(t.scopes || []).join(' + ')}</span></div>
+          <div class="api-tok-meta"><code>${escS(t.prefix)}</code> · 创建 ${escS(t.created_at)}${t.last_used_at ? ' · 最近使用 ' + escS(t.last_used_at) : ' · 未使用'}${t.revoked ? ' · 已撤销' : ''}</div>
+        </div>
+        ${t.revoked ? '' : `<button class="vh-btn srv-danger" onclick="apiTokRevoke('${escS(t.id)}')">撤销</button>`}
+      </div>`).join('') || '<div class="tiny-empty">还没有创建令牌</div>';
+    root.innerHTML = `
+      <div class="srv-card srv-form">
+        <div class="srv-form-title">🔌 创建 API 令牌</div>
+        <input class="srv-input" id="apiTokName" maxlength="30" placeholder="令牌名称，例如：我的博客机器人">
+        <label class="api-check"><input type="checkbox" id="apiScopeRead" checked> 读取（房间 / 服务器 / 消息）</label>
+        <label class="api-check"><input type="checkbox" id="apiScopeWrite" checked> 写入（发消息 / 建频道）</label>
+        <div class="srv-row-btns"><button class="vh-btn primary" onclick="apiTokCreate()">生成令牌</button></div>
+      </div>
+      ${tokBox}
+      <div class="section-label">我的令牌</div>
+      <div class="api-tok-list">${rows}</div>
+      <div class="section-label">接口文档 · Open API v1</div>
+      <div class="srv-card api-doc">
+        <div class="api-endpoint"><b>基础地址</b><code>${escS(base)}</code></div>
+        <div class="api-endpoint"><b>认证</b>请求头 <code>Authorization: Bearer &lt;令牌&gt;</code> 或 <code>X-API-Key</code></div>
+        <div class="api-endpoint"><b>GET/POST ?action=ping</b>健康检查（无需令牌）</div>
+        <div class="api-endpoint"><b>?action=me</b>当前令牌对应的用户</div>
+        <div class="api-endpoint"><b>?action=rooms</b>我能看到的房间列表（需 read）</div>
+        <div class="api-endpoint"><b>?action=servers</b>我的服务器与频道（需 read）</div>
+        <div class="api-endpoint"><b>?action=messages&room=大厅ID&limit=30&since=0</b>拉取消息（需 read）</div>
+        <div class="api-endpoint"><b>POST ?action=send</b>JSON：<code>{"room":"房间ID","content":"你好"}</code>（需 write）</div>
+        <div class="api-endpoint"><b>POST ?action=create_channel</b>JSON：<code>{"name":"新频道","server_id":"可选"}</code>（需 write）</div>
+        <div class="api-note">限流：每个令牌 60 秒 120 次；请求体上限 64KB；撤销令牌立即失效；所有调用写入审计日志。跨域请在服务端环境变量 <code>CHATLITE_API_ORIGINS</code> 配置来源白名单。</div>
+        <pre class="api-curl">curl -H "Authorization: Bearer YOUR_TOKEN" \\
+  "${escS(base)}?action=rooms"</pre>
+      </div>`;
+  }
+
   // ---------- 初始化 ----------
   function bootSocial() {
     window.GITHUB_URL = window.GITHUB_URL || 'https://github.com/cfy2012';
@@ -1101,6 +1379,10 @@
     renderCommunity, openSiteForm, submitSite, starSite, deleteSite,
     renderContacts, loadContacts, acceptFriendReq, rejectFriendReq,
     renderFavorites, loadFavorites, favOpenRoom, favDelete, favClearAll,
+    renderServers, loadServers, serverToggleCreate, serverCreate, serverJoin, serverSelect,
+    serverCopyInvite, serverUpdate, serverRegenInvite, serverAddChannel, serverDeleteChannel,
+    serverAddMember, serverRemoveMember, serverDelete, serverLeave, serverEnterRoom,
+    renderApiView, loadTokens, apiTokCreate, apiTokRevoke, apiCopyNewToken, apiHideNewToken,
     openComposer, appComposeUpload, removeComposeImg, publishMoment,
     toggleMomentLike, toggleMomentComment, sendMomentComment, deleteMomentById, loadMoreMoments,
     setThemeFromMe, openSheet, closeSheet, openViewLightbox, closeViewLightbox,

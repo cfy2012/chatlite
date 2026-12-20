@@ -356,3 +356,59 @@ function notify_push($to, $title, $content, $type = 'system', $action = null, $e
 }
 
 init_data();
+// ===== build p: Discord 式服务器（频道分组）+ 访问控制 =====
+function chatlite_ensure_extra_data() {
+    foreach (['servers.json', 'api_tokens.json', 'api_audit.json', 'api_ratelimit.json'] as $f) {
+        if (!file_exists(DATA_DIR . '/' . $f)) {
+            write_json($f, []);
+        }
+    }
+}
+chatlite_ensure_extra_data();
+
+function chatlite_servers() {
+    $s = read_json('servers.json');
+    return is_array($s) ? $s : [];
+}
+function chatlite_server_find($sid) {
+    if ($sid === '' || $sid === null) return null;
+    foreach (chatlite_servers() as $s) {
+        if (($s['id'] ?? '') === $sid) return $s;
+    }
+    return null;
+}
+function chatlite_user_can_manage_server($srv, $uid = null, $role = null) {
+    if (!$srv) return false;
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    if ($role <= ROLE_ADMIN) return true;
+    return ($srv['owner_id'] ?? '') === $uid;
+}
+/**
+ * 房间访问控制：
+ * - lobby / dm_ 私聊 / 老房间（无 server_id 或 main）= 公开（保持兼容）
+ * - 新服务器下的频道：仅服务器成员 / 群主 / 管理员及以上可访问
+ */
+function chatlite_can_access_room($room, $uid = null, $role = null) {
+    if ($room === '' || $room === null) return false;
+    if ($room === 'lobby' || strpos($room, 'dm_') === 0) return true;
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $target = null;
+    foreach (read_json('rooms.json') as $r) {
+        if (($r['id'] ?? '') === $room) { $target = $r; break; }
+    }
+    if (!$target) return false;
+    if ($role <= ROLE_ADMIN) return true;
+    $sid = $target['server_id'] ?? '';
+    if ($sid === '' || $sid === 'main') return true;
+    $srv = chatlite_server_find($sid);
+    if (!$srv) return true; // 服务器数据丢失时不做死锁
+    if (($srv['owner_id'] ?? '') === $uid) return true;
+    return in_array($uid, $srv['members'] ?? [], true);
+}
+function chatlite_public_user($u) {
+    if (!is_array($u)) return null;
+    unset($u['password_hash'], $u['pwd_salt'], $u['pwd_algo'], $u['code_hash'], $u['pwd_default']);
+    return $u;
+}

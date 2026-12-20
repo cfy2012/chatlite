@@ -76,6 +76,7 @@ $roomOut = [];
 foreach ($rooms as $r) {
     $id = $r['id'] ?? '';
     if ($id === '') continue;
+    if (!chatlite_can_access_room($id)) continue;
     $roomOut[] = [
         'id' => $id,
         'name' => $r['name'] ?? $id,
