@@ -4297,3 +4297,39 @@ document.addEventListener('click', (e) => {
   closeComposerMore();
 });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeComposerMore(); });
+
+// ====== build l: ChatLite 顶栏下拉菜单 ======
+function closeServerMenu() {
+  const m = document.getElementById('serverMenu');
+  const h = document.getElementById('serverHead');
+  if (m) m.hidden = true;
+  if (h) h.classList.remove('menu-open');
+}
+function toggleServerMenu(ev) {
+  if (ev) ev.stopPropagation();
+  const m = document.getElementById('serverMenu');
+  const h = document.getElementById('serverHead');
+  if (!m) return;
+  const willOpen = m.hidden;
+  m.hidden = !willOpen;
+  if (h) h.classList.toggle('menu-open', willOpen);
+}
+function serverMenuAction(action) {
+  closeServerMenu();
+  try {
+    if (action === 'invite') { if (typeof sidebarCopyInvite === 'function') sidebarCopyInvite(); }
+    else if (action === 'favorites') { if (typeof openAppView === 'function') openAppView('favorites'); }
+    else if (action === 'roomSettings') { if (typeof sidebarOpenRoomSettings === 'function') sidebarOpenRoomSettings(); }
+    else if (action === 'theme') { if (typeof cycleTheme === 'function') cycleTheme(); }
+    else if (action === 'refresh') { if (typeof sidebarRefresh === 'function') sidebarRefresh(true); if (typeof window.toast === 'function') window.toast('侧栏已刷新'); }
+    else if (action === 'chat') { if (typeof closeAppView === 'function') closeAppView(); }
+  } catch (e) {}
+}
+document.addEventListener('click', (e) => {
+  const m = document.getElementById('serverMenu');
+  if (!m || m.hidden) return;
+  const h = document.getElementById('serverHead');
+  if (h && h.contains(e.target)) return;
+  closeServerMenu();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeServerMenu(); });

@@ -973,3 +973,23 @@ body.view-open .drawer{display:none !important}
   .composer .composer-more-btn.active{background:rgba(88,101,242,.3)!important;color:#fff!important}
   .github-cat{display:none!important}
 }
+
+/* ===== build l: ChatLite 顶栏下拉菜单（不再是个摆设） ===== */
+.server-head{position:relative}
+.server-head .sh-chev{transition:transform .18s ease}
+.server-head.menu-open .sh-chev{transform:rotate(180deg)}
+.server-menu{
+  position:absolute;top:calc(100% + 6px);left:8px;right:8px;z-index:300;
+  background:#1e1f22;border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  padding:6px;box-shadow:0 16px 42px rgba(0,0,0,.55);
+  display:flex;flex-direction:column;gap:2px;min-width:180px;
+}
+.server-menu[hidden]{display:none}
+.server-menu button{
+  display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:none;border-radius:8px;
+  background:transparent;color:#dbdee1;font-size:13px;font-family:inherit;text-align:left;cursor:pointer;
+  transition:background .12s,color .12s;
+}
+.server-menu button:hover{background:rgba(88,101,242,.22);color:#fff}
+.server-menu button span{width:18px;text-align:center;flex-shrink:0}
+.server-menu-sep{height:1px;background:rgba(255,255,255,.08);margin:4px 4px}

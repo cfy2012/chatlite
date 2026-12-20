@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220p">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220q">
 </head>
 <body class="page-gradient">
 
@@ -550,11 +550,20 @@ input,textarea,select{font-family:inherit}
 
   <!-- ============ 左侧栏（频道栏） ============ -->
   <aside class="sidebar">
-    <div class="server-head" onclick="closeAppView()" title="返回 ChatLite 聊天">
+    <div class="server-head" id="serverHead" onclick="toggleServerMenu(event)" title="ChatLite 菜单">
       <div class="sh-logo"><img src="assets/logo.jpg?v=20260822i" alt="ChatLite"></div>
       <div class="sh-name">ChatLite</div>
       <span class="sh-sub"><?php echo htmlspecialchars($roleName); ?></span>
       <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+      <div class="server-menu" id="serverMenu" hidden onclick="event.stopPropagation()">
+        <button type="button" onclick="serverMenuAction('invite')"><span>🔗</span>复制邀请链接</button>
+        <button type="button" onclick="serverMenuAction('favorites')"><span>⭐</span>我的收藏</button>
+        <button type="button" onclick="serverMenuAction('roomSettings')"><span>⚙️</span>当前房间设置</button>
+        <button type="button" onclick="serverMenuAction('theme')"><span>🎨</span>切换主题</button>
+        <button type="button" onclick="serverMenuAction('refresh')"><span>🔄</span>刷新侧栏</button>
+        <div class="server-menu-sep"></div>
+        <button type="button" onclick="serverMenuAction('chat')"><span>💬</span>返回聊天</button>
+      </div>
     </div>
 
     <div class="search">
@@ -1591,7 +1600,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220t"></script>
+<script src="assets/js/chat.js?v=20261220u"></script>
 <script src="assets/js/social.js?v=20261220d"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220f"></script>
