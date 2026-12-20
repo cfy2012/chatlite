@@ -112,6 +112,8 @@
   }
 
   function openAppView(name) {
+    // 「我」页面已升级为服务器中心：旧入口 / 书签统一落到服务器视图
+    if (name === 'me') name = 'servers';
     if (!VIEWS.includes(name)) name = 'discover';
     if (typeof closeDrawer === 'function') { try { closeDrawer(); } catch (e) {} }
     state.view = name;
@@ -120,7 +122,7 @@
     layer.hidden = false;
     document.body.classList.add('view-open');
     // 手机端保留当前房间状态：关闭视图后可回到原聊天，左侧 Dock 始终可切换
-    setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : (name === 'favorites' ? 'me' : 'discover'));
+    setTabActive(['contacts', 'discover', 'me', 'servers'].includes(name) ? name : (name === 'favorites' ? 'servers' : 'discover'));
     if (typeof window.setRailActive === 'function') window.setRailActive(name);
     setUrlView(name);
     const body = $v('viewBody');
@@ -154,7 +156,8 @@
       if (roomsTab && typeof switchSidePane === 'function') switchSidePane('rooms', roomsTab);
       return;
     }
-    if (tab === 'contacts' || tab === 'discover' || tab === 'me') openAppView(tab);
+    if (tab === 'me' || tab === 'servers') openAppView('servers');
+    else if (tab === 'contacts' || tab === 'discover') openAppView(tab);
   }
 
   // ---------- 发现 ----------
@@ -998,10 +1001,8 @@
         <div class="me-list">
           <button class="me-row" onclick="openDrawer('me')"><span class="mr-icon">✏️</span><span class="mr-label">编辑资料 / 修改密码</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('community')"><span class="mr-icon">🚀</span><span class="mr-label">我的站点</span><span class="mr-val" id="mySiteCount">—</span><span class="mr-arrow">›</span></button>
-          <button class="me-row" onclick="openAppView('servers')"><span class="mr-icon">🖥️</span><span class="mr-label">我的服务器</span><span class="mr-arrow">›</span></button>
+          <button class="me-row" onclick="openAppView('servers')"><span class="mr-icon">🖥️</span><span class="mr-label">服务器中心</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('api')"><span class="mr-icon">🔌</span><span class="mr-label">开放 API</span><span class="mr-val">给其它项目接入</span><span class="mr-arrow">›</span></button>
-          <button class="me-row" onclick="openAppView('servers')"><span class="mr-icon">🖥️</span><span class="mr-label">我的服务器</span><span class="mr-arrow">›</span></button>
-          <button class="me-row" onclick="openAppView('api')"><span class="mr-icon">🔌</span><span class="mr-label">开放 API</span><span class="mr-val">接入</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('favorites')"><span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span></button>
         </div>
         <div class="section-label">主题</div>
@@ -1039,7 +1040,7 @@
   function setThemeFromMe(theme) {
     if (!THEME_LIST.includes(theme)) return;
     if (typeof switchTheme === 'function') switchTheme(theme);
-    document.querySelectorAll('#meThemeDots .theme-dot').forEach(d => d.classList.toggle('active', d.dataset.theme === theme));
+    document.querySelectorAll('.theme-dot').forEach(d => d.classList.toggle('active', d.dataset.theme === theme));
     toastS('主题已切换');
   }
 
@@ -1084,15 +1085,83 @@
   const apiState = { tokens: [], newToken: '' };
 
   function renderServers() {
-    setHead('服务器', '<button class="vh-btn primary" onclick="serverToggleCreate()">＋ 新建</button>');
-    $v('viewBody').innerHTML = '<div class="view-inner" id="srvRoot"><div class="tiny-empty">加载中…</div></div>';
+    setHead('服务器', '<button class="vh-btn" onclick="serverOpenMessages()">💬 好友私信</button><button class="vh-btn primary" onclick="serverToggleCreate()">＋ 新建服务器</button>');
+    const theme = localStorage.getItem('chat_theme') || 'default';
+    const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
+    $v('viewBody').innerHTML = `
+      <div class="view-inner srv-hub">
+        <section class="srv-hero">
+          <div class="srv-hero-main">
+            ${avatarHtml(me, 'srv-hero-av')}
+            <div class="srv-hero-meta">
+              <div class="srv-hero-name">${escS(USER.name)}<span class="srv-hero-status"><i></i>在线</span></div>
+              <div class="srv-hero-id">ID: ${escS(USER.code)}</div>
+              <div class="srv-hero-bio">${escS(USER.bio || '选一个服务器进入，或新建一个属于你的社区。')}</div>
+            </div>
+            <div class="srv-hero-actions">
+              <button class="srv-hbtn" onclick="openDrawer('me')">✏️ 编辑资料</button>
+              <button class="srv-hbtn" onclick="openAppView('api')">🔌 开放 API</button>
+            </div>
+          </div>
+          <div class="srv-hero-stats">
+            <div><b id="srvStatTotal">0</b><span>服务器</span></div>
+            <div><b id="srvStatOwned">0</b><span>我创建的</span></div>
+            <div><b id="srvStatJoined">0</b><span>已加入</span></div>
+            <div><b id="srvStatFriends">–</b><span>好友私信</span></div>
+          </div>
+        </section>
+        <div class="srv-quick">
+          <button class="srv-qbtn" onclick="serverOpenMessages()"><span>💬</span><b>好友私信</b><i>左侧栏直接聊</i></button>
+          <button class="srv-qbtn" onclick="openAppView('api')"><span>🔌</span><b>开放 API</b><i>令牌与接入文档</i></button>
+          <button class="srv-qbtn" onclick="openAppView('favorites')"><span>⭐</span><b>我的收藏</b><i>消息与文件</i></button>
+          <button class="srv-qbtn" onclick="openAppView('contacts')"><span>👥</span><b>通讯录</b><i>加好友 / 发私信</i></button>
+        </div>
+        <div class="srv-section-head"><h4>我的服务器</h4><span>服务器内频道仅成员可见</span></div>
+        <div id="srvRoot"><div class="tiny-empty">加载中…</div></div>
+        <section class="srv-prefs">
+          <div class="srv-pref-row">
+            <div class="srv-pref-title">🎨 主题</div>
+            <div class="theme-dots srv-theme-dots" id="srvThemeDots">
+              ${THEME_LIST.map(t => `<button class="theme-dot ${t === theme ? 'active' : ''}" data-theme="${t}" title="${t}" onclick="setThemeFromMe('${t}')"></button>`).join('')}
+            </div>
+          </div>
+          <div class="srv-links">
+            <button onclick="openAppView('community')">🚀 我的站点</button>
+            ${USER.isAdmin ? `<a href="admin.php" target="_blank">🛠️ 管理后台</a>` : ''}
+            <a href="${escS(window.GITHUB_URL || 'https://github.com/cfy2012')}" target="_blank" rel="noopener">🐙 GitHub</a>
+            <button class="danger" onclick="doLogout()">🚪 退出登录</button>
+          </div>
+        </section>
+      </div>`;
+    loadSrvFriendsStat();
     loadServers();
+  }
+  async function loadSrvFriendsStat() {
+    const el = $v('srvStatFriends');
+    if (!el) return;
+    try {
+      const d = await getJSON('api/sidebar.php');
+      el.textContent = ((d && d.friends) || []).length;
+    } catch (e) { el.textContent = '–'; }
+  }
+  function serverOpenMessages() {
+    // 好友私信走左栏：关闭全屏视图，聚焦左侧「私信」列表
+    if (document.body.classList.contains('view-open')) closeAppView();
+    if (typeof window.backToRoomList === 'function' && window.innerWidth <= 880) { try { window.backToRoomList(); } catch (e) {} }
+    const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
+    if (roomsTab && typeof window.switchSidePane === 'function') window.switchSidePane('rooms', roomsTab);
+    if (window.innerWidth <= 880) toastS('在左侧「好友 · 私信」里点好友即可发消息');
   }
   async function loadServers() {
     try {
       const d = await getJSON('api/servers.php?action=list');
       srvState.list = d.servers || [];
     } catch (e) { srvState.list = []; toastS('服务器列表加载失败'); }
+    const setTxt = (id, v) => { const el = $v(id); if (el) el.textContent = String(v); };
+    const own = (srvState.list || []).filter(s => s.is_owner).length;
+    setTxt('srvStatTotal', (srvState.list || []).length);
+    setTxt('srvStatOwned', own);
+    setTxt('srvStatJoined', Math.max(0, (srvState.list || []).length - own));
     drawServers();
   }
   function serverToggleCreate() {
@@ -1240,14 +1309,18 @@
             ${!s.is_owner && s.is_member ? `<button class="vh-btn" onclick="serverLeave('${escS(s.id)}')">退出服务器</button>` : ''}
           </div>
         </div>` : '';
-      return `<div class="srv-card">
+      const firstCh = (s.channels || [])[0];
+      return `<div class="srv-card${open ? ' open' : ''}">
         <div class="srv-head">
           <div class="srv-icon">${escS((s.name || 'S').charAt(0).toUpperCase())}</div>
           <div class="srv-meta">
-            <div class="srv-name">${escS(s.name)} ${s.is_owner ? '<span class="srv-badge owner">服主</span>' : '<span class="srv-badge">成员</span>'}</div>
+            <div class="srv-name">${escS(s.name)} ${s.is_owner ? '<span class="srv-badge owner">👑 服主</span>' : '<span class="srv-badge">成员</span>'}</div>
             <div class="srv-desc">${escS(s.desc || '这个人很懒，没有写简介')} · ${(s.channels || []).length} 频道 · ${(s.members || []).length} 人</div>
           </div>
-          <button class="vh-btn" onclick="serverSelect('${escS(s.id)}')">${open ? '收起' : (s.can_manage ? '管理' : '查看')}</button>
+          <div class="srv-head-btns">
+            ${firstCh ? `<button class="vh-btn primary srv-enter" onclick="serverEnterRoom('${escS(firstCh.id)}')">进入</button>` : ''}
+            <button class="vh-btn" onclick="serverSelect('${escS(s.id)}')">${open ? '收起' : (s.can_manage ? '管理' : '查看')}</button>
+          </div>
         </div>
         ${detail}
       </div>`;
@@ -1382,6 +1455,7 @@
     renderServers, loadServers, serverToggleCreate, serverCreate, serverJoin, serverSelect,
     serverCopyInvite, serverUpdate, serverRegenInvite, serverAddChannel, serverDeleteChannel,
     serverAddMember, serverRemoveMember, serverDelete, serverLeave, serverEnterRoom,
+    serverOpenMessages, loadSrvFriendsStat,
     renderApiView, loadTokens, apiTokCreate, apiTokRevoke, apiCopyNewToken, apiHideNewToken,
     openComposer, appComposeUpload, removeComposeImg, publishMoment,
     toggleMomentLike, toggleMomentComment, sendMomentComment, deleteMomentById, loadMoreMoments,

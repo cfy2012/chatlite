@@ -202,6 +202,11 @@ function switchTheme(theme) {
   if (link) link.href = 'assets/css/themes/' + theme + '.css';
   localStorage.setItem('chat_theme', theme);
   document.documentElement.dataset.theme = theme;
+  // 每个主题对应一套配色的小鸟图标（rail / 顶栏 / 登录后各处）
+  document.querySelectorAll('.js-theme-logo').forEach(img => {
+    var want = 'assets/icons/bird-' + theme + '.png?v=20261220r';
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+  });
 }
 function cycleTheme() {
   const cur = localStorage.getItem('chat_theme') || 'default';
@@ -306,6 +311,7 @@ function initChatBgForRoom() { loadRoomBg(currentRoom || 'lobby'); }
 // ====== 抽屉 ======
 function openDrawer(tab = 'me') {
   appRoot.classList.add('with-drawer');
+  document.body.classList.add('drawer-open');
   drawer.style.display = 'flex';
   switchDrawerTab(tab, document.querySelector(`.drawer-tab[data-tab="${tab}"]`));
   loadProfileData();
@@ -313,6 +319,7 @@ function openDrawer(tab = 'me') {
 }
 function closeDrawer() {
   appRoot.classList.remove('with-drawer');
+  document.body.classList.remove('drawer-open');
   drawer.style.display = 'none';
 }
 

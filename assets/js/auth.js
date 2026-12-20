@@ -18,6 +18,10 @@ function switchTheme(theme) {
     const colors = { default: '#5b6cf7', dark: '#0f172a', warm: '#f59e0b', nature: '#10b981', ocean: '#0ea5e9', sunset: '#fb7185' };
     meta.setAttribute('content', colors[theme] || '#5b6cf7');
   }
+  document.querySelectorAll('.js-theme-logo').forEach(img => {
+    var want = 'assets/icons/bird-' + (theme || 'default') + '.png?v=20261220r';
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+  });
 }
 
 (function () {

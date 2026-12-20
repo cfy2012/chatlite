@@ -242,6 +242,8 @@
   /* ---------- 私信 / 邀请 / 设置 / 刷新 ---------- */
   function sidebarOpenDM(id) {
     if (typeof window.openDM !== 'function') return;
+    // 在服务器/发现等全屏视图里点左栏好友：直接收起视图进入私信
+    try { if (document.body.classList.contains('view-open') && typeof window.closeAppView === 'function') window.closeAppView(); } catch (e) {}
     window.openDM(id);
     let dmRoom = '';
     try {

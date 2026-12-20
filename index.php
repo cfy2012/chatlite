@@ -484,7 +484,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220u">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220r">
 </head>
 <body class="page-gradient">
 
@@ -506,7 +506,7 @@ input,textarea,select{font-family:inherit}
   <!-- ============ 服务器栏（Discord 风格最左侧） ============ -->
   <nav class="rail" id="rail" aria-label="服务器切换">
     <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
-      <img src="assets/logo.jpg?v=20260822i" alt="ChatLite">
+      <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite">
     </button>
     <div class="rail-sep"></div>
     <!-- 聊天频道直接集成在图标栏 -->
@@ -534,8 +534,8 @@ input,textarea,select{font-family:inherit}
     <button class="rail-btn" data-rail="contacts" data-tip="通讯录" onclick="openAppView('contacts')">
       <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     </button>
-    <button class="rail-btn" data-rail="me" data-tip="我的" onclick="openAppView('me')">
-      <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+    <button class="rail-btn" data-rail="servers" data-tip="服务器中心" onclick="openAppView('servers')">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
     </button>
     <div class="rail-sep"></div>
     <button class="rail-btn rail-add" data-tip="新建房间" onclick="openCreateRoomModal()">
@@ -553,7 +553,7 @@ input,textarea,select{font-family:inherit}
   <!-- ============ 左侧栏（频道栏） ============ -->
   <aside class="sidebar">
     <div class="server-head" id="serverHead" onclick="toggleServerMenu(event)" title="ChatLite 菜单">
-      <div class="sh-logo"><img src="assets/logo.jpg?v=20260822i" alt="ChatLite"></div>
+      <div class="sh-logo"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220r" alt="ChatLite"></div>
       <div class="sh-name">ChatLite</div>
       <span class="sh-sub"><?php echo htmlspecialchars($roleName); ?></span>
       <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
@@ -1059,9 +1059,9 @@ input,textarea,select{font-family:inherit}
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg>
     <span>发现</span>
   </button>
-  <button class="tabbar-btn" data-tab="me" onclick="appSwitchTab('me')">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-    <span>我</span>
+  <button class="tabbar-btn" data-tab="servers" onclick="appSwitchTab('servers')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
+    <span>服务器</span>
   </button>
 </nav>
 
@@ -1604,10 +1604,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220w"></script>
-<script src="assets/js/social.js?v=20261220e"></script>
+<script src="assets/js/chat.js?v=20261220r"></script>
+<script src="assets/js/social.js?v=20261220r"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
-<script src="assets/js/sidebar.js?v=20261220g"></script>
+<script src="assets/js/sidebar.js?v=20261220r"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件
