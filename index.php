@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220f">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220g">
 </head>
 <body class="page-gradient">
 
@@ -1144,6 +1144,29 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
+<!-- ============ 模态：房间创建成功 · 邀请卡片 ============ -->
+<div class="modal-overlay" id="roomInviteModal" onclick="if(event.target===this)enterCreatedRoom()">
+  <div class="modal-box" style="max-width:400px">
+    <h3>🎉 房间创建成功</h3>
+    <div style="text-align:center;margin:6px 0 10px">
+      <img id="roomInvitePreview" alt="邀请卡片" style="width:100%;max-width:300px;border-radius:14px;border:1px solid var(--border);display:block;margin:0 auto;box-shadow:var(--shadow-lg)">
+    </div>
+    <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;text-align:center">
+      房间：<b id="roomInviteName" style="color:var(--text-primary)"></b> · ID：<code id="roomInviteId"></code>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <button class="btn-sm" type="button" onclick="downloadRoomInvite()">⬇️ 保存邀请图片</button>
+      <button class="btn-sm" type="button" onclick="shareRoomInvite()">🔗 复制/分享链接</button>
+      <button class="btn-sm" type="button" onclick="sendRoomInviteToFriends()">📨 通知我的好友</button>
+      <button class="btn-sm" type="button" onclick="copyRoomInviteText()">📋 复制邀请文案</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="enterCreatedRoom()">稍后</button>
+      <button class="btn-confirm" onclick="enterCreatedRoom()">进入房间</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ 模态：加入房间 ============ -->
 <div class="modal-overlay" id="joinRoomModal">
   <div class="modal-box">
@@ -1308,6 +1331,8 @@ input,textarea,select{font-family:inherit}
       <div class="vc-video-wrap" id="vcVideoWrap" style="display:none">
         <video id="vcVideo" autoplay muted playsinline style="width:240px;height:180px;border-radius:14px;background:#000;object-fit:cover;border:2px solid rgba(255,255,255,.2)"></video>
       </div>
+      <video id="vcRemoteVideo" autoplay playsinline style="display:none;width:100%;max-width:300px;max-height:240px;border-radius:14px;background:#000;object-fit:cover;border:2px solid rgba(255,255,255,.25);margin:6px auto"></video>
+      <audio id="vcRemoteAudio" autoplay></audio>
       <div class="voice-call-name" id="vcName">语音通话</div>
       <div class="voice-call-status" id="vcStatus">正在连接…</div>
       <div class="voice-call-timer" id="vcTimer" style="display:none">00:00</div>
@@ -1329,7 +1354,20 @@ input,textarea,select{font-family:inherit}
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
       </button>
     </div>
-    <div class="voice-call-note" id="vcNote">🔧 语音通话为 1v1，需要对方在线接受。下版本将支持多人会议。</div>
+    <div class="voice-call-note" id="vcNote">📡 真实 WebRTC 点对点通话：同一房间的在线成员会收到来电，接听后建立加密直连。首次使用需允许麦克风/摄像头。</div>
+  </div>
+</div>
+
+<!-- ============ 来电弹窗 ============ -->
+<div class="modal-overlay" id="incomingCallModal" style="display:none" onclick="if(event.target===this)declineIncomingCall()">
+  <div class="modal-box" style="max-width:330px;text-align:center">
+    <div style="font-size:42px;margin-bottom:6px" id="incomingCallIcon">📞</div>
+    <h3 style="margin-bottom:6px" id="incomingCallTitle">来电</h3>
+    <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px" id="incomingCallSub">有人邀请你通话</p>
+    <div class="btn-row" style="justify-content:center;gap:12px">
+      <button class="btn-cancel" style="background:var(--danger);color:#fff;border-radius:10px;padding:10px 22px" onclick="declineIncomingCall()">拒绝</button>
+      <button class="btn-confirm" style="border-radius:10px;padding:10px 22px" onclick="acceptIncomingCall()">接听</button>
+    </div>
   </div>
 </div>
 
@@ -1354,10 +1392,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220h"></script>
-<script src="assets/js/social.js?v=20261220a"></script>
+<script src="assets/js/chat.js?v=20261220k"></script>
+<script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
-<script src="assets/js/sidebar.js?v=20261220c"></script>
+<script src="assets/js/sidebar.js?v=20261220d"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

@@ -71,6 +71,7 @@ function apply_friend() {
         'reply_time' => ''
     ];
     write_json('friend_req.json', $reqs);
+    notify_push($to_id, '👥 新的好友申请', $user['name'] . ' 想加你为好友' . ($msg !== '' ? '：' . $msg : ''), 'friend', ['label' => '去处理', 'view' => 'contacts']);
     echo json_encode(['success' => true, 'message' => '好友申请已发送']);
 }
 
@@ -135,6 +136,9 @@ function accept_req() {
     foreach ($reqs as $r) if ($r['id'] === $id) { $from = $r['from']; break; }
     if (!is_friend($user['id'], $from)) add_pair($user['id'], $from);
     write_json('friend_req.json', $reqs);
+    if ($from) {
+        notify_push($from, '✅ 好友申请已通过', $user['name'] . ' 同意了你的好友申请，现在可以私聊了', 'friend', ['label' => '去私聊', 'view' => 'contacts']);
+    }
     echo json_encode(['success' => true, 'message' => '已同意，你们现在成为好友']);
 }
 

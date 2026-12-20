@@ -326,6 +326,33 @@ function init_data() {
     if (!file_exists(DATA_DIR . '/login_attempts.json')) {
         write_json('login_attempts.json', []); // 登录失败限流
     }
+    if (!file_exists(DATA_DIR . '/notifications.json')) {
+        write_json('notifications.json', []); // 通知中心
+    }
+    if (!file_exists(DATA_DIR . '/calls.json')) {
+        write_json('calls.json', []); // WebRTC 通话信令
+    }
+}
+
+// ===== 统一通知中心（好友申请 / 群邀请 / 评论 / 系统提示） =====
+function notify_push($to, $title, $content, $type = 'system', $action = null, $extra = []) {
+    $list = read_json('notifications.json');
+    if (!is_array($list)) $list = [];
+    $item = array_merge([
+        'id' => 'nt_' . uniqid() . '_' . mt_rand(100, 999),
+        'to' => $to,
+        'title' => $title,
+        'content' => $content,
+        'type' => $type,
+        'action' => $action,
+        'ts' => time(),
+        'time' => date('Y-m-d H:i:s'),
+        'read_by' => []
+    ], is_array($extra) ? $extra : []);
+    array_unshift($list, $item);
+    if (count($list) > 400) $list = array_slice($list, 0, 400);
+    write_json('notifications.json', $list);
+    return $item['id'];
 }
 
 init_data();

@@ -1,5 +1,5 @@
 /* ChatLite Service Worker — 离线缓存 + 安装提示 */
-const VERSION = 'chatlite-v22';
+const VERSION = 'chatlite-v23';
 const STATIC_CACHE = `${VERSION}-static`;
 const RUNTIME_CACHE = `${VERSION}-runtime`;
 

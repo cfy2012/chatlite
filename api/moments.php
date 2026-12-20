@@ -67,11 +67,8 @@ function list_moments() {
     $moments = read_json('moments.json');
     $visible = [];
     foreach ($moments as $mo) {
-        $uid = $mo['user_id'] ?? '';
-        // 自己 + 好友可见；带 link 的是「社区站点」公开动态，所有人可见
-        if ($uid === $user['id'] || in_array($uid, $friend_ids) || !empty($mo['link']['url'])) {
-            $visible[] = $mo;
-        }
+        // 公开动态流：所有登录用户都能看到并评论点赞（好友与非好友均可互动）
+        $visible[] = $mo;
     }
     usort($visible, function ($a, $b) { return ($b['timestamp'] ?? 0) - ($a['timestamp'] ?? 0); });
     $total = count($visible);
@@ -122,6 +119,7 @@ function comment_moment() {
     $moments = read_json('moments.json');
     $user = $_SESSION['user'];
     $found = false;
+    $owner = '';
     foreach ($moments as &$mo) {
         if ($mo['id'] === $id) {
             if (!isset($mo['comments'])) $mo['comments'] = [];
@@ -131,6 +129,7 @@ function comment_moment() {
                 'content' => $content,
                 'time' => date('Y-m-d H:i:s')
             ];
+            $owner = $mo['user_id'] ?? '';
             $found = true;
             break;
         }
@@ -138,6 +137,10 @@ function comment_moment() {
     unset($mo);
     if (!$found) { echo json_encode(['error' => '动态不存在']); return; }
     write_json('moments.json', $moments);
+    if ($owner !== '' && $owner !== $user['id']) {
+        $brief = mb_strlen($content) > 40 ? mb_substr($content, 0, 40) . '…' : $content;
+        notify_push($owner, '💬 朋友圈新评论', $user['name'] . ' 评论了你的动态：' . $brief, 'moment', ['label' => '查看动态', 'view' => 'moments']);
+    }
     echo json_encode(['success' => true]);
 }
 

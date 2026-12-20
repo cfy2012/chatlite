@@ -114,8 +114,7 @@
     if (!layer) return;
     layer.hidden = false;
     document.body.classList.add('view-open');
-    // 手机上进入「发现 / 我」等视图时回到一级页面，让底部 TabBar 显示
-    document.body.classList.remove('mobile-room-selected');
+    // 手机端保留当前房间状态：关闭视图后可回到原聊天，左侧 Dock 始终可切换
     setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : 'discover');
     if (typeof window.setRailActive === 'function') window.setRailActive(name);
     setUrlView(name);
@@ -159,7 +158,7 @@
         <div class="discover-grid">
           <button class="discover-item" onclick="openAppView('moments')">
             <span class="di-icon">🖼️</span>
-            <span class="di-body"><span class="di-title">朋友圈</span><span class="di-sub">好友动态 · 点赞 · 评论</span></span>
+            <span class="di-body"><span class="di-title">朋友圈</span><span class="di-sub">全员动态 · 点赞 · 评论</span></span>
             <span class="di-arrow">›</span>
           </button>
           <button class="discover-item" onclick="openAppView('games')">
@@ -240,7 +239,7 @@
     const wrap = $v('momentFeedList');
     if (!wrap) return;
     if (!state.moments.length) {
-      wrap.innerHTML = showEmpty('🌱', '还没有动态，发第一条吧<br><span style="font-size:12px;opacity:.8">只有你和好友可见</span>');
+      wrap.innerHTML = showEmpty('🌱', '还没有动态，发第一条吧<br><span style="font-size:12px;opacity:.8">所有登录用户可见，评论会通知作者</span>');
       return;
     }
     wrap.innerHTML = state.moments.map(momentCard).join('') +
@@ -281,7 +280,7 @@
             <button class="${liked ? 'on' : ''}" onclick="toggleMomentLike('${escS(m.id)}',this)">
               <span>${liked ? '❤️' : '🤍'}</span><span class="cnt">${likes.length || ''}</span>
             </button>
-            <button onclick="toggleMomentComment('${escS(m.id)}')">💬 评论</button>
+            <button onclick="toggleMomentComment('${escS(m.id)}')">💬 评论${comments.length ? ' (' + comments.length + ')' : ''}</button>
           </div>
           ${likesHtml}
           ${commentsHtml}
@@ -369,7 +368,7 @@
         <span class="ct-count" id="composeCount">0 / 9</span>
       </div>
       <div class="hash-badge" style="margin-top:14px;background:var(--accent-light);color:var(--accent);display:flex;gap:6px;padding:9px 10px;border-radius:10px;font-size:11.5px">
-        <span>🔒</span><span>仅自己与好友可见，图片会自动压缩为上传尺寸。</span>
+        <span>📢</span><span>所有登录用户都会看到你发布的动态；图片会自动压缩为上传尺寸。</span>
       </div>
       <div class="sheet-actions">
         <button type="button" onclick="closeSheet()">取消</button>
@@ -432,7 +431,7 @@
 
   // ---------- 游戏中心 ----------
   function renderGames() {
-    setHead('游戏中心', '<button class="vh-btn" id="gameAddBtn" style="display:none" onclick="openGameForm()">＋ 添加</button>');
+    setHead('游戏中心', '<button class="vh-btn" onclick="openGameDocs()" title="游戏接入文档">📖 文档</button><button class="vh-btn primary" id="gameAddBtn" onclick="openGameForm()">＋ 新建游戏</button>');
     $v('viewBody').innerHTML = `
       <div class="view-inner">
         <div class="online-battle">
@@ -467,7 +466,7 @@
       state.gamesMeta.cats = d.categories || {};
       state.gamesMeta.canManage = !!d.can_manage;
       const addBtn = $v('gameAddBtn');
-      if (addBtn) addBtn.style.display = state.gamesMeta.canManage ? '' : 'none';
+      if (addBtn) addBtn.style.display = '';
       renderGameList();
     } catch (e) {
       const g = $v('gameGrid');
@@ -563,21 +562,64 @@
   }
 
   function openGameForm() {
-    openSheet('添加 GitHub Pages 游戏', `
+    openSheet('新建游戏 / 接入托管网址', `
       <label>游戏名称</label>
       <input type="text" id="ngName" maxlength="30" placeholder="例如：我的像素小游戏">
       <label>游戏地址（GitHub Pages / 任意 https 站点）</label>
       <input type="url" id="ngUrl" placeholder="https://你的名字.github.io/game/">
+      <label>源码仓库（可选）</label>
+      <input type="url" id="ngRepo" placeholder="https://github.com/你/仓库">
       <label>图标（一个 emoji，可留空）</label>
       <input type="text" id="ngIcon" maxlength="4" placeholder="🎮">
       <label>分类</label>
       <input type="text" id="ngCat" maxlength="8" placeholder="益智 / 动作 / 休闲">
       <label>一句话简介</label>
       <input type="text" id="ngDesc" maxlength="80" placeholder="玩法一句话说清楚">
-      <div class="hint">添加后会写入 data/games.json，所有用户都能看到。</div>
+      <div class="hash-badge" style="margin-top:12px;background:var(--bg);color:var(--text-secondary);border:1px dashed var(--border);padding:10px;border-radius:10px;font-size:11.5px;display:flex;gap:6px">
+        <span>ℹ️</span><span>游戏必须允许 iframe 嵌入；提交后所有登录用户都能看到。想用接口批量接入或自己写脚本？<a href="javascript:void(0)" onclick="closeSheet();openGameDocs()" style="color:var(--accent);font-weight:600">查看接入文档 →</a></span>
+      </div>
       <div class="sheet-actions">
         <button type="button" onclick="closeSheet()">取消</button>
-        <button type="button" class="primary" id="ngSubmit" onclick="submitGame()">添加</button>
+        <button type="button" class="primary" id="ngSubmit" onclick="submitGame()">发布到游戏中心</button>
+      </div>`);
+  }
+
+  function openGameDocs() {
+    openSheet('📖 游戏库接入文档', `
+      <div style="max-height:56vh;overflow:auto;font-size:12.5px;line-height:1.75;color:var(--text-primary)">
+        <p style="margin:0 0 8px"><b>接口 1 · 获取列表</b><br><code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:5px">GET api/games.php?action=list</code></p>
+        <p style="margin:0 0 8px"><b>接口 2 · 添加游戏（登录后可用，每人最多 30 个）</b><br><code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:5px">POST api/games.php?action=add</code></p>
+        <pre style="background:#111214;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:10px;overflow:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap">{
+  "name": "像素冒险",
+  "url": "https://you.github.io/pixel-game/",
+  "icon": "👾",
+  "cat": "动作",
+  "desc": "横版小游戏",
+  "repo": "https://github.com/you/pixel-game"
+}</pre>
+        <p style="margin:8px 0 4px"><b>JS 调用示例</b></p>
+        <pre style="background:#111214;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:10px;overflow:auto;font-size:11.5px;line-height:1.55;white-space:pre-wrap">fetch('api/games.php?action=add', {
+  method: 'POST',
+  headers: {'Content-Type':'application/json'},
+  body: JSON.stringify({
+    name:'像素冒险',
+    url:'https://you.github.io/pixel-game/',
+    icon:'👾', cat:'动作', desc:'横版小游戏'
+  })
+}).then(r=>r.json()).then(console.log)</pre>
+        <p style="margin:8px 0 4px"><b>接口 3 · 删除（仅管理员）</b><br><code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:5px">POST api/games.php?action=delete</code> · body: {"id":"游戏ID"}</p>
+        <p style="margin:8px 0 4px"><b>接入要求</b></p>
+        <ul style="margin:0;padding-left:18px">
+          <li>地址必须为 <b>HTTPS</b>，并允许 iframe 嵌入（不要设置 <code>X-Frame-Options: DENY</code> 或 CSP <code>frame-ancestors</code> 限制）。</li>
+          <li><b>GitHub Pages 托管：</b>推送游戏文件到仓库 → Settings → Pages → 选择分支保存 → 把生成的 <code>https://用户名.github.io/仓库名/</code> 填到「游戏地址」。</li>
+          <li>单文件 HTML 游戏也可以直接放到本站 <code>games/</code> 目录再填写地址。</li>
+          <li>重复 URL 会被拒绝；分类可填新名字自动创建。</li>
+        </ul>
+        <p style="margin:8px 0 4px"><b>机器可读文档</b><br><code style="background:rgba(255,255,255,.08);padding:2px 6px;border-radius:5px">GET api/games.php?action=docs</code> 返回完整 JSON 说明。</p>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" onclick="closeSheet()">关闭</button>
+        <button type="button" class="primary" onclick="closeSheet();openGameForm()">＋ 新建游戏</button>
       </div>`);
   }
 
@@ -590,6 +632,7 @@
     try {
       const d = await postJSON('api/games.php?action=add', {
         name, url,
+        repo: $v('ngRepo').value.trim(),
         icon: $v('ngIcon').value.trim(),
         cat: $v('ngCat').value.trim(),
         desc: $v('ngDesc').value.trim(),
@@ -924,7 +967,7 @@
   Object.assign(window, {
     appSwitchTab, openAppView, closeAppView,
     toggleGames, openGameById, closeGameOverlay, reloadGame, toggleGameFullscreen,
-    setGameCat, filterGameList, openGameForm, submitGame, deleteGameById,
+    setGameCat, filterGameList, openGameForm, openGameDocs, submitGame, deleteGameById,
     renderCommunity, openSiteForm, submitSite, starSite, deleteSite,
     renderContacts, loadContacts, acceptFriendReq, rejectFriendReq,
     openComposer, appComposeUpload, removeComposeImg, publishMoment,
