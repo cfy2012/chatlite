@@ -14,6 +14,7 @@ const appRoot = $('appRoot');
 const drawer = $('drawer');
 const emojiPop = $('emojiPop');
 let currentRoom = 'lobby';
+let currentRoomData = null;
 let lastFetch = 0;
 
 // ====== 本地消息缓存（localStorage，按用户+房间分键）======
@@ -323,16 +324,17 @@ function closeDrawer() {
   drawer.style.display = 'none';
 }
 
-// ===== 侧栏 tab 切换（房间/好友/通知）=====
+// ===== 侧栏分区切换（兼容 build x 的前折叠分区与旧 tab）=====
 function switchSidePane(pane, el) {
-  document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
-  document.querySelectorAll('.sidebar-pane').forEach(p => p.classList.remove('active'));
-  if (el) el.classList.add('active');
   const p = document.getElementById('pane-' + pane);
-  if (p) p.classList.add('active');
+  if (p) {
+    document.querySelectorAll('.sidebar-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.sidebar-pane').forEach(x => x.classList.remove('active'));
+    if (el) el.classList.add('active');
+    p.classList.add('active');
+  }
   if (pane === 'friends') renderSideFriends();
   if (pane === 'notices') {
-    // 进入通知 tab 时清零未读并刷新通知列表
     markNoticesRead();
     renderSideNotices();
   }
@@ -340,12 +342,11 @@ function switchSidePane(pane, el) {
 // 移动端：从房间返回侧栏列表
 function backToRoomList() {
   document.body.classList.remove('mobile-room-selected');
-  // 回到房间 tab
   const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
   if (roomsTab) switchSidePane('rooms', roomsTab);
   const sb = document.querySelector('.sidebar');
   if (sb) {
-    sb.style.display = ''; // 清除任何 inline 残留（避免返回后侧栏仍被隐藏）
+    sb.style.display = '';
     sb.scrollTop = 0;
   }
 }
@@ -378,7 +379,7 @@ async function renderSideNotices() {
   const wrap = document.getElementById('sideNoticeList');
   const c = document.getElementById('noticeUnreadCount');
   if (!wrap) return;
-  const activeNotices = document.querySelector('.sidebar-tab[data-pane="notices"]')?.classList.contains('active');
+  const activeNotices = false; // build x：通知改为侧栏常驻分区，角标始终提示未读
   const serverUnread = serverNotices.filter(n => !n.read).length;
   const localUnread = local.filter(n => !n.read).length;
   const unread = serverUnread + localUnread;
@@ -1209,32 +1210,56 @@ async function submitRoomPwd() {
   } catch (e) { err.textContent = '验证失败'; err.style.display = 'block'; }
 }
 
-// ====== 创建房间 ======
+// ====== 创建群聊（独立群聊 · 多父级 · 按身份计价） ======
+function renderParentPick(box, options, selected, nameAttr) {
+  if (!box) return;
+  if (!options || !options.length) options = [{ id: 'main', type: 'main', name: '主服务器', icon: '🏛️' }];
+  box.innerHTML = options.map(function (p) {
+    const on = selected.indexOf(p.id) >= 0;
+    const sub = p.type === 'community' ? '社区' : (p.type === 'server' ? '服务器' : '官方');
+    return '<label class="parent-pick-item' + (on ? ' on' : '') + '">' +
+      '<input type="checkbox" ' + (nameAttr || '') + ' value="' + esc(p.id) + '"' + (on ? ' checked' : '') + ' onchange="this.parentNode.classList.toggle(\'on\',this.checked)">' +
+      '<span>' + esc(p.icon || '🏛️') + '</span><b>' + esc(p.name || p.id) + '</b><i>' + sub + '</i></label>';
+  }).join('');
+}
 function openCreateRoomModal() {
-  // 权限：管理员以上才能创建
-  if (!USER.isAdmin) {
-    // 普通用户：允许建但弹个提示？还是直接允许？Catchat 看起来允许。
-  }
   openModal('createRoomModal');
-  setTimeout(() => $('newRoomName').focus(), 100);
+  const box = $('newRoomParents');
+  const active = (typeof window.sbGetActiveParent === 'function') ? window.sbGetActiveParent() : 'main';
+  const options = (typeof window.sbParentOptions === 'function') ? window.sbParentOptions() : [];
+  const sel = [];
+  if (active && options.some(function (p) { return p.id === active; })) sel.push(active);
+  if (!sel.length) sel.push('main');
+  renderParentPick(box, options, sel);
+  const costEl = $('newRoomCost');
+  fetch('api/economy.php?action=wallet', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (w) {
+    if (!costEl || w.error) return;
+    const c = parseInt(w.room_cost || 0, 10);
+    costEl.innerHTML = c > 0
+      ? '当前身份「' + esc(w.role_name || '普通用户') + '」：创建群聊 <b>' + c + ' 金币</b>（余额 ' + parseInt(w.coins || 0, 10) + '）；VIP 40 / 版主 30 / 管理员免费'
+      : '当前身份「' + esc(w.role_name || '管理员') + '」：创建群聊免费';
+    costEl.dataset.cost = c;
+  }).catch(function () {});
+  setTimeout(() => { try { $('newRoomName').focus(); } catch (e) {} }, 100);
 }
 async function submitCreateRoom() {
   const name = $('newRoomName').value.trim();
   const desc = $('newRoomDesc').value.trim();
   const pwd = $('newRoomPwd').value.trim();
   if (!name) { toast('请输入房间名称'); return; }
+  const parent_ids = Array.from(document.querySelectorAll('#newRoomParents input[type=checkbox]:checked')).map(function (c) { return c.value; });
+  if (!parent_ids.length) parent_ids.push('main');
   try {
     const res = await fetch(API + '?action=create', {
       method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify({ name, desc, password: pwd })
+      body: JSON.stringify({ name, desc, password: pwd, parent_ids })
     });
     const data = await res.json();
     if (data.error) { toast(data.error); return; }
     closeModal('createRoomModal');
-    toast('房间已创建：' + name);
+    toast(data.cost ? '群聊已创建（花费 ' + data.cost + ' 金币）' : '群聊已创建');
     if (data.room) {
       showRoomInviteCard(data.room);
-      // 顺便把新房间补进当前页面的图标栏 / 列表，免刷新也能点
       try { refreshRoomListAfterCreate(data.room); } catch (e) {}
     } else {
       setTimeout(() => location.reload(), 500);
@@ -3085,6 +3110,34 @@ async function openRoomDetail() {
   $('detailNoticeEditBtn').style.display = 'none';
   $('detailNoticeInput').value = '';
 
+  // build x：权限 / 归属 / 统计
+  let roomInfo = null;
+  try {
+    const rr = await fetch(API + '?action=room_info&room=' + encodeURIComponent(id), { cache: 'no-store' });
+    const rd = await rr.json();
+    if (!rd.error) roomInfo = rd;
+  } catch (e) {}
+  window._roomInfoCache = roomInfo;
+  if (roomInfo && roomInfo.room) currentRoomData = roomInfo.room;
+  const canManageRoom = !!(roomInfo && roomInfo.can_manage) || !!(USER && USER.isAdmin);
+  const stats = $('detailStatsLine');
+  if (stats) {
+    if (roomInfo && roomInfo.room) {
+      const rr = roomInfo.room;
+      stats.innerHTML = '<span>💬 ' + (rr.msg_count || 0) + ' 条消息</span><span>🧭 ' + esc((rr.parents || []).join(' · ') || '主服务器') + '</span><span>📅 ' + esc((rr.created_at || '').slice(0, 10) || '—') + '</span>';
+    } else stats.innerHTML = '';
+  }
+  const mbox = $('detailManageBox');
+  if (mbox) {
+    const isLobby = id === 'lobby';
+    // 官方大厅属于主服务器，归属固定，不提供改归属/清空/删除
+    mbox.style.display = (canManageRoom && !isLobby) ? '' : 'none';
+    if (canManageRoom && !isLobby && roomInfo) {
+      const cur = (roomInfo.room && roomInfo.room.parent_ids) || ['main'];
+      renderParentPick($('detailParents'), roomInfo.options || [], cur);
+    }
+  }
+
   // 拉取公告（任何用户可看）
   try {
     const r = await fetch(API + '?action=notice&room=' + encodeURIComponent(id));
@@ -3100,9 +3153,9 @@ async function openRoomDetail() {
   } catch (e) {
     $('detailNotice').textContent = '加载失败';
   }
-  // 管理员及以上可见「编辑公告」按钮
+  // 管理员及以上，或群主，可编辑公告
   const editBtn = $('detailNoticeEditBtn');
-  if (editBtn && USER && USER.isAdmin) {
+  if (editBtn && USER && (USER.isAdmin || canManageRoom)) {
     editBtn.style.display = '';
   }
 
@@ -3173,7 +3226,7 @@ async function openRoomDetail() {
     if (hint) hint.textContent = '把邀请码或链接发给好友，对方在 App 内即可看到并进入本群。';
   }
 
-  // 群主信息 + 删除房间权限（仅群主或超管可见删除按钮）
+  // 群主信息（仅群主或超管可见；普通成员不展示归属人，保持干净）
   const ownerBox = $('detailOwnerBox');
   if (ownerBox) {
     if (ownerName && (isOwnerMe || isSuper) && id !== 'lobby') {
@@ -3192,7 +3245,7 @@ async function openRoomDetail() {
 async function deleteCurrentRoom() {
   const id = currentRoom;
   if (id === 'lobby') { toast('大厅不能删除'); return; }
-  if (!confirm('确认删除房间「' + currentRoomData.name + '」？\n该房间的所有消息将被清除（你自己的本地缓存不受影响）。')) return;
+  if (!confirm('确认删除群聊「' + currentRoomData.name + '」？\n该房间的所有消息将被清除（你自己的本地缓存不受影响）。')) return;
   if (!confirm('再次确认：此操作不可恢复！')) return;
   try {
     const r = await fetch(API + '?action=delete_room', {
@@ -3201,11 +3254,49 @@ async function deleteCurrentRoom() {
     });
     const d = await r.json();
     if (d.error) { toast(d.error); return; }
-    toast('房间已删除');
+    toast('群聊已删除');
     closeModal('roomDetailModal');
-    // 刷新房间列表
     location.reload();
   } catch (e) { toast('删除失败'); }
+}
+async function saveRoomParents() {
+  const id = currentRoom;
+  if (id === 'lobby') { toast('大厅固定属于主服务器'); return; }
+  const ids = Array.from(document.querySelectorAll('#detailParents input[type=checkbox]:checked')).map(function (c) { return c.value; });
+  if (!ids.length) ids.push('main');
+  try {
+    const r = await fetch(API + '?action=set_room_parents', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: id, parent_ids: ids })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('归属已保存：' + (d.parents || []).join(' · '));
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    const stats = $('detailStatsLine');
+    if (stats) {
+      const msgSpan = stats.querySelector('span:first-child');
+      stats.innerHTML = (msgSpan ? msgSpan.outerHTML : '') + '<span>🧭 ' + esc((d.parents || []).join(' · ')) + '</span>';
+    }
+  } catch (e) { toast('保存失败'); }
+}
+async function clearCurrentRoomMessages() {
+  const id = currentRoom;
+  if (id === 'lobby') { toast('大厅消息请到管理后台清理'); return; }
+  if (!confirm('清空本群聊的全部消息？此操作不可恢复。')) return;
+  try {
+    const r = await fetch(API + '?action=clear_messages', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ room: id })
+    });
+    const d = await r.json();
+    if (d.error) { toast(d.error); return; }
+    toast('已清空 ' + (d.cleared || 0) + ' 条消息');
+    messagesEl.innerHTML = '';
+    lastFetch = 0;
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    closeModal('roomDetailModal');
+  } catch (e) { toast('清空失败'); }
 }
 
 // ====== 群管理：禁言 / 移出 ======
@@ -3267,17 +3358,144 @@ async function saveNotice() {
     openRoomDetail();
   } catch (e) { toast('保存失败'); }
 }
+// ====== 微信式查找聊天记录：关键词 + 类型 + 发送人 + 日期范围 ======
+let msgSearchTimer = null;
+function closeMsgSearch() {
+  const ov = document.getElementById('msgSearchOverlay');
+  if (ov) ov.remove();
+}
+function msgSearchPreview(m) {
+  const t = m.type || 'text';
+  if (t === 'image') return '[图片]';
+  if (t === 'voice') return '[语音 ' + (m.duration || 0) + '″]';
+  if (t === 'file') return '[文件] ' + (m.file_name || m.content || '');
+  if (t === 'redpacket') return '[红包] ' + (m.content || '');
+  if (t === 'poll') return '[投票] ' + (m.content || '');
+  if (t === 'system') return '[系统] ' + (m.content || '');
+  return m.content || '';
+}
 function openMessageSearch() {
-  const q = prompt('搜索当前房间消息关键词');
-  if (!q) return;
-  fetch(API + '?action=search&room=' + encodeURIComponent(currentRoom) + '&q=' + encodeURIComponent(q))
-    .then(r => r.json()).then(data => {
-      if (data.error) { toast(data.error); return; }
-      if (!data.messages || !data.messages.length) { toast('没有匹配消息'); return; }
-      messagesEl.innerHTML = '';
-      appendMessages(data.messages);
-      toast('找到 ' + data.messages.length + ' 条匹配');
-    }).catch(() => toast('搜索失败'));
+  closeMsgSearch();
+  const ov = document.createElement('div');
+  ov.className = 'msg-search-overlay';
+  ov.id = 'msgSearchOverlay';
+  ov.innerHTML = `
+    <div class="msg-search-panel" onclick="event.stopPropagation()">
+      <div class="ms-head">
+        <div class="ms-title"><b>🔎 查找聊天记录</b><span>当前群聊：${esc((currentRoomData && currentRoomData.name) || (document.getElementById('currentRoomName') || {}).textContent || currentRoom)}</span></div>
+        <button type="button" class="ms-close" onclick="closeMsgSearch()" title="关闭">✕</button>
+      </div>
+      <div class="ms-searchbar">
+        <span>🔍</span>
+        <input type="text" id="msQ" placeholder="输入关键词（留空则按下面的筛选条件找）" oninput="runMsgSearch()" autocomplete="off">
+      </div>
+      <div class="ms-chips" id="msChips">
+        <button type="button" class="ms-chip active" data-type="all" onclick="setMsgSearchType(this,'all')">全部</button>
+        <button type="button" class="ms-chip" data-type="text" onclick="setMsgSearchType(this,'text')">文字</button>
+        <button type="button" class="ms-chip" data-type="image" onclick="setMsgSearchType(this,'image')">图片</button>
+        <button type="button" class="ms-chip" data-type="file" onclick="setMsgSearchType(this,'file')">文件</button>
+        <button type="button" class="ms-chip" data-type="voice" onclick="setMsgSearchType(this,'voice')">语音</button>
+        <button type="button" class="ms-chip" data-type="redpacket" onclick="setMsgSearchType(this,'redpacket')">红包</button>
+        <button type="button" class="ms-chip" data-type="poll" onclick="setMsgSearchType(this,'poll')">投票</button>
+      </div>
+      <div class="ms-filters">
+        <label><span>发送人</span><select id="msSender" onchange="runMsgSearch()"><option value="">所有人</option></select></label>
+        <label><span>从</span><input type="date" id="msFrom" onchange="runMsgSearch()"></label>
+        <label><span>到</span><input type="date" id="msTo" onchange="runMsgSearch()"></label>
+        <button type="button" class="ms-reset" onclick="resetMsgSearch()">重置</button>
+      </div>
+      <div class="ms-summary" id="msSummary">输入关键词或选择筛选条件开始查找</div>
+      <div class="ms-results" id="msResults"><div class="ms-empty">支持按关键词、消息类型、发送人和日期范围查找；点击结果跳转到原消息。</div></div>
+    </div>`;
+  ov.addEventListener('click', closeMsgSearch);
+  document.body.appendChild(ov);
+  fetch(API + '?action=members&room=' + encodeURIComponent(currentRoom), { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      const sel = document.getElementById('msSender');
+      if (!sel || !d.members) return;
+      sel.innerHTML = '<option value="">所有人</option>' + d.members.map(function (m) {
+        return '<option value="' + esc(m.id) + '">' + esc(m.name || m.id) + '</option>';
+      }).join('');
+    }).catch(function () {});
+  setTimeout(function () { const q = document.getElementById('msQ'); if (q) q.focus(); }, 80);
+}
+function resetMsgSearch() {
+  const q = document.getElementById('msQ'); if (q) q.value = '';
+  const s = document.getElementById('msSender'); if (s) s.value = '';
+  const f = document.getElementById('msFrom'); if (f) f.value = '';
+  const t = document.getElementById('msTo'); if (t) t.value = '';
+  document.querySelectorAll('#msChips .ms-chip').forEach(function (b) { b.classList.toggle('active', b.dataset.type === 'all'); });
+  const sum = document.getElementById('msSummary'); if (sum) sum.textContent = '输入关键词或选择筛选条件开始查找';
+  const res = document.getElementById('msResults'); if (res) res.innerHTML = '<div class="ms-empty">支持按关键词、消息类型、发送人和日期范围查找；点击结果跳转到原消息。</div>';
+}
+function setMsgSearchType(btn, type) {
+  document.querySelectorAll('#msChips .ms-chip').forEach(function (b) { b.classList.remove('active'); });
+  if (btn) btn.classList.add('active');
+  runMsgSearch();
+}
+function runMsgSearch() {
+  clearTimeout(msgSearchTimer);
+  msgSearchTimer = setTimeout(async function () {
+    const qEl = document.getElementById('msQ');
+    if (!qEl) return;
+    const q = qEl.value.trim();
+    const activeChip = document.querySelector('#msChips .ms-chip.active');
+    const type = activeChip ? activeChip.dataset.type : 'all';
+    const sender = (document.getElementById('msSender') || {}).value || '';
+    const from = (document.getElementById('msFrom') || {}).value || '';
+    const to = (document.getElementById('msTo') || {}).value || '';
+    const sum = document.getElementById('msSummary');
+    const res = document.getElementById('msResults');
+    if (!q && type === 'all' && !sender && !from && !to) {
+      if (sum) sum.textContent = '输入关键词或选择筛选条件开始查找';
+      if (res) res.innerHTML = '<div class="ms-empty">支持按关键词、消息类型、发送人和日期范围查找；点击结果跳转到原消息。</div>';
+      return;
+    }
+    if (sum) sum.textContent = '查找中…';
+    if (res) res.innerHTML = '<div class="ms-empty">查找中…</div>';
+    try {
+      const url = API + '?action=search&room=' + encodeURIComponent(currentRoom) + '&q=' + encodeURIComponent(q) + '&type=' + encodeURIComponent(type) + '&sender=' + encodeURIComponent(sender) + '&from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to);
+      const r = await fetch(url, { cache: 'no-store' });
+      const d = await r.json();
+      if (d.error) { if (sum) sum.textContent = d.error; if (res) res.innerHTML = ''; return; }
+      const list = (d.messages || []).slice().sort(function (a, b) { return (b.timestamp || 0) - (a.timestamp || 0); });
+      if (sum) sum.textContent = list.length ? ('找到 ' + (d.total || list.length) + ' 条' + ((d.total || list.length) > list.length ? '（显示最近 ' + list.length + ' 条）' : '')) : '没有找到匹配的聊天记录';
+      if (!list.length) { if (res) res.innerHTML = '<div class="ms-empty">换个关键词或放宽筛选条件试试</div>'; return; }
+      let html = '', lastDay = '';
+      list.forEach(function (m) {
+        const day = String(m.time || '').slice(0, 10) || '未知日期';
+        if (day !== lastDay) { html += '<div class="ms-day">' + esc(day) + '</div>'; lastDay = day; }
+        const tm = String(m.time || '').slice(11, 16);
+        const typeTag = { image: '图片', file: '文件', voice: '语音', redpacket: '红包', poll: '投票', system: '系统' }[m.type] || '';
+        html += '<button type="button" class="ms-result" onclick="jumpToMessage(\'' + esc(m.id) + '\')">' +
+          '<span class="ms-av">' + esc((m.name || '?').charAt(0)) + '</span>' +
+          '<span class="ms-r-main"><span class="ms-r-top"><b>' + esc(m.name || '未知') + '</b>' + (typeTag ? '<em>' + typeTag + '</em>' : '') + '<i>' + esc(tm) + '</i></span>' +
+          '<span class="ms-r-txt">' + esc(msgSearchPreview(m)) + '</span></span><span class="ms-r-go">跳转 ›</span></button>';
+      });
+      if (res) res.innerHTML = html;
+    } catch (e) {
+      if (sum) sum.textContent = '搜索失败，请重试';
+      if (res) res.innerHTML = '';
+    }
+  }, 180);
+}
+function jumpToMessage(id) {
+  closeMsgSearch();
+  function go() {
+    const el = document.getElementById('m_' + id);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.add('msg-flash');
+    setTimeout(function () { el.classList.remove('msg-flash'); }, 1800);
+    return true;
+  }
+  if (!go()) {
+    messagesEl.innerHTML = '';
+    lastFetch = 0;
+    fetchMessages();
+    setTimeout(function () { go(); }, 650);
+  }
 }
 // ====== 群投票（QQ / 微信） ======
 function pollHtml(m) {

@@ -52,6 +52,8 @@ switch ($action) {
     case 'todo_done':  handle_todo_done(); break;    // 完成 / 取消完成群待办
     case 'screenshot': handle_screenshot(); break;   // 截屏提醒
     case 'files':      handle_room_files(); break;   // 群文件列表
+    case 'room_info':  handle_room_info(); break;    // 群信息 + 父级 + 管理权限
+    case 'set_room_parents': handle_set_room_parents(); break; // 设置群聊归属的多个父级
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -148,6 +150,18 @@ function handle_send() {
             $left = ($exp >= PHP_INT_MAX) ? '（永久）' : ('（剩余 ' . ceil(($exp - time()) / 60) . ' 分钟）');
             echo json_encode(['error' => '你已被禁言，无法发言' . $left]);
             return;
+        }
+    }
+
+    // 大厅每日发言上限（主服务器规则，超级管理员 / 管理员豁免）
+    if ($room === 'lobby' && ($u['role'] ?? ROLE_USER) > ROLE_ADMIN) {
+        $ms = chatlite_main_settings();
+        if (intval($ms['lobby_daily_limit']) > 0) {
+            $used = chatlite_lobby_daily_used($u['id']);
+            if ($used >= intval($ms['lobby_daily_limit'])) {
+                echo json_encode(['error' => '大厅今日发言已达上限（' . intval($ms['lobby_daily_limit']) . ' 条），明天再来，或者去群聊 / 私信继续聊', 'code' => 'lobby_limit'], JSON_UNESCAPED_UNICODE);
+                return;
+            }
         }
     }
 
@@ -289,9 +303,7 @@ function handle_send() {
 
     $messages[] = $new_msg;
 
-    // 数据分流：大厅全量保留；其他房间服务器只保留最近 100 条，
-    // 更早的消息由各用户本地缓存保存（chat.js localStorage），
-    // 避免小容量虚拟主机被房间消息撑爆。
+    // 数据分流：大厅按主服务器设置自动裁剪（条数 / 体积）；其他房间保留最近 100 条
     if ($room !== 'lobby') {
         $room_msgs = array_filter($messages, function ($m) use ($room) { return $m['room'] === $room; });
         if (count($room_msgs) > 100) {
@@ -302,9 +314,8 @@ function handle_send() {
                 return $m['room'] !== $room || isset($keep_keys[$m['id']]);
             }));
         }
-    } elseif (count($messages) > 2000) {
-        // 大厅极大数据时也做兜底裁剪
-        $messages = array_slice($messages, -2000);
+    } else {
+        chatlite_lobby_prune($messages);
     }
 
     write_json('messages.json', $messages);
@@ -891,12 +902,24 @@ function handle_history() {
 }
 
 function handle_delete() {
-    require_role(ROLE_MOD);
-    $input = json_decode(file_get_contents('php://input'), true);
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
     $msg_id = $input['id'] ?? '';
-
     $messages = read_json('messages.json');
-    $messages = array_values(array_filter($messages, function ($m) use ($msg_id) { return $m['id'] !== $msg_id; }));
+    $target = null;
+    foreach ($messages as $m) if (($m['id'] ?? '') === $msg_id) { $target = $m; break; }
+    if (!$target) { echo json_encode(['error' => '消息不存在']); return; }
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $uid = $_SESSION['user']['id'] ?? '';
+    $allowed = ($role <= ROLE_MOD);
+    if (!$allowed && ($target['user_id'] ?? '') === $uid) $allowed = true;
+    if (!$allowed) {
+        $rid = $target['room'] ?? '';
+        $rooms = read_json('rooms.json');
+        foreach ($rooms as $r) if (($r['id'] ?? '') === $rid && ($r['owner_id'] ?? '') === $uid) { $allowed = true; break; }
+    }
+    if (!$allowed) { echo json_encode(['error' => '仅群主或管理员可删除该消息']); return; }
+    $messages = array_values(array_filter($messages, fn($m) => ($m['id'] ?? '') !== $msg_id));
     write_json('messages.json', $messages);
     echo json_encode(['success' => true]);
 }
@@ -949,7 +972,7 @@ function handle_join() {
     echo json_encode(['success' => true]);
 }
 
-// 创建房间（普通用户也可创建自己的房间；管理员可设置密码）
+// 创建群聊（独立群聊，不自动绑定服务器；金币费用低于创建服务器）
 function handle_create() {
     require_login();
     $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
@@ -970,33 +993,41 @@ function handle_create() {
     $id = 'room_' . substr(bin2hex(random_bytes(4)), 0, 8);
     $uid = $_SESSION['user']['id'];
     $uname = $_SESSION['user']['name'] ?? '';
-    // 服务器配额与金币费用：与 api/servers.php 保持一致，防止绕过
-    // 不受创建数量限制，只用金币成本约束（与 api/servers.php 一致，防止绕过）
     $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    $cost = chatlite_server_cost($role);
+    $er = chatlite_effective_role($uid, $role);
+
+    // 校验父级（可多选）：主服务器 / 可管理的社区 / 可访问的服务器
+    $rawParents = $input['parent_ids'] ?? $input['parents'] ?? [];
+    if (!is_array($rawParents)) $rawParents = array_filter(array_map('trim', explode(',', (string)$rawParents)));
+    $communities = chatlite_communities();
+    $servers = chatlite_servers();
+    $valid = [];
+    foreach (array_unique($rawParents) as $pid) {
+        $pid = trim((string)$pid);
+        if ($pid === '') continue;
+        if ($pid === CHATLITE_MAIN_ID) { $valid[] = CHATLITE_MAIN_ID; continue; }
+        foreach ($communities as $c) {
+            if (($c['id'] ?? '') === $pid && chatlite_user_can_manage_community($c, $uid, $role)) { $valid[] = $pid; break; }
+        }
+        foreach ($servers as $s) {
+            if (($s['id'] ?? '') === $pid) {
+                $isMem = ($s['owner_id'] ?? '') === $uid || in_array($uid, $s['members'] ?? [], true);
+                if ($isMem || $role <= ROLE_ADMIN) $valid[] = $pid;
+                break;
+            }
+        }
+    }
+    $valid = array_values(array_unique($valid));
+    if (!$valid) $valid = [CHATLITE_MAIN_ID];
+
+    $cost = chatlite_room_cost($role, $uid);
     if ($cost > 0) {
-        [$ok, $w] = chatlite_econ_spend($uid, $cost, '创建服务器「' . $name . '」');
+        [$ok, $w] = chatlite_econ_spend($uid, $cost, '创建群聊「' . $name . '」');
         if (!$ok) {
-            echo json_encode(['error' => '金币不足：创建服务器需要 ' . $cost . ' 金币，你当前有 ' . intval($w['coins']) . ' 金币，去签到或做任务赚金币吧', 'code' => 'coins']);
+            echo json_encode(['error' => '金币不足：创建群聊需要 ' . $cost . ' 金币，你当前有 ' . intval($w['coins']) . ' 金币，去签到或做任务赚金币吧', 'code' => 'coins', 'need' => $cost, 'coins' => intval($w['coins'])], JSON_UNESCAPED_UNICODE);
             return;
         }
     }
-    // Discord 式：每个新建房间自动配套一个「服务器」，建群者就是服主，可在服务器面板里管理频道与成员
-    $servers = chatlite_servers();
-    $srv = [
-        'id' => 'srv_' . substr(bin2hex(random_bytes(4)), 0, 8),
-        'name' => $name,
-        'desc' => $desc,
-        'owner_id' => $uid,
-        'owner_name' => $uname,
-        'community_id' => '',
-        'community_name' => '',
-        'members' => [$uid],
-        'invite_code' => substr(bin2hex(random_bytes(4)), 0, 8),
-        'created_at' => date('Y-m-d H:i:s')
-    ];
-    $servers[] = $srv;
-    write_json('servers.json', $servers);
     $new = [
         'id'         => $id,
         'name'       => $name,
@@ -1004,7 +1035,8 @@ function handle_create() {
         'password'   => $pwd,
         'owner_id'   => $uid,
         'owner_name' => $uname,
-        'server_id'  => $srv['id'],
+        'server_id'  => '',
+        'parent_ids' => $valid,
         'created_at' => date('Y-m-d H:i:s')
     ];
     $rooms[] = $new;
@@ -1018,13 +1050,84 @@ function handle_create() {
         'name' => '系统',
         'room' => $id,
         'type' => 'system',
-        'content' => $_SESSION['user']['name'] . ' 创建了房间：' . $name,
+        'content' => $_SESSION['user']['name'] . ' 创建了群聊：' . $name,
         'time' => date('Y-m-d H:i:s'),
         'timestamp' => time()
     ];
     write_json('messages.json', $messages);
 
-    echo json_encode(['success' => true, 'room' => ['id' => $id, 'name' => $name, 'desc' => $desc, 'locked' => !empty($pwd)], 'server_id' => $srv['id']]);
+    echo json_encode(['success' => true, 'room' => ['id' => $id, 'name' => $name, 'desc' => $desc, 'locked' => !empty($pwd), 'parents' => chatlite_room_parent_labels($new, $communities, $servers)], 'cost' => $cost, 'parent_ids' => $valid], JSON_UNESCAPED_UNICODE);
+}
+
+// 群信息 + 可管理的父级选项
+function handle_room_info() {
+    require_login();
+    $room = trim((string)($_GET['room'] ?? ''));
+    $rooms = read_json('rooms.json');
+    $target = null;
+    foreach ($rooms as $r) if (($r['id'] ?? '') === $room) { $target = $r; break; }
+    if (!$target) { echo json_encode(['error' => '房间不存在']); return; }
+    if (!chatlite_can_access_room($room)) { http_response_code(403); echo json_encode(['error' => '无权访问该房间']); return; }
+    $uid = $_SESSION['user']['id']; $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $communities = chatlite_communities(); $servers = chatlite_servers();
+    $options = [['id' => CHATLITE_MAIN_ID, 'type' => 'main', 'name' => '主服务器', 'icon' => '🏛️']];
+    foreach ($communities as $c) {
+        if (chatlite_user_can_manage_community($c, $uid, $role)) $options[] = ['id' => $c['id'], 'type' => 'community', 'name' => $c['name'], 'icon' => '🏛️'];
+    }
+    foreach ($servers as $s) {
+        $isMem = ($s['owner_id'] ?? '') === $uid || in_array($uid, $s['members'] ?? [], true);
+        if ($isMem || $role <= ROLE_ADMIN) $options[] = ['id' => $s['id'], 'type' => 'server', 'name' => ($s['community_name'] ? $s['community_name'] . ' / ' : '') . $s['name'], 'icon' => '🖥️'];
+    }
+    $parents = [];
+    if (!empty($target['server_id'])) {
+        $parents = [$target['server_id']];
+    } elseif (!empty($target['parent_ids']) && is_array($target['parent_ids'])) {
+        $parents = $target['parent_ids'];
+    } else {
+        $parents = [CHATLITE_MAIN_ID];
+    }
+    $isOwner = ($target['owner_id'] ?? '') === $uid;
+    $canManage = $isOwner || $role <= ROLE_ADMIN;
+    $msgCount = 0; foreach (read_json('messages.json') as $m) if (($m['room'] ?? '') === $room) $msgCount++;
+    echo json_encode([
+        'room' => ['id' => $room, 'name' => $target['name'] ?? $room, 'desc' => $target['desc'] ?? '', 'owner_id' => $target['owner_id'] ?? '', 'owner_name' => $target['owner_name'] ?? '', 'server_id' => $target['server_id'] ?? '', 'parent_ids' => $parents, 'parents' => chatlite_room_parent_labels($target, $communities, $servers), 'created_at' => $target['created_at'] ?? '', 'msg_count' => $msgCount, 'locked' => !empty($target['password'])],
+        'can_manage' => $canManage, 'is_owner' => $isOwner, 'options' => $options,
+    ], JSON_UNESCAPED_UNICODE);
+}
+
+// 设置群聊所属的多个父级（仅群主 / 管理员）
+function handle_set_room_parents() {
+    require_login();
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim((string)($input['room'] ?? ''));
+    $raw = $input['parent_ids'] ?? [];
+    if (!is_array($raw)) $raw = array_filter(array_map('trim', explode(',', (string)$raw)));
+    $uid = $_SESSION['user']['id']; $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $rooms = read_json('rooms.json');
+    $idx = -1; $target = null;
+    foreach ($rooms as $i => $r) if (($r['id'] ?? '') === $room) { $idx = $i; $target = $r; break; }
+    if (!$target) { echo json_encode(['error' => '房间不存在']); return; }
+    if ($room === 'lobby') { echo json_encode(['error' => '大厅固定属于主服务器，不能修改归属']); return; }
+    if (($target['owner_id'] ?? '') !== $uid && $role > ROLE_ADMIN) { echo json_encode(['error' => '仅群主或管理员可修改归属']); return; }
+    if (!empty($target['server_id'])) { echo json_encode(['error' => '服务器频道请在服务器设置里管理归属']); return; }
+    $communities = chatlite_communities(); $servers = chatlite_servers();
+    $valid = [];
+    foreach (array_unique($raw) as $pid) {
+        $pid = trim((string)$pid);
+        if ($pid === '') continue;
+        if ($pid === CHATLITE_MAIN_ID) { $valid[] = $pid; continue; }
+        foreach ($communities as $c) if (($c['id'] ?? '') === $pid && chatlite_user_can_manage_community($c, $uid, $role)) { $valid[] = $pid; break; }
+        foreach ($servers as $s) if (($s['id'] ?? '') === $pid) {
+            $isMem = ($s['owner_id'] ?? '') === $uid || in_array($uid, $s['members'] ?? [], true);
+            if ($isMem || $role <= ROLE_ADMIN) $valid[] = $pid;
+            break;
+        }
+    }
+    $valid = array_values(array_unique($valid));
+    if (!$valid) $valid = [CHATLITE_MAIN_ID];
+    $rooms[$idx]['parent_ids'] = $valid;
+    write_json('rooms.json', $rooms);
+    echo json_encode(['success' => true, 'parent_ids' => $valid, 'parents' => chatlite_room_parent_labels($rooms[$idx], $communities, $servers)], JSON_UNESCAPED_UNICODE);
 }
 
 // 房间成员（大厅返回全部在线用户；其它房间返回曾经发过消息的人）
@@ -1082,23 +1185,41 @@ function handle_members() {
     echo json_encode(['members' => $members]);
 }
 
-// 搜索房间内消息
+// 搜索房间内消息（微信式：关键词 + 类型 + 发送人 + 起止日期）
 function handle_search() {
     require_login();
     $room = $_GET['room'] ?? 'lobby';
     chat_room_guard($room);
-    $q = trim($_GET['q'] ?? '');
-    if (mb_strlen($q) < 1) { echo json_encode(['messages' => []]); return; }
+    $q = trim((string)($_GET['q'] ?? ''));
+    $type = trim((string)($_GET['type'] ?? 'all'));
+    $sender = trim((string)($_GET['sender'] ?? ''));
+    $from = trim((string)($_GET['from'] ?? ''));
+    $to = trim((string)($_GET['to'] ?? ''));
+    $hasFilter = ($q !== '' || $type !== '' && $type !== 'all' || $sender !== '' || $from !== '' || $to !== '');
+    if (!$hasFilter) { echo json_encode(['messages' => [], 'total' => 0]); return; }
+    $allowedTypes = ['all', 'text', 'image', 'file', 'voice', 'redpacket', 'poll'];
+    if (!in_array($type, $allowedTypes, true)) $type = 'all';
     $messages = read_json('messages.json');
     $result = [];
     foreach ($messages as $m) {
         if (($m['room'] ?? '') !== $room) continue;
-        if (mb_stripos($m['content'] ?? '', $q) !== false) {
-            $result[] = $m;
+        if (!empty($m['recalled'])) continue;
+        $mt = $m['type'] ?? 'text';
+        if ($type === 'text' && !in_array($mt, ['text', 'system', 'solitaire', 'poke'], true)) continue;
+        if (in_array($type, ['image', 'file', 'voice', 'redpacket', 'poll'], true) && $mt !== $type) continue;
+        if ($sender !== '' && (string)($m['user_id'] ?? '') !== $sender) continue;
+        $day = substr((string)($m['time'] ?? ''), 0, 10);
+        if ($from !== '' && $day !== '' && $day < $from) continue;
+        if ($to !== '' && $day !== '' && $day > $to) continue;
+        if ($q !== '') {
+            $hay = (string)($m['content'] ?? '') . ' ' . (string)($m['name'] ?? '') . ' ' . (string)($m['file_name'] ?? '');
+            if (mb_stripos($hay, $q) === false) continue;
         }
+        $result[] = $m;
     }
-    $result = array_slice($result, -50);
-    echo json_encode(['messages' => $result, 'server_time' => time()]);
+    $total = count($result);
+    $result = array_slice($result, -150);
+    echo json_encode(['messages' => $result, 'total' => $total, 'server_time' => time()], JSON_UNESCAPED_UNICODE);
 }
 
 // 拉取某房间的群公告（任何登录用户）

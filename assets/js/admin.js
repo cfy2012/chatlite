@@ -1,7 +1,7 @@
 /**
  * 管理面板模块
  */
-let currentTab = 'users';
+let currentTab = 'main';
 
 // 主题切换
 function switchTheme(theme) {
@@ -14,6 +14,7 @@ function switchTheme(theme) {
   const saved = localStorage.getItem('chat_theme');
   if (saved) switchTheme(saved);
   loadStats();
+  loadMainServer();
   loadUsers();
 })();
 
@@ -25,11 +26,67 @@ function switchTab(tab, el) {
   if (el) el.classList.add('active');
   document.getElementById('tab-' + tab).classList.add('active');
 
-  if (tab === 'users') loadUsers();
+  if (tab === 'main') loadMainServer();
+  else if (tab === 'users') loadUsers();
   else if (tab === 'rooms') loadRooms();
   else if (tab === 'logs') loadLogs();
   else if (tab === 'economy') { loadEconomyAdmin(); loadEventsAdmin(); }
   else if (tab === 'storage') loadStorageAdmin();
+}
+
+// ===== build x：主服务器面板 =====
+async function loadMainServer() {
+  const st = document.getElementById('mainServerStats');
+  const top = document.getElementById('mainServerTop');
+  if (st) st.innerHTML = '<div><b>—</b><span>加载中</span></div>';
+  try {
+    const r = await fetch('api/admin.php?action=main_server_get', { cache: 'no-store' });
+    const d = await r.json();
+    if (d.error) { if (st) st.innerHTML = '<div><b>!</b><span>' + escapeHtml(d.error) + '</span></div>'; return; }
+    const s = d.settings || {}, x = d.stats || {};
+    const f = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    f('msName', s.name || 'ChatLite 主服务器');
+    f('msDaily', s.lobby_daily_limit);
+    f('msMaxMsg', s.lobby_max_messages);
+    f('msMaxMb', s.lobby_max_mb);
+    const nd = document.getElementById('msNameDisplay'); if (nd) nd.textContent = s.name || 'ChatLite 主服务器';
+    if (st) st.innerHTML = ''
+      + '<div><b>' + (x.lobby_messages || 0) + '</b><span>大厅当前消息</span></div>'
+      + '<div><b>' + (x.lobby_today || 0) + '</b><span>今日大厅消息</span></div>'
+      + '<div><b>' + escapeHtml(x.lobby_bytes_fmt || '0 B') + '</b><span>大厅占用</span></div>'
+      + '<div><b>' + (s.lobby_daily_limit ? s.lobby_daily_limit : '∞') + '</b><span>每人每日上限</span></div>'
+      + '<div><b>' + (s.lobby_max_messages || '∞') + '</b><span>保留条数上限</span></div>'
+      + '<div><b>' + (s.lobby_max_mb || '∞') + ' MB</b><span>保留体积上限</span></div>'
+      + '<div><b>' + (x.communities || 0) + ' / ' + (x.servers || 0) + '</b><span>社区 / 服务器</span></div>'
+      + '<div><b>' + (x.rooms || 0) + '</b><span>群聊与频道</span></div>';
+    if (top) {
+      const arr = d.top_today || [];
+      top.innerHTML = arr.length ? arr.map(u => '<div class="ms-top-row"><b>' + escapeHtml(u.name || u.id) + '</b><em>今日发言</em><span>' + (u.count || 0) + ' 条</span></div>').join('') : '<div class="tiny-empty">今天大厅还没人发言</div>';
+    }
+  } catch (e) {
+    if (st) st.innerHTML = '<div><b>!</b><span>加载失败</span></div>';
+  }
+}
+async function saveMainServer() {
+  const body = {
+    name: (document.getElementById('msName') || {}).value || '',
+    lobby_daily_limit: parseInt((document.getElementById('msDaily') || {}).value || '0', 10),
+    lobby_max_messages: parseInt((document.getElementById('msMaxMsg') || {}).value || '0', 10),
+    lobby_max_mb: parseFloat((document.getElementById('msMaxMb') || {}).value || '0')
+  };
+  try {
+    const r = await fetch('api/admin.php?action=main_server_save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    const hint = document.getElementById('msSaveHint');
+    if (d.error) { if (hint) { hint.style.color = 'var(--danger)'; hint.textContent = d.error; } return; }
+    if (hint) { hint.style.color = 'var(--success)'; hint.textContent = '✅ 已保存'; setTimeout(() => { hint.textContent = ''; }, 2200); }
+    loadMainServer();
+  } catch (e) {
+    const hint = document.getElementById('msSaveHint');
+    if (hint) { hint.style.color = 'var(--danger)'; hint.textContent = '保存失败'; }
+  }
 }
 
 // 加载统计（仪表盘）

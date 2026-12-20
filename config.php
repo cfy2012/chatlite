@@ -453,7 +453,7 @@ function chatlite_active_event($type) {
 }
 function chatlite_econ_default_wallet() {
     return [
-        'coins' => 100, 'created_at' => date('Y-m-d H:i:s'), 'last_checkin' => '', 'streak' => 0,
+        'coins' => 100, 'created_at' => date('Y-m-d H:i:s'), 'last_checkin' => '', 'streak' => 0, 'best_streak' => 0,
         'tasks' => [], 'extra_slots' => 0, 'vip_until' => 0, 'items' => [], 'spent' => 0, 'earned' => 100
     ];
 }
@@ -564,9 +564,28 @@ function chatlite_festivals_active($with_html = true) {
     }
     return $out;
 }
-function chatlite_server_cost($role = null) {
+function chatlite_server_cost($role = null, $uid = null) {
     if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
-    return $role <= ROLE_ADMIN ? 0 : 200;
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    $role = chatlite_effective_role($uid, $role);
+    if ($role <= ROLE_ADMIN) return 0;
+    if ($role === ROLE_MOD) return 120;
+    if ($role === ROLE_VIP) return 150;
+    return 200;
+}
+// 群聊（房间）与服务器分开定价：普通用户收费，版主 / VIP 享折扣，管理员免费
+function chatlite_room_cost($role = null, $uid = null) {
+    if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
+    $role = chatlite_effective_role($uid, $role);
+    if ($role <= ROLE_ADMIN) return 0;
+    if ($role === ROLE_MOD) return 30;
+    if ($role === ROLE_VIP) return 40;
+    return 60;
+}
+function chatlite_role_label($role) {
+    $names = [0 => '超级管理员', 1 => '管理员', 2 => '版主', 3 => 'VIP', 4 => '普通用户', 5 => '访客'];
+    return $names[$role] ?? '普通用户';
 }
 function chatlite_communities() {
     $c = read_json('communities.json');
@@ -580,5 +599,178 @@ function chatlite_user_can_manage_community($c, $uid = null, $role = null) {
     if (!$c) return false;
     if ($uid === null) $uid = $_SESSION['user']['id'] ?? '';
     if ($role === null) $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    $role = chatlite_effective_role($uid, $role);
     return ($c['owner_id'] ?? '') === $uid || $role <= ROLE_MOD;
+}
+
+// ============================================================
+// build x：主服务器（不可删）/ 大厅限流与自动清理 / 角色成长 / 多父级
+// ============================================================
+if (!defined('CHATLITE_MAIN_ID')) define('CHATLITE_MAIN_ID', 'main');
+
+function chatlite_main_settings() {
+    $defaults = [
+        'name' => 'ChatLite 主服务器',
+        'lobby_daily_limit' => 30,   // 每人每天在大厅最多发言条数，0 = 不限
+        'lobby_max_messages' => 1000, // 大厅最多保留消息条数，0 = 不按条数裁剪
+        'lobby_max_mb' => 2,          // 大厅消息体积上限（MB），0 = 不按体积裁剪
+    ];
+    $raw = read_json('main_server.json');
+    if (!is_array($raw)) $raw = [];
+    $out = array_merge($defaults, $raw);
+    $out['lobby_daily_limit'] = max(0, min(1000, intval($out['lobby_daily_limit'])));
+    $out['lobby_max_messages'] = max(0, min(50000, intval($out['lobby_max_messages'])));
+    $out['lobby_max_mb'] = max(0, min(200, floatval($out['lobby_max_mb'])));
+    $out['name'] = trim((string)$out['name']) !== '' ? mb_substr(trim((string)$out['name']), 0, 30) : $defaults['name'];
+    return $out;
+}
+function chatlite_main_settings_save($input) {
+    $s = chatlite_main_settings();
+    if (isset($input['name'])) {
+        $nm = trim((string)$input['name']);
+        if ($nm !== '') $s['name'] = mb_substr($nm, 0, 30);
+    }
+    foreach (['lobby_daily_limit' => [0, 1000], 'lobby_max_messages' => [0, 50000]] as $k => $rg) {
+        if (isset($input[$k])) $s[$k] = max($rg[0], min($rg[1], intval($input[$k])));
+    }
+    if (isset($input['lobby_max_mb'])) $s['lobby_max_mb'] = max(0, min(200, round(floatval($input['lobby_max_mb']), 2)));
+    write_json('main_server.json', $s);
+    return $s;
+}
+function chatlite_lobby_stats() {
+    $messages = read_json('messages.json');
+    $today = date('Y-m-d');
+    $count = 0; $todayCount = 0; $bytes = 0; $byUser = [];
+    foreach ($messages as $m) {
+        if (($m['room'] ?? '') !== 'lobby') continue;
+        $count++;
+        $bytes += strlen(json_encode($m, JSON_UNESCAPED_UNICODE));
+        if (strpos((string)($m['time'] ?? ''), $today) === 0) {
+            $todayCount++;
+            $uid = $m['user_id'] ?? '';
+            if ($uid !== '' && $uid !== 'system') $byUser[$uid] = ($byUser[$uid] ?? 0) + 1;
+        }
+    }
+    arsort($byUser);
+    return ['count' => $count, 'today_count' => $todayCount, 'bytes' => $bytes, 'today_by_user' => $byUser];
+}
+function chatlite_lobby_prune(&$messages) {
+    $s = chatlite_main_settings();
+    $max = intval($s['lobby_max_messages']);
+    $maxBytes = intval(round(floatval($s['lobby_max_mb']) * 1024 * 1024));
+    $lobby = [];
+    foreach ($messages as $i => $m) if (($m['room'] ?? '') === 'lobby') $lobby[$i] = $m;
+    $removed = [];
+    if ($max > 0 && count($lobby) > $max) {
+        $drop = count($lobby) - $max;
+        foreach ($lobby as $i => $m) {
+            if ($drop <= 0) break;
+            $removed[$i] = true; $drop--;
+        }
+    }
+    if ($maxBytes > 0) {
+        $remaining = [];
+        foreach ($messages as $i => $m) if (!isset($removed[$i]) && ($m['room'] ?? '') === 'lobby') $remaining[$i] = $m;
+        $bytes = 0;
+        foreach ($remaining as $m) $bytes += strlen(json_encode($m, JSON_UNESCAPED_UNICODE));
+        foreach ($remaining as $i => $m) {
+            if ($bytes <= $maxBytes) break;
+            $bytes -= strlen(json_encode($m, JSON_UNESCAPED_UNICODE));
+            $removed[$i] = true;
+        }
+    }
+    if ($removed) {
+        $messages = array_values(array_filter($messages, fn($m, $i) => !isset($removed[$i]), ARRAY_FILTER_USE_BOTH));
+    }
+    return count($removed);
+}
+function chatlite_lobby_daily_used($uid) {
+    $today = date('Y-m-d');
+    $n = 0;
+    foreach (read_json('messages.json') as $m) {
+        if (($m['room'] ?? '') === 'lobby' && ($m['user_id'] ?? '') === $uid && strpos((string)($m['time'] ?? ''), $today) === 0) $n++;
+    }
+    return $n;
+}
+
+// 每日任务累计次数（用于自动升级成长线）
+function chatlite_econ_tasks_done($wallet) {
+    $n = 0;
+    foreach (($wallet['tasks'] ?? []) as $day => $items) {
+        if (is_array($items)) $n += count(array_filter($items));
+    }
+    return $n;
+}
+function chatlite_promo_info($uid, $wallet = null, $user = null) {
+    if (!$wallet) $wallet = chatlite_econ_wallet($uid);
+    if (!$user) {
+        foreach (read_json('users.json') as $u) if (($u['id'] ?? '') === $uid) { $user = $u; break; }
+    }
+    $created = strtotime((string)($wallet['created_at'] ?? ($user['created_at'] ?? '')));
+    if (!$created) $created = time();
+    $days = (int)floor((time() - $created) / 86400);
+    $tasks = chatlite_econ_tasks_done($wallet);
+    $best = max(intval($wallet['best_streak'] ?? 0), intval($wallet['streak'] ?? 0));
+    $needDays = 7; $needTasks = 10; $needStreak = 3;
+    $role = $user['role'] ?? ($_SESSION['user']['role'] ?? ROLE_USER);
+    $eligible = ($role === ROLE_USER && $days >= $needDays && $tasks >= $needTasks && $best >= $needStreak);
+    return [
+        'eligible' => $eligible,
+        'role' => intval($role),
+        'days' => $days, 'need_days' => $needDays,
+        'tasks' => $tasks, 'need_tasks' => $needTasks,
+        'best_streak' => $best, 'need_streak' => $needStreak,
+        'done' => ($days >= $needDays && $tasks >= $needTasks && $best >= $needStreak),
+    ];
+}
+// 满足成长线自动升级为 VIP（版主及以上不变；管理员也可在后台授予）
+function chatlite_promo_try($uid) {
+    $info = chatlite_promo_info($uid);
+    if (empty($info['eligible'])) return $info + ['promoted' => false];
+    $users = read_json('users.json');
+    $changed = false;
+    foreach ($users as &$u) {
+        if (($u['id'] ?? '') === $uid && intval($u['role'] ?? ROLE_USER) === ROLE_USER) {
+            $u['role'] = ROLE_VIP;
+            $u['promoted_at'] = date('Y-m-d H:i:s');
+            $changed = true;
+            if (($_SESSION['user']['id'] ?? '') === $uid) $_SESSION['user']['role'] = ROLE_VIP;
+            break;
+        }
+    }
+    unset($u);
+    if ($changed) {
+        write_json('users.json', $users);
+        if (function_exists('notify_push')) notify_push($uid, '🎉 升级为 VIP', '你已完成成长线（注册满 7 天 / 累计完成 10 个每日任务 / 连续签到 3 天），自动获得 VIP 身份。', 'system');
+    }
+    return $info + ['promoted' => $changed];
+}
+
+// 房间父级标签：主服务器 / 社区 / 服务器（多父级）
+function chatlite_room_parent_labels($r, $communities = null, $servers = null) {
+    if ($communities === null) $communities = chatlite_communities();
+    if ($servers === null) $servers = chatlite_servers();
+    $cmap = []; foreach ($communities as $c) $cmap[$c['id'] ?? ''] = $c['name'] ?? '';
+    $smap = []; foreach ($servers as $s) $smap[$s['id'] ?? ''] = $s['name'] ?? '';
+    $labels = [];
+    $ids = [];
+    if (!empty($r['parent_ids']) && is_array($r['parent_ids'])) $ids = $r['parent_ids'];
+    if (!empty($r['server_id'])) {
+        $sid = $r['server_id'];
+        if (isset($smap[$sid])) $labels[] = $smap[$sid];
+        foreach ($servers as $s) {
+            if (($s['id'] ?? '') === $sid && !empty($s['community_id']) && isset($cmap[$s['community_id']])) {
+                array_unshift($labels, '🏛️ ' . $cmap[$s['community_id']]);
+            }
+        }
+        if (!$labels) $labels[] = '服务器频道';
+        return array_values(array_unique($labels));
+    }
+    foreach ($ids as $pid) {
+        if ($pid === 'main') $labels[] = '主服务器';
+        elseif (isset($cmap[$pid])) $labels[] = '🏛️ ' . $cmap[$pid];
+        elseif (isset($smap[$pid])) $labels[] = '🖥️ ' . $smap[$pid];
+    }
+    if (!$labels) $labels[] = '主服务器';
+    return array_values(array_unique($labels));
 }

@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221w">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221y">
 </head>
 <body class="page-gradient">
 
@@ -591,6 +591,17 @@ input,textarea,select{font-family:inherit}
       <button type="button" class="so-btn" onclick="sidebarRefresh(true)" title="刷新侧栏">⟳</button>
     </div>
 
+    <!-- ===== build x：父级切换器（主服务器 / 社区 / 服务器） ===== -->
+    <div class="parent-switch" id="parentSwitch">
+      <button type="button" class="parent-switch-btn" id="parentSwitchBtn" onclick="toggleParentScope(event)">
+        <span class="ps-ico" id="parentScopeIcon">🏛️</span>
+        <span class="ps-main"><small>当前父级</small><b id="parentScopeName">主服务器</b></span>
+        <span class="ps-sub" id="parentScopeSub">官方大厅</span>
+        <span class="ps-chev">▾</span>
+      </button>
+      <div class="parent-menu" id="parentScopeMenu" hidden></div>
+    </div>
+
     <div class="actions">
       <button class="btn-create" onclick="openCreateRoomModal()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><path d="M12 5v14M5 12h14"/></svg>
@@ -602,95 +613,131 @@ input,textarea,select{font-family:inherit}
       </button>
     </div>
 
-    <div class="sidebar-tabs">
-      <div class="sidebar-tab active" data-pane="rooms" onclick="switchSidePane('rooms',this)">
-        <span>💬 群聊</span>
-        <span class="count-pill" id="roomTabCount"><?php echo count($rooms); ?></span>
-      </div>
-      <div class="sidebar-tab" data-pane="friends" onclick="switchSidePane('friends',this)">
-        <span>👤 私信</span>
-        <span class="count-pill" id="friendTabCount">0</span>
-      </div>
-      <div class="sidebar-tab" data-pane="notices" onclick="switchSidePane('notices',this)">
-        <span>🔔 通知</span>
-        <span class="count-pill" id="noticeUnreadCount" style="display:none">0</span>
-      </div>
-    </div>
+    <!-- ===== 左栏分区：用户 / 服务器 / 系统功能 / 常用群聊 / 通知 ===== -->
+    <div class="sidebar-scroll" id="homeSideScroll">
 
-    <div class="sidebar-pane active" id="pane-rooms">
-      <div class="side-section" id="roomsSection">
-        <div class="channel-cat">
-          <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
-            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>我的群聊</span>
-            <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
-          </button>
-          <button type="button" onclick="openCreateRoomModal()" title="新建群聊">＋</button>
-        </div>
-        <div class="room-list" id="roomListMobile">
-          <?php foreach ($rooms as $r):
-            $locked = !empty($r['password']);
-            $active = ($r['id'] === 'lobby');
-            $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
-          ?>
-          <div class="room-item rich <?php echo $active?'active':''; ?>"
-               data-room="<?php echo htmlspecialchars($r['id']); ?>"
-               data-locked="<?php echo $locked?'1':'0'; ?>"
-               data-name="<?php echo htmlspecialchars($r['name']); ?>"
-               data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
-               data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
-               data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
-               onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
-            <div class="room-body">
-              <div class="room-name-row">
-                <span class="room-hash"><?php echo $icon; ?></span>
-                <span class="room-name"><?php echo htmlspecialchars($r['name']); ?></span>
-              </div>
-              <div class="room-preview"><?php echo htmlspecialchars($r['desc'] ?? ($r['id']==='lobby' ? '公开大厅 · 所有用户都在这里' : '群聊')); ?></div>
-            </div>
-          </div>
-          <?php endforeach; ?>
-        </div>
-      </div>
-
-      <div class="side-tools">
-        <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
-        <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
-        <button type="button" onclick="switchRoom('lobby')"><span>🏠</span>回到大厅</button>
-        <button type="button" onclick="sidebarOpenRoomSettings()"><span>⚙️</span>房间设置</button>
-      </div>
-    </div>
-
-    <div class="sidebar-pane" id="pane-friends">
-      <div class="side-section" id="friendsSection">
-        <div class="channel-cat">
+      <section class="side-sec" id="friendsSection">
+        <div class="side-sec-head">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('friends')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>好友 · 私信</span>
-            <em class="cat-count" id="friendCatCount">0</em>
+            <span>👤 用户 · 直接聊天</span>
+            <em class="cat-count" id="friendTabCount">0</em>
           </button>
-          <button type="button" onclick="openAppView('contacts')" title="通讯录 / 加好友">＋</button>
+          <button type="button" class="side-sec-add" onclick="openAppView('contacts')" title="通讯录 / 加好友">＋</button>
         </div>
-        <div class="side-friends" id="sideFriendsList">
-          <div class="side-empty">正在加载好友…</div>
+        <div class="side-sec-body">
+          <div class="side-friends" id="sideFriendsList">
+            <div class="side-empty">正在加载好友…</div>
+          </div>
+          <div class="side-sec-note">用户之间的私信不受父级限制，随时都能聊。</div>
         </div>
-      </div>
-    </div>
+      </section>
 
-    <div class="sidebar-pane" id="pane-notices">
-      <div class="notices-toolbar">
-        <button class="btn-sm primary" onclick="requestNotificationPermission()">🔔 桌面通知</button>
-        <button class="btn-sm" onclick="clearAllNotices()" title="清空所有通知">🧹 清空</button>
-      </div>
-      <div class="room-list" id="sideNoticeList">
-        <div class="empty-hint" style="padding:30px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>
-      </div>
-    </div>
+      <section class="side-sec" id="serversSection">
+        <div class="side-sec-head">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('servers')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>🖥️ 服务器</span>
+            <em class="cat-count" id="sideServerCount">0</em>
+          </button>
+          <button type="button" class="side-sec-add" onclick="openAppView('servers')" title="服务器广场">🧭</button>
+        </div>
+        <div class="side-sec-body">
+          <div class="side-servers-list" id="sideServersList">
+            <div class="side-empty">正在加载服务器…</div>
+          </div>
+        </div>
+      </section>
 
-    <!-- 首页下半区：节日特效 + 烟火气（只在主页显示，进服务器/聊天时自动隐藏） -->
-    <div class="home-bottom" id="homeBottom">
-      <div id="homeSeasonSlot" class="home-season-slot"></div>
-      <div id="homeVibe" class="home-vibe"></div>
+      <section class="side-sec" id="appsSection">
+        <div class="side-sec-head">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('apps')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>✨ 系统功能</span>
+          </button>
+        </div>
+        <div class="side-sec-body">
+          <div class="side-apps-grid" id="sideAppsGrid">
+            <button type="button" onclick="openAppView('servers')"><span>🧭</span>服务器广场</button>
+            <button type="button" onclick="openAppView('contacts')"><span>📇</span>通讯录</button>
+            <button type="button" onclick="openAppView('moments')"><span>🖼️</span>朋友圈</button>
+            <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
+            <button type="button" onclick="openTasksSheet()"><span>🪙</span>金币钱包</button>
+            <button type="button" onclick="openShopSheet()"><span>🛒</span>商店</button>
+            <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
+            <button type="button" onclick="openAppView('api')"><span>🔌</span>开放 API</button>
+            <button type="button" onclick="openAppView('miniapps')"><span>🧩</span>小程序</button>
+            <?php if ($isAdmin): ?><button type="button" onclick="location.href='admin.php'"><span>⚙️</span>管理后台</button><?php endif; ?>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-sec" id="roomsSection">
+        <div class="side-sec-head">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>💬 常用群聊</span>
+            <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
+            <span class="side-count-ghost" id="roomTabCount" style="display:none"><?php echo count($rooms); ?></span>
+          </button>
+          <button type="button" class="side-sec-add" onclick="openCreateRoomModal()" title="新建群聊">＋</button>
+        </div>
+        <div class="side-sec-body">
+          <div class="side-scope-hint" id="roomScopeHint">归属：主服务器</div>
+          <div class="room-list" id="roomListMobile">
+            <?php foreach ($rooms as $r):
+              $locked = !empty($r['password']);
+              $active = ($r['id'] === 'lobby');
+              $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
+              $plabels = chatlite_room_parent_labels($r);
+            ?>
+            <div class="room-item rich <?php echo $active?'active':''; ?>"
+                 data-room="<?php echo htmlspecialchars($r['id']); ?>"
+                 data-locked="<?php echo $locked?'1':'0'; ?>"
+                 data-name="<?php echo htmlspecialchars($r['name']); ?>"
+                 data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
+                 data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
+                 data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
+                 onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
+              <div class="room-body">
+                <div class="room-name-row">
+                  <span class="room-hash"><?php echo $icon; ?></span>
+                  <span class="room-name"><?php echo htmlspecialchars($r['name']); ?></span>
+                </div>
+                <div class="room-parent-badge"><?php echo htmlspecialchars(implode(' · ', $plabels)); ?></div>
+                <div class="room-preview"><?php echo htmlspecialchars($r['desc'] ?? ($r['id']==='lobby' ? '公开大厅 · 所有用户都在这里' : '群聊')); ?></div>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-sec" id="noticesSection">
+        <div class="side-sec-head">
+          <button type="button" class="cat-toggle" onclick="toggleSideCat('notices')">
+            <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
+            <span>🔔 通知</span>
+            <em class="cat-count" id="noticeUnreadCount" style="display:none">0</em>
+          </button>
+          <button type="button" class="side-sec-add" onclick="clearAllNotices()" title="清空通知">🧹</button>
+        </div>
+        <div class="side-sec-body">
+          <div class="side-notice-tools">
+            <button class="btn-sm primary" onclick="requestNotificationPermission()">🔔 桌面通知</button>
+            <button class="btn-sm" onclick="markNoticesRead()">✓ 全部已读</button>
+          </div>
+          <div class="room-list" id="sideNoticeList">
+            <div class="empty-hint" style="padding:20px 0">暂无系统通知<br><span style="font-size:11px;opacity:.7">登录、新消息等会显示在这</span></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 首页下半区：节日特效 + 烟火气 -->
+      <div class="home-bottom" id="homeBottom">
+        <div id="homeSeasonSlot" class="home-season-slot"></div>
+        <div id="homeVibe" class="home-vibe"></div>
+      </div>
     </div>
 
     <div class="sidebar-footer">
@@ -1198,6 +1245,11 @@ input,textarea,select{font-family:inherit}
       <label>访问密码（可选，留空则公开）</label>
       <input type="text" id="newRoomPwd" maxlength="30" placeholder="留空则不需要密码">
     </div>
+    <div class="form-group">
+      <label>归属父级（可多选，群聊可同时挂在多个父级下）</label>
+      <div class="parent-pick" id="newRoomParents"><div class="tiny-empty">加载中…</div></div>
+    </div>
+    <div class="create-cost-line" id="newRoomCost">普通用户 60 金币 / 群聊 · VIP 40 · 版主 30 · 管理员免费</div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('createRoomModal')">取消</button>
       <button class="btn-confirm" onclick="submitCreateRoom()">创建</button>
@@ -1270,6 +1322,20 @@ input,textarea,select{font-family:inherit}
       <div class="name" id="detailName">大厅</div>
       <div class="desc" id="detailDesc">所有用户会自动加入此聊天室</div>
       <div style="font-size:11px;color:var(--text-secondary);font-family:'SF Mono',Consolas,monospace">ID: <span id="detailId">lobby</span></div>
+      <div class="room-detail-stats" id="detailStatsLine"></div>
+    </div>
+    <div class="room-manage-card" id="detailManageBox" style="display:none">
+      <div class="section-title" style="margin-top:0">🛠️ 管理群聊</div>
+      <div class="rm-label">归属父级（可多选）</div>
+      <div class="parent-pick" id="detailParents"></div>
+      <div class="rm-row">
+        <button type="button" class="btn-sm primary" onclick="saveRoomParents()">💾 保存归属</button>
+        <button type="button" class="btn-sm" onclick="closeModal('roomDetailModal');openMessageSearch()">🔎 查找聊天记录</button>
+      </div>
+      <div class="rm-danger-row">
+        <button type="button" class="btn-sm" onclick="clearCurrentRoomMessages()">🧹 清空本群消息</button>
+        <button type="button" class="btn-sm danger" onclick="deleteCurrentRoom()">🗑️ 删除本群聊</button>
+      </div>
     </div>
     <!-- 群信息 / 分享：所有成员可见 -->
     <div class="group-info-panel" id="groupInfoPanel" style="margin-top:12px;padding:12px;border-radius:10px;background:var(--bg);border:1px solid var(--border)">
@@ -1302,8 +1368,7 @@ input,textarea,select{font-family:inherit}
     </div>
     <div class="member-list" id="detailMembers"></div>
     <div style="margin-top:14px;padding:12px;border-radius:10px;background:rgba(255,71,87,.08);border:1px solid rgba(255,71,87,.25);display:none" id="detailOwnerBox">
-      <div style="font-size:12.5px;color:var(--text-primary);line-height:1.6">👑 群主：<b id="detailOwnerName">—</b><br><span style="color:var(--text-secondary);font-size:11.5px">仅群主/管理员可删除本房间</span></div>
-      <button class="btn-sm danger" style="margin-top:10px" onclick="deleteCurrentRoom()">🗑️ 删除本房间</button>
+      <div style="font-size:12.5px;color:var(--text-primary);line-height:1.6">👑 群主：<b id="detailOwnerName">—</b><br><span style="color:var(--text-secondary);font-size:11.5px">群主可以管理群成员、公告、消息与归属；大厅由主服务器统一管理。</span></div>
     </div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('roomDetailModal')">关闭</button>
@@ -1622,11 +1687,11 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220v"></script>
-<script src="assets/js/social.js?v=20261220v"></script>
-<script src="assets/js/server-workspace.js?v=20261220v"></script>
-<script src="assets/js/discord.js?v=20261220v"></script>
-<script src="assets/js/sidebar.js?v=20261220v"></script>
+<script src="assets/js/chat.js?v=20261221z"></script>
+<script src="assets/js/social.js?v=20261221x"></script>
+<script src="assets/js/server-workspace.js?v=20261221x"></script>
+<script src="assets/js/discord.js?v=20261221x"></script>
+<script src="assets/js/sidebar.js?v=20261221x"></script>
 <script src="assets/js/season.js?v=20261220v2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>

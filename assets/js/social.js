@@ -1191,7 +1191,7 @@
     const set = (id, v) => { const el = $v(id); if (el) el.textContent = String(v); };
     set('srvCoinCount', w.coins);
     set('srvRolePill', w.role_name + (w.vip_active ? ' · VIP生效中' : ''));
-    set('srvQuotaLine', '不限数量 · 新建 ' + (w.server_cost ? w.server_cost + ' 金币' : '免费'));
+    set('srvQuotaLine', '数量不限 · 建群聊 ' + (w.room_cost ? w.room_cost + ' 金币' : '免费') + ' · 建服务器 ' + (w.server_cost ? w.server_cost + ' 金币' : '免费'));
     set('srvStatOwned', w.owned_servers);
   }
   async function loadMyServers() {
@@ -1254,13 +1254,24 @@
       </div>`;
     }).join('');
     const ledger = (w.ledger || []).slice(0, 12).map(l => `<div class="econ-ledger-row"><span>${escS(l.reason)}</span><b class="${l.amount >= 0 ? 'plus' : 'minus'}">${l.amount >= 0 ? '+' : ''}${l.amount}</b><i>${escS((l.time || '').slice(5, 16))}</i></div>`).join('') || '<div class="tiny-empty">还没有金币记录</div>';
+    const promo = w.promo || {};
+    const pDays = Math.min(promo.days || 0, promo.need_days || 7), pTasks = Math.min(promo.tasks || 0, promo.need_tasks || 10), pStreak = Math.min(promo.best_streak || 0, promo.need_streak || 3);
+    const promoHtml = (!promo.done && parseInt(w.effective_role, 10) === 4) ? `
+        <div class="section-label" style="margin-top:14px">🌱 成长线 · 自动升级 VIP</div>
+        <div class="econ-promo">
+          <div class="econ-promo-row"><span>注册天数</span><div class="econ-bar"><i style="width:${Math.round(pDays * 100 / (promo.need_days || 7))}%"></i></div><b>${promo.days || 0}/${promo.need_days || 7}</b></div>
+          <div class="econ-promo-row"><span>累计每日任务</span><div class="econ-bar"><i style="width:${Math.round(pTasks * 100 / (promo.need_tasks || 10))}%"></i></div><b>${promo.tasks || 0}/${promo.need_tasks || 10}</b></div>
+          <div class="econ-promo-row"><span>连续签到（历史最高）</span><div class="econ-bar"><i style="width:${Math.round(pStreak * 100 / (promo.need_streak || 3))}%"></i></div><b>${promo.best_streak || 0}/${promo.need_streak || 3}</b></div>
+          <div class="econ-promo-note">三条全部完成后自动升级为 VIP（也可在商店买 7 天体验卡，或由管理员授予）。VIP 可创建社区，建群聊 ${w.room_cost} 金币 / 建服务器 ${w.server_cost} 金币。</div>
+        </div>` : '';
     openSheet('金币钱包 · 签到与任务', `
       <div id="tasksSheetRoot">
         <div class="econ-wallet-card">
           <div><span>当前金币</span><b>🪙 ${w.coins}</b></div>
-          <div class="econ-wallet-sub">${escS(w.role_name)} · 拥有 ${w.owned_servers} 个服务器（数量不限）· 已赚 ${w.earned} / 已花 ${w.spent}</div>
+          <div class="econ-wallet-sub">${escS(w.role_name)} · 建群聊 ${w.room_cost ? w.room_cost + ' 金币' : '免费'} · 建服务器 ${w.server_cost ? w.server_cost + ' 金币' : '免费'} · 拥有 ${w.owned_servers} 个服务器</div>
           <button class="vh-btn primary econ-checkin-btn" onclick="doDailyCheckin()" ${w.checked_in_today ? 'disabled' : ''}>${w.checked_in_today ? '✅ 今日已签到（连续 ' + w.streak + ' 天）' : '📅 立即签到 +' + w.next_checkin_reward + ' 金币'}</button>
         </div>
+        ${promoHtml}
         <div class="section-label" style="margin-top:14px">每日任务</div>
         <div class="econ-tasks">${tasks}</div>
         <div class="section-label" style="margin-top:14px">最近金币记录</div>
@@ -1290,7 +1301,7 @@
   }
   // ---------- 社区（版主+） ----------
   function openCommunityForm() {
-    openSheet('新建社区（版主及以上）', `
+    openSheet('新建社区（VIP / 版主及以上）', `
       <label>社区名称</label>
       <input type="text" id="comNewName" maxlength="30" placeholder="例如：ACG 联合社区">
       <label>社区简介（可选）</label>
@@ -1541,7 +1552,7 @@
             <div class="srv-icon">${escS((s.name || 'S').charAt(0).toUpperCase())}</div>
             <div class="srv-meta">
               <div class="srv-name">${escS(s.name)} ${s.community_name ? `<span class="srv-badge com">🏛️ ${escS(s.community_name)}</span>` : ''}${s.is_owner ? '<span class="srv-badge owner">我的</span>' : ''}</div>
-              <div class="srv-desc">👑 ${escS(s.owner_name || '匿名')} · ${escS(s.desc || '没有简介')}</div>
+              <div class="srv-desc">${escS(s.desc || '没有简介')}</div>
               <div class="srv-plaza-meta"><span># ${s.channels_count} 频道</span><span>👥 ${s.members_count} 人</span><span>🕒 ${escS((s.created_at || '').slice(0, 10))}</span></div>
             </div>
             <div class="srv-head-btns">
@@ -1553,7 +1564,7 @@
           </div>
         </div>`;
       }).join('');
-      root.innerHTML = `<div class="srv-tip">这里是全站服务器广场：谁建了服务器、有哪些频道一目了然。加入后就能进服务器频道一起聊天（不加入看不到私密频道）。</div>` + (cards || '<div class="site-empty"><span class="se-icon">🌐</span>还没有人建服务器，快去「我的服务器」抢第一个吧</div>');
+      root.innerHTML = `<div class="srv-tip">这里是全站服务器广场：看看有哪些服务器和频道，加入后就能进服务器频道一起聊天（不加入看不到私密频道）。</div>` + (cards || '<div class="site-empty"><span class="se-icon">🌐</span>还没有人建服务器，快去「我的服务器」抢第一个吧</div>');
       return;
     }
     if (srvState.tab === 'communities') {
@@ -1562,10 +1573,10 @@
         <div class="srv-head">
           <div class="srv-icon">🏛️</div>
           <div class="srv-meta"><div class="srv-name">${escS(c.name)} ${c.is_owner ? '<span class="srv-badge owner">👑 创建者</span>' : ''}</div>
-          <div class="srv-desc">${escS(c.desc || '这个社区还没有简介')} · 🏠 ${c.server_count} 个服务器 · 创建者 ${escS(c.owner_name || '')}</div></div>
+          <div class="srv-desc">${escS(c.desc || '这个社区还没有简介')} · 🏠 ${c.server_count} 个服务器</div></div>
         </div>
       </div>`).join('');
-      root.innerHTML = `${srvState.canCreateCommunity ? `<div class="srv-tip">版主可创建社区，社区下可以挂多个服务器：在「我的服务器 → 管理 → 所属社区」把服务器挂进来。</div><div class="srv-row-btns" style="margin-bottom:12px"><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>` : `<div class="srv-tip">社区由版主创建，一个社区可以包含多个服务器。普通用户和 VIP 可以先创建自己的服务器。</div>`}${cards || '<div class="site-empty"><span class="se-icon">🏛️</span>还没有社区</div>'}`;
+      root.innerHTML = `${srvState.canCreateCommunity ? `<div class="srv-tip">VIP 和版主可以创建社区，社区下可以挂多个服务器：在「我的服务器 → 管理 → 所属社区」把服务器挂进来；普通用户建群聊 / 服务器需要花金币。</div><div class="srv-row-btns" style="margin-bottom:12px"><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>` : `<div class="srv-tip">社区由 VIP / 版主创建，一个社区可以包含多个服务器。普通用户可以花金币创建群聊和服务器，也可以在商店升级 VIP。</div>`}${cards || '<div class="site-empty"><span class="se-icon">🏛️</span>还没有社区</div>'}`;
       return;
     }
     // 我的服务器

@@ -27,6 +27,8 @@ switch ($action) {
     case 'storage_tree': storage_tree(); break;
     case 'storage_clear_room': storage_clear_room(); break;
     case 'storage_delete_room': storage_delete_room(); break;
+    case 'main_server_get': main_server_get(); break;
+    case 'main_server_save': main_server_save(); break;
     default:             echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -570,4 +572,34 @@ function storage_delete_room() {
     write_json('rooms.json', $keep);
     storage_cleanup_room_files($rid);
     echo json_encode(['success' => true], JSON_UNESCAPED_UNICODE);
+}
+
+// ===== build x：主服务器设置（不可删除 / 大厅规则） =====
+function main_server_get() {
+    $s = chatlite_main_settings();
+    $st = chatlite_lobby_stats();
+    $users = read_json('users.json');
+    $umap = [];
+    foreach ($users as $u) $umap[$u['id'] ?? ''] = $u['name'] ?? '';
+    $top = [];
+    foreach (array_slice($st['today_by_user'], 0, 6, true) as $uid => $n) {
+        $top[] = ['id' => $uid, 'name' => $umap[$uid] ?? $uid, 'count' => $n];
+    }
+    $rooms = read_json('rooms.json'); $servers = chatlite_servers(); $coms = chatlite_communities();
+    echo json_encode([
+        'settings' => $s,
+        'stats' => [
+            'lobby_messages' => $st['count'], 'lobby_today' => $st['today_count'],
+            'lobby_bytes' => $st['bytes'], 'lobby_bytes_fmt' => storage_fmt_bytes($st['bytes']),
+            'rooms' => count($rooms), 'servers' => count($servers), 'communities' => count($coms),
+        ],
+        'top_today' => $top,
+        'locked' => ['root' => 'ChatLite 主服务器不可删除', 'lobby' => '系统大厅不可删除'],
+    ], JSON_UNESCAPED_UNICODE);
+}
+function main_server_save() {
+    $input = json_decode(file_get_contents('php://input'), true);
+    if (!is_array($input)) $input = $_POST;
+    $s = chatlite_main_settings_save($input);
+    echo json_encode(['success' => true, 'settings' => $s], JSON_UNESCAPED_UNICODE);
 }

@@ -42,11 +42,12 @@ function econ_tasks_state($uid, $wallet) {
 }
 function econ_shop_items() {
     return [
-        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：专属徽章、商店折扣，建服不限数量', 'price' => 300, 'icon' => '👑'],
+        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：可创建社区、建群聊 40 金币 / 建服务器 150 金币', 'price' => 300, 'icon' => '👑'],
         ['id' => 'frame_xmas', 'name' => '圣诞限定装扮', 'desc' => '解锁圣诞树主页装扮标识', 'price' => 80, 'icon' => '🎄'],
     ];
 }
 function econ_wallet_view($uid, $role) {
+    $promoTry = chatlite_promo_try($uid);
     $w = chatlite_econ_wallet($uid);
     $today = econ_today();
     $checked = ($w['last_checkin'] ?? '') === $today;
@@ -59,11 +60,13 @@ function econ_wallet_view($uid, $role) {
         if (count($ledger) >= 20) break;
     }
     $free = chatlite_active_event('free_games');
+    if (($_SESSION['user']['id'] ?? '') === $uid) $role = $_SESSION['user']['role'] ?? $role;
     $er = chatlite_effective_role($uid, $role);
-    $roleNames = [0 => '超级管理员', 1 => '管理员', 2 => '版主', 3 => 'VIP', 4 => '普通用户', 5 => '访客'];
+    $promo = chatlite_promo_info($uid, $w);
     return [
         'coins' => intval($w['coins']),
         'streak' => intval($w['streak']),
+        'best_streak' => max(intval($w['best_streak'] ?? 0), intval($w['streak'] ?? 0)),
         'checked_in_today' => $checked,
         'next_checkin_reward' => min(10 + ($nextStreak - 1) * 2, 30),
         'vip_until' => intval($w['vip_until']) * 1000,
@@ -73,11 +76,15 @@ function econ_wallet_view($uid, $role) {
         'earned' => intval($w['earned']),
         'spent' => intval($w['spent']),
         'effective_role' => $er,
-        'role_name' => $roleNames[$er] ?? '普通用户',
+        'role_name' => chatlite_role_label($er),
         'server_cap' => 0,
         'server_unlimited' => true,
         'owned_servers' => econ_count_owned_servers($uid),
-        'server_cost' => chatlite_server_cost($role),
+        'server_cost' => chatlite_server_cost($er, $uid),
+        'room_cost' => chatlite_room_cost($er, $uid),
+        'promo' => $promo,
+        'promoted' => !empty($promoTry['promoted']),
+        'can_create_community' => $er <= ROLE_VIP,
         'tasks' => econ_tasks_state($uid, $w),
         'ledger' => $ledger,
         'shop' => econ_shop_items(),
@@ -104,6 +111,7 @@ switch ($action) {
         // 直接写钱包，避免二次读取覆盖签到字段
         $w['last_checkin'] = $today;
         $w['streak'] = $streak;
+        $w['best_streak'] = max(intval($w['best_streak'] ?? 0), $streak);
         $w['coins'] = intval($w['coins']) + $reward;
         $w['earned'] = intval($w['earned']) + $reward;
         $d['wallets'][$uid] = $w;

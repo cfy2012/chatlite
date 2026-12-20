@@ -8,7 +8,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_login();
 
 $uid = $_SESSION['user']['id'];
-$role = $_SESSION['user']['role'] ?? ROLE_USER;
+$role = chatlite_effective_role($uid, $_SESSION['user']['role'] ?? ROLE_USER);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $input = json_decode(file_get_contents('php://input'), true);
 if (!is_array($input)) $input = $_POST;
@@ -30,11 +30,11 @@ switch ($action) {
     case 'list': {
         $out = [];
         foreach (chatlite_communities() as $c) $out[] = com_out($c, $uid, $role);
-        echo json_encode(['communities' => $out, 'can_create' => $role <= ROLE_MOD], JSON_UNESCAPED_UNICODE);
+        echo json_encode(['communities' => $out, 'can_create' => $role <= ROLE_VIP], JSON_UNESCAPED_UNICODE);
         break;
     }
     case 'create': {
-        if ($role > ROLE_MOD) com_err('仅版主及以上可以创建社区', 403);
+        if ($role > ROLE_VIP) com_err('仅 VIP / 版主及以上可以创建社区', 403);
         $name = trim((string)($input['name'] ?? ''));
         $desc = trim((string)($input['desc'] ?? ''));
         if ($name === '' || mb_strlen($name) > 30) com_err('社区名称需为 1~30 个字符');

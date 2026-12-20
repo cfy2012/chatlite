@@ -72,11 +72,15 @@ function sidebar_last_payload($m) {
     ];
 }
 
+$communities = chatlite_communities();
+$servers = chatlite_servers();
+$roleNow = chatlite_effective_role($me, $_SESSION['user']['role'] ?? ROLE_USER);
 $roomOut = [];
 foreach ($rooms as $r) {
     $id = $r['id'] ?? '';
     if ($id === '') continue;
     if (!chatlite_can_access_room($id)) continue;
+    $isOwner = ($r['owner_id'] ?? '') === $me;
     $roomOut[] = [
         'id' => $id,
         'name' => $r['name'] ?? $id,
@@ -85,11 +89,44 @@ foreach ($rooms as $r) {
         'owner_id' => $r['owner_id'] ?? '',
         'owner_name' => $r['owner_name'] ?? '',
         'server_id' => $r['server_id'] ?? '',
+        'parent_ids' => !empty($r['parent_ids']) && is_array($r['parent_ids']) ? array_values($r['parent_ids']) : (!empty($r['server_id']) ? [$r['server_id']] : [CHATLITE_MAIN_ID]),
+        'parents' => chatlite_room_parent_labels($r, $communities, $servers),
+        'is_owner' => $isOwner,
+        'can_manage' => $id === 'lobby' ? ($roleNow <= ROLE_ADMIN) : ($isOwner || $roleNow <= ROLE_ADMIN),
         'created_at' => $r['created_at'] ?? '',
         'last' => sidebar_last_payload($lastByRoom[$id] ?? null),
         'unread' => (int)($unreadByRoom[$id] ?? 0),
     ];
 }
+
+// 左栏「服务器」分区：只列我创建的 / 我加入的服务器（完整的去服务器广场）
+$serverOut = [];
+foreach ($servers as $s) {
+    $isMem = ($s['owner_id'] ?? '') === $me || in_array($me, $s['members'] ?? [], true);
+    if (!$isMem) continue;
+    $chCount = 0;
+    foreach ($rooms as $r) if (($r['server_id'] ?? '') === ($s['id'] ?? '')) $chCount++;
+    $serverOut[] = [
+        'id' => $s['id'] ?? '', 'name' => $s['name'] ?? '服务器', 'desc' => $s['desc'] ?? '',
+        'community_id' => $s['community_id'] ?? '', 'community_name' => $s['community_name'] ?? '',
+        'channel_count' => $chCount, 'member_count' => count(array_unique(array_merge([$s['owner_id'] ?? ''], $s['members'] ?? []))),
+        'is_owner' => ($s['owner_id'] ?? '') === $me,
+    ];
+}
+
+// 当前可切换的父级：主服务器 / 社区 / 我的服务器
+$parentsOut = [['id' => CHATLITE_MAIN_ID, 'type' => 'main', 'name' => chatlite_main_settings()['name'], 'icon' => '🏛️', 'sub' => '官方大厅 · 系统主服务器']];
+foreach ($communities as $c) {
+    $parentsOut[] = ['id' => $c['id'] ?? '', 'type' => 'community', 'name' => $c['name'] ?? '社区', 'icon' => '🏘️', 'sub' => '用户社区', 'can_manage' => chatlite_user_can_manage_community($c, $me, $roleNow)];
+}
+foreach ($servers as $s) {
+    $isMem = ($s['owner_id'] ?? '') === $me || in_array($me, $s['members'] ?? [], true);
+    if (!$isMem && $roleNow > ROLE_ADMIN) continue;
+    $parentsOut[] = ['id' => $s['id'] ?? '', 'type' => 'server', 'name' => $s['name'] ?? '服务器', 'icon' => '🖥️', 'sub' => !empty($s['community_name']) ? $s['community_name'] : '服务器', 'can_manage' => chatlite_user_can_manage_server($s, $me, $roleNow)];
+}
+
+$lobbyUsed = chatlite_lobby_daily_used($me);
+$lobbySet = chatlite_main_settings();
 
 // 好友 + 对应私聊（dm_ 房间）预览
 $userMap = [];
@@ -130,6 +167,9 @@ usort($friendOut, function ($a, $b) {
 echo json_encode([
     'rooms' => $roomOut,
     'friends' => $friendOut,
+    'servers' => $serverOut,
+    'parents' => $parentsOut,
+    'main' => ['id' => CHATLITE_MAIN_ID, 'name' => $lobbySet['name'], 'lobby_daily_limit' => intval($lobbySet['lobby_daily_limit']), 'lobby_used_today' => intval($lobbyUsed), 'lobby_left_today' => intval($lobbySet['lobby_daily_limit']) > 0 ? max(0, intval($lobbySet['lobby_daily_limit']) - intval($lobbyUsed)) : -1],
     'online_count' => count($onlineMap),
     'online_ids' => array_keys($onlineMap),
     'server_time' => $now,

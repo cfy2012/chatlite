@@ -5,11 +5,13 @@
 (function () {
   'use strict';
 
-  let sbData = { rooms: [], friends: [], online_count: 0 };
+  let sbData = { rooms: [], friends: [], servers: [], parents: [], online_count: 0 };
   let sbCats = {};
   let sbLoading = false;
   let sbSig = '';
   let sbNewAt = {};
+  let sbActiveParent = 'main';
+  try { sbActiveParent = localStorage.getItem('cl_side_parent') || 'main'; } catch (e) { sbActiveParent = 'main'; }
   function sbIsNew(id) { return sbNewAt[id] && (Date.now() - sbNewAt[id] < 5000); }
   function sbHasUnread(r, muted) { return parseInt(r.unread || 0, 10) > 0 && !muted; }
   function sbTs(o) { return parseInt((o && o.last && o.last.timestamp) || 0, 10); }
@@ -66,7 +68,9 @@
     const last = r.last;
     const preview = last ? sbPreviewOf(last) : (r.desc ? r.desc : '还没有消息，来说第一句');
     const right = (r.unread > 0 && !active && !pref.muted) ? sbBadge(r.unread) : '<span class="room-time">' + sbEsc(last ? sbTime(last.timestamp) : '') + '</span>';
-    const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '') + (pref.pinned ? ' 置顶' : '') + (pref.muted ? ' 免打扰' : '');
+    const parents = (r.parents && r.parents.length) ? r.parents : ['主服务器'];
+    const parentBadge = '<div class="room-parent-badge">' + parents.map(sbEsc).join(' · ') + '</div>';
+    const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '') + ' ' + parents.join(' ') + (pref.pinned ? ' 置顶' : '') + (pref.muted ? ' 免打扰' : '');
     const hasUnread = sbHasUnread(r, pref.muted) && !active;
     return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + (hasUnread ? ' has-unread' : '') + (sbIsNew(r.id) ? ' new-pop' : '') + '"' +
       ' data-room="' + sbEsc(r.id) + '" data-locked="' + (locked ? '1' : '0') + '"' +
@@ -82,14 +86,34 @@
             (pref.muted ? '<span class="room-pref-ic" title="消息免打扰">🔕</span>' : '') +
             right +
           '</div>' +
+          parentBadge +
           '<div class="room-preview">' + sbEsc(preview) + '</div>' +
         '</div>' +
       '</div>';
   }
 
+  function sbParentDef(id) {
+    const list = sbData.parents || [];
+    for (let i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return { id: 'main', type: 'main', name: '主服务器', icon: '🏛️', sub: '官方大厅 · 系统主服务器' };
+  }
+  function sbRoomInParent(r, pid) {
+    if (r.id === 'lobby') return pid === 'main';
+    const p = sbParentDef(pid);
+    if (pid === 'main') {
+      if (r.server_id) return false;
+      const ids = r.parent_ids || [];
+      return !ids.length || ids.indexOf('main') >= 0;
+    }
+    if (r.server_id && r.server_id === pid) return true;
+    if (r.parent_ids && r.parent_ids.indexOf(pid) >= 0) return true;
+    return false;
+  }
+
   function sbRenderRooms() {
-    // 群聊只列不属于服务器的普通房间；服务器频道在各自服务器侧栏里显示
-    const rooms = (sbData.rooms || []).filter(function (r) { return !r.server_id; }).slice().sort(function (a, b) {
+    const pid = sbActiveParent;
+    const allRooms = sbData.rooms || [];
+    const rooms = allRooms.filter(function (r) { return sbRoomInParent(r, pid); }).sort(function (a, b) {
       const pa = sbRoomPref(a.id).pinned ? 1 : 0;
       const pb = sbRoomPref(b.id).pinned ? 1 : 0;
       if (pb !== pa) return pb - pa;
@@ -104,12 +128,75 @@
     if (list) {
       list.innerHTML = rooms.length
         ? rooms.map(sbRoomItem).join('')
-        : '<div class="side-empty">还没有频道，点右上角 ＋ 新建</div>';
+        : '<div class="side-empty">这个父级下还没有群聊<br><button type="button" class="side-link" onclick="openCreateRoomModal()">新建一个 →</button></div>';
     }
     const rc = document.getElementById('roomCatCount');
     if (rc) rc.textContent = rooms.length;
     const rt = document.getElementById('roomTabCount');
     if (rt) rt.textContent = rooms.length;
+    const hint = document.getElementById('roomScopeHint');
+    if (hint) hint.textContent = '归属：' + (sbParentDef(pid).name || '主服务器');
+  }
+
+  /* ---------- 当前父级切换器 ---------- */
+  function sbRenderParentScope() {
+    const cur = sbParentDef(sbActiveParent);
+    const nm = document.getElementById('parentScopeName');
+    const ic = document.getElementById('parentScopeIcon');
+    const sub = document.getElementById('parentScopeSub');
+    if (nm) nm.textContent = cur.name || '主服务器';
+    if (ic) ic.textContent = cur.icon || '🏛️';
+    if (sub) sub.textContent = cur.sub || (cur.type === 'community' ? '用户社区' : (cur.type === 'server' ? '服务器' : '官方大厅'));
+    const menu = document.getElementById('parentScopeMenu');
+    if (!menu) return;
+    const list = (sbData.parents && sbData.parents.length) ? sbData.parents : [sbParentDef('main')];
+    menu.innerHTML = '<div class="pm-title">切换到父级</div>' + list.map(function (p) {
+      return '<button type="button" class="pm-item' + (p.id === sbActiveParent ? ' active' : '') + '" onclick="switchParentScope(\'' + sbEsc(p.id) + '\')">' +
+        '<span class="pm-ico">' + sbEsc(p.icon || '🏛️') + '</span>' +
+        '<span class="pm-txt"><b>' + sbEsc(p.name || '') + '</b><i>' + sbEsc(p.sub || (p.type === 'community' ? '用户社区' : (p.type === 'server' ? '服务器' : '官方大厅'))) + '</i></span>' +
+        (p.id === sbActiveParent ? '<span class="pm-check">✓</span>' : '') +
+      '</button>';
+    }).join('') + '<div class="pm-foot">群聊可同时归属多个父级；私信不受父级限制。</div>';
+  }
+  function toggleParentScope(ev) {
+    if (ev) ev.stopPropagation();
+    const m = document.getElementById('parentScopeMenu');
+    if (!m) return;
+    m.hidden = !m.hidden;
+  }
+  function switchParentScope(pid) {
+    sbActiveParent = pid || 'main';
+    try { localStorage.setItem('cl_side_parent', sbActiveParent); } catch (e) {}
+    const m = document.getElementById('parentScopeMenu');
+    if (m) m.hidden = true;
+    sbRenderParentScope();
+    sbRenderRooms();
+  }
+  function openCreateRoomModalDefault() {
+    if (typeof window.openCreateRoomModal === 'function') window.openCreateRoomModal();
+  }
+
+  /* ---------- 左栏服务器分区 ---------- */
+  function sbRenderServers() {
+    const wrap = document.getElementById('sideServersList');
+    const list = sbData.servers || [];
+    const cnt = document.getElementById('sideServerCount');
+    if (cnt) cnt.textContent = list.length;
+    if (!wrap) return;
+    if (!list.length) {
+      wrap.innerHTML = '<div class="side-empty">还没有服务器<br><button type="button" class="side-link" onclick="openAppView(\'servers\')">去服务器广场建一个 →</button></div>';
+      return;
+    }
+    wrap.innerHTML = list.map(function (s) {
+      const initial = String(s.name || 'S').trim().charAt(0).toUpperCase() || 'S';
+      const sub = (s.community_name ? s.community_name + ' · ' : '') + s.channel_count + ' 频道 · ' + s.member_count + ' 人';
+      const search = (s.name || '') + ' ' + (s.desc || '') + ' ' + (s.community_name || '');
+      return '<button type="button" class="side-server-item" data-server-id="' + sbEsc(s.id) + '" data-search="' + sbEsc(search) + '" onclick="wsEnterServer(\'' + sbEsc(s.id) + '\')">' +
+        '<span class="ssi-ico">' + sbEsc(initial) + '</span>' +
+        '<span class="ssi-body"><b>' + sbEsc(s.name || '服务器') + '</b><i>' + sbEsc(sub) + '</i></span>' +
+        (s.is_owner ? '<span class="ssi-tag">我的</span>' : '') +
+        '<span class="ssi-go">›</span></button>';
+    }).join('');
   }
 
   /* ---------- 首页烟火气卡片 ---------- */
@@ -234,7 +321,7 @@
 
   /* ---------- 分组折叠 ---------- */
   function sbApplyCats() {
-    const map = { rooms: 'roomsSection', friends: 'friendsSection' };
+    const map = { rooms: 'roomsSection', friends: 'friendsSection', servers: 'serversSection', apps: 'appsSection', notices: 'noticesSection' };
     Object.keys(map).forEach(k => {
       const el = document.getElementById(map[k]);
       if (el) el.classList.toggle('collapsed', !!sbCats[k]);
@@ -272,10 +359,26 @@
         if (ok) shown++;
       });
     }
-    ['roomsSection', 'friendsSection'].forEach(id => {
+    const swrap = document.getElementById('sideServersList');
+    if (swrap) {
+      swrap.querySelectorAll('.side-server-item').forEach(el => {
+        const ok = !q || (el.dataset.search || '').toLowerCase().indexOf(q) >= 0;
+        el.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+    }
+    const awrap = document.getElementById('sideAppsGrid');
+    if (awrap) {
+      awrap.querySelectorAll('button').forEach(el => {
+        const ok = !q || (el.textContent || '').toLowerCase().indexOf(q) >= 0;
+        el.style.display = ok ? '' : 'none';
+        if (ok) shown++;
+      });
+    }
+    ['roomsSection', 'friendsSection', 'serversSection', 'appsSection'].forEach(id => {
       const sec = document.getElementById(id);
       if (!sec) return;
-      const items = sec.querySelectorAll('.room-item');
+      const items = sec.querySelectorAll('.room-item,.side-friend,.side-server-item,.side-apps-grid button');
       const any = Array.prototype.some.call(items, el => el.style.display !== 'none');
       sec.classList.toggle('search-empty', !!q && !any);
       sec.classList.toggle('search-open', !!q);
@@ -286,7 +389,7 @@
         noRes = document.createElement('div');
         noRes.id = 'sideNoResult';
         noRes.className = 'side-empty';
-        const pane = document.getElementById('pane-rooms');
+        const pane = document.getElementById('homeSideScroll') || document.querySelector('.sidebar');
         if (pane) pane.appendChild(noRes);
       }
       noRes.textContent = '没有找到与「' + q + '」相关的内容';
@@ -347,12 +450,19 @@
     setTimeout(sbRefresh, 1800);
   }
   function sbRenderAll() {
+    const parents = sbData.parents || [];
+    if (sbActiveParent !== 'main' && !parents.some(function (p) { return p.id === sbActiveParent; })) sbActiveParent = 'main';
     sbRenderOverview();
+    sbRenderParentScope();
     sbRenderRooms();
+    sbRenderServers();
     sbRenderFriends();
     sbRenderVibe();
     sbApplyCats();
     sbApplySearch();
+  }
+  function sbParentOptions() {
+    return (sbData.parents || []).slice();
   }
   window.sbRenderVibe = sbRenderVibe;
   async function sbRefresh(manual) {
@@ -395,9 +505,14 @@
 
   /* ---------- 初始化 ---------- */
   function sbInit() {
-    if (!document.getElementById('pane-rooms')) return;
+    if (!document.getElementById('homeSideScroll') && !document.getElementById('pane-rooms')) return;
     const input = document.getElementById('roomSearch');
     if (input) input.addEventListener('input', sbApplySearch);
+    document.addEventListener('click', function (e) {
+      const menu = document.getElementById('parentScopeMenu');
+      const sw = document.getElementById('parentSwitch');
+      if (menu && !menu.hidden && sw && !sw.contains(e.target)) menu.hidden = true;
+    });
     sidebarRefresh().catch(() => {});
     setInterval(() => { if (document.visibilityState !== 'hidden') sbRefresh(); }, 5000);
     document.addEventListener('visibilitychange', () => {
@@ -413,6 +528,11 @@
   window.sidebarOpenRoomSettings = sidebarOpenRoomSettings;
   window.sidebarClearSearch = sidebarClearSearch;
   window.toggleSideCat = toggleSideCat;
+  window.toggleParentScope = toggleParentScope;
+  window.switchParentScope = switchParentScope;
+  window.sbParentOptions = sbParentOptions;
+  window.sbGetActiveParent = function () { return sbActiveParent; };
+  window.sbGetData = function () { return sbData; };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sbInit);
   else sbInit();

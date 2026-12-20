@@ -139,6 +139,58 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
 .st-file{font-size:11.5px;color:var(--text-secondary);background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:99px;padding:4px 10px}
 .st-file b{color:var(--text-primary);font-weight:600}
 @media (max-width:640px){.st-room-info b{max-width:70vw}.st-ops{width:100%}.st-ops .btn-sm{flex:1;justify-content:center}}
+
+/* ===== build x：管理面板高级感精修 ===== */
+body.page-gradient{background-attachment:fixed}
+body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(900px 500px at 12% -8%,rgba(99,102,241,.22),transparent 60%),radial-gradient(800px 480px at 92% 4%,rgba(34,211,238,.15),transparent 58%);z-index:0}
+.admin-layout{position:relative;z-index:1;max-width:1240px;padding:26px 24px 48px}
+.admin-header{margin-bottom:18px;padding:16px 20px;border-radius:20px;background:var(--glass-bg);backdrop-filter:blur(20px) saturate(160%);-webkit-backdrop-filter:blur(20px) saturate(160%);border:1px solid rgba(255,255,255,.22);box-shadow:var(--shadow-lg)}
+.admin-header h1{font-size:21px;letter-spacing:.2px}
+.admin-header h1::after{content:"ChatLite Console";font-size:10px;letter-spacing:1.4px;font-weight:700;opacity:.5;margin-left:8px;text-transform:uppercase}
+.admin-header .nav a,.admin-header .nav button{border-radius:11px;padding:8px 14px;font-size:12.5px;transition:all .18s}
+.admin-header .nav a:hover,.admin-header .nav button:hover{transform:translateY(-1px);border-color:color-mix(in srgb,var(--accent) 45%,var(--border))}
+.stats-grid{gap:12px;margin-bottom:18px}
+.stat-card{border-radius:16px;padding:14px 16px;background:linear-gradient(160deg,rgba(255,255,255,.10),rgba(255,255,255,.03));border:1px solid rgba(255,255,255,.16);box-shadow:0 8px 26px rgba(0,0,0,.14);transition:transform .18s,box-shadow .18s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 14px 32px rgba(0,0,0,.2)}
+.stat-icon{width:42px;height:42px;border-radius:12px;font-size:19px}
+.stat-num{font-size:23px}
+.tab-bar{position:sticky;top:10px;z-index:30;display:flex;gap:4px;margin-bottom:18px;padding:6px;border-radius:16px;background:rgba(15,23,42,.55);backdrop-filter:blur(18px) saturate(170%);-webkit-backdrop-filter:blur(18px) saturate(170%);border:1px solid rgba(255,255,255,.14);box-shadow:0 10px 28px rgba(0,0,0,.18);flex-wrap:wrap}
+.tab-btn{padding:8px 14px;border-radius:11px;font-size:12.5px;font-weight:600;border:none;transition:all .16s;white-space:nowrap}
+.tab-btn:hover:not(.active){background:rgba(255,255,255,.07);color:var(--text-primary)}
+.tab-btn.active{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 62%,#8b5cf6));color:#fff;border-bottom:none;box-shadow:0 6px 18px color-mix(in srgb,var(--accent) 34%,transparent)}
+.panel-card{border-radius:18px;padding:20px;background:linear-gradient(165deg,rgba(255,255,255,.085),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.15);box-shadow:0 10px 30px rgba(0,0,0,.14);margin-bottom:16px}
+.panel-card h3{font-size:15px;letter-spacing:.1px}
+.panel-head{padding-bottom:12px;border-bottom:1px solid rgba(255,255,255,.08)}
+.admin-table th{font-size:11px;letter-spacing:.5px;text-transform:uppercase;opacity:.78}
+.admin-table tr{transition:background .15s}
+.admin-table tbody tr:hover{background:rgba(255,255,255,.035)}
+.btn-sm{border-radius:9px;padding:6px 12px;font-weight:600;transition:all .15s}
+.btn-sm:hover{transform:translateY(-1px)}
+.btn-sm.primary{background:linear-gradient(135deg,var(--accent),color-mix(in srgb,var(--accent) 65%,#8b5cf6));box-shadow:0 5px 14px color-mix(in srgb,var(--accent) 28%,transparent)}
+.form-inline input,.form-inline select{border-radius:10px;background:rgba(0,0,0,.16)}
+/* 主服务器面板 */
+.main-hero{display:flex;gap:18px;align-items:flex-start;padding:22px;border-radius:22px;margin-bottom:16px;background:radial-gradient(700px 260px at 8% 0%,rgba(129,140,248,.30),transparent 64%),linear-gradient(150deg,rgba(255,255,255,.10),rgba(255,255,255,.025));border:1px solid rgba(255,255,255,.18);box-shadow:0 16px 40px rgba(0,0,0,.18);position:relative;overflow:hidden}
+.main-hero::after{content:"";position:absolute;right:-70px;top:-80px;width:260px;height:260px;border-radius:50%;background:radial-gradient(circle,rgba(129,140,248,.24),transparent 66%);pointer-events:none}
+.mh-icon{width:62px;height:62px;border-radius:18px;display:flex;align-items:center;justify-content:center;font-size:30px;background:linear-gradient(145deg,rgba(129,140,248,.42),rgba(99,102,241,.16));border:1px solid rgba(255,255,255,.24);flex-shrink:0;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+.mh-body{min-width:0}
+.mh-kicker{font-size:10px;letter-spacing:1.6px;font-weight:800;color:#a5b4fc;margin-bottom:4px}
+.mh-body h2{margin:0 0 6px;font-size:21px;letter-spacing:.2px}
+.mh-body p{margin:0 0 10px;font-size:12.5px;line-height:1.7;color:var(--text-secondary);max-width:76ch}
+.mh-chips{display:flex;gap:6px;flex-wrap:wrap}
+.mh-chips span{font-size:10.5px;font-weight:600;padding:4px 9px;border-radius:99px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:var(--text-secondary)}
+.ms-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:16px}
+.ms-card{margin-bottom:0}
+.ms-form{display:flex;flex-direction:column;gap:12px}
+.ms-form label{display:flex;flex-direction:column;gap:5px;font-size:12.5px;font-weight:600;color:var(--text-primary)}
+.ms-form label span{font-size:11.5px;color:var(--text-secondary);font-weight:600}
+.ms-form input[type=text],.ms-form input[type=number]{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(255,255,255,.15);background:rgba(0,0,0,.18);color:var(--text-primary);font-size:13.5px;outline:none;transition:border-color .15s,box-shadow .15s}
+.ms-form input:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent)}
+.ms-form label i{font-style:normal;font-size:10.5px;font-weight:400;color:var(--text-secondary);opacity:.78;line-height:1.45}
+.ms-form-actions{display:flex;align-items:center;gap:10px;margin-top:2px;flex-wrap:wrap}
+#msSaveHint{font-size:11.5px;color:var(--success)}
+.ms-top-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.07);margin-bottom:6px;font-size:12.5px}
+.ms-top-row b{font-weight:600}.ms-top-row em{font-style:normal;color:var(--text-secondary);font-size:11px}.ms-top-row span{font-weight:700;color:#a5b4fc}
+@media (max-width:820px){.ms-grid{grid-template-columns:1fr}.main-hero{flex-direction:column;gap:12px;padding:18px}.admin-layout{padding:16px 12px 36px}.tab-bar{top:4px}.tab-btn{padding:7px 10px;font-size:11.5px}}
 </style>
 </head>
 <body class="page-gradient">
@@ -165,7 +217,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 
   <div class="tab-bar">
-    <button class="tab-btn active" onclick="switchTab('users', this)">👥 用户管理</button>
+    <button class="tab-btn active" onclick="switchTab('main', this)">🏛️ 主服务器</button>
+    <button class="tab-btn" onclick="switchTab('users', this)">👥 用户管理</button>
     <button class="tab-btn" onclick="switchTab('rooms', this)">🏠 房间管理</button>
     <button class="tab-btn" onclick="switchTab('logs', this)">📋 登录日志</button>
     <button class="tab-btn" onclick="switchTab('economy', this)">🪙 金币 / 活动</button>
@@ -174,8 +227,42 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <button class="tab-btn" onclick="switchTab('about', this)">ℹ️ 关于系统</button>
   </div>
 
+  <!-- ===== build x：主服务器（不可删除 / 大厅限流与自动清理） ===== -->
+  <div class="tab-content active" id="tab-main">
+    <div class="main-hero">
+      <div class="mh-icon">🏛️</div>
+      <div class="mh-body">
+        <div class="mh-kicker">PLATFORM ROOT · 不可删除</div>
+        <h2 id="msNameDisplay">ChatLite 主服务器</h2>
+        <p>整个站的最高父级：官方大厅 + 所有用户社区 / 服务器 / 群聊都挂在这下面。大厅固定在主服务器内，任何人都不能删除；用户之间的私信不经过主服务器。</p>
+        <div class="mh-chips"><span>🔒 主服务器不可删除</span><span>🏠 官方大厅不可删除</span><span>🧹 大厅自动清理可在下方配置</span></div>
+      </div>
+    </div>
+    <div class="ms-grid">
+      <div class="panel-card ms-card">
+        <div class="panel-head"><h3>📊 大厅运行状态</h3><button class="btn-sm" onclick="loadMainServer()">⟳ 刷新</button></div>
+        <div id="mainServerStats" class="st-totals"><div><b>—</b><span>加载中</span></div></div>
+        <div class="section-title" style="margin-top:14px">今日大厅发言排行</div>
+        <div id="mainServerTop"><div class="tiny-empty">加载中...</div></div>
+      </div>
+      <div class="panel-card ms-card">
+        <div class="panel-head"><h3>⚙️ 大厅规则</h3></div>
+        <div class="ms-form">
+          <label><span>主服务器名称</span><input type="text" id="msName" maxlength="30" placeholder="ChatLite 主服务器"></label>
+          <label><span>每人每日大厅发言上限</span><input type="number" id="msDaily" min="0" max="1000" step="1"><i>0 = 不限制；管理员 / 超管不受限制</i></label>
+          <label><span>大厅最多保留消息条数</span><input type="number" id="msMaxMsg" min="0" max="50000" step="50"><i>超出后自动删除最早的大厅消息；0 = 不按条数裁剪</i></label>
+          <label><span>大厅消息体积上限（MB）</span><input type="number" id="msMaxMb" min="0" max="200" step="0.1"><i>超出后自动删除最早的大厅消息；0 = 不按体积裁剪</i></label>
+          <div class="ms-form-actions">
+            <button class="btn-sm primary" onclick="saveMainServer()">💾 保存主服务器设置</button>
+            <span id="msSaveHint"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 用户管理 -->
-  <div class="tab-content active" id="tab-users">
+  <div class="tab-content" id="tab-users">
     <div class="panel-card">
       <div class="panel-head">
         <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（超级管理员可修改角色和删除）</span></h3>
@@ -332,7 +419,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221w
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221x
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -410,6 +497,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.12.21 build x</b> · 层级重构：主服务器（不可删）→ 大厅（不可删，每人每日发言上限 + 条数/体积自动清理，后台可调）→ 社区/服务器 → 群聊（可隶属多个父级）→ 用户私信；左栏分区为 父级切换 / 用户 / 服务器 / 系统功能 / 常用群聊 / 通知；每个群聊标注所属父级；群主可改归属、清空/删除群聊；查找聊天记录升级为微信式多条件筛选（类型/发送人/日期）；VIP·版主可建社区，身份阶梯定价（建群 60/40/30/0，建服 200/150/120/0），成长线自动升 VIP；公开界面隐藏归属人；管理后台新增主服务器面板并整体升级视觉</li>
         <li><b>v2026.12.21 build w</b> · 群聊界面精修：700~880px 中窄屏改为「左侧栏常驻 + 聊天/服务器广场等视图在右栏打开」，不再点开群聊就把侧栏挤掉；聊天背景图降为低调纹理，标题栏/输入框/消息区层次收紧，更像正经 IM</li>
         <li><b>v2026.12.20 build v</b> · 首页大圣诞树移入侧栏空白区（放节日文件即生效、删文件即恢复）；通知可单条删除/一键清空；侧栏恢复干净的三分页（群聊/私信/通知）+ 首页烟火气卡片；取消服务器创建数量限制（仅金币约束）；后台新增存储分级管理（主服务器→社区/服务器→频道/群聊→用户群聊）与节日文件上传/删除</li>
 <li><b>v2026.12.20 build u</b> · 服务器与群聊彻底分开：左侧图标栏只放服务器，进入服务器后侧栏切换为频道列表，普通群聊/好友私信回到主页侧栏；AI 机器人新增 OpenClaw Gateway 一键预设</li>
@@ -466,8 +554,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220v"></script>
-<script src="assets/js/pwa.js?v=20261220v"></script>
+<script src="assets/js/admin.js?v=20261221x"></script>
+<script src="assets/js/pwa.js?v=20261221x"></script>
 <script>
 (function(){
   try {

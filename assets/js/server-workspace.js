@@ -126,7 +126,7 @@
     var ml = $('wsMembersLine');
     if (ml) {
       var cnt = (s.members || []).length;
-      ml.innerHTML = '<span>👑 ' + esc(s.owner_name || '服主') + '</span><span>👥 ' + cnt + ' 名成员</span>' + (s.can_manage ? '<button type="button" onclick="wsOpenManage()">⚙️ 设置</button>' : '<button type="button" onclick="wsOpenManage()">查看成员</button>');
+      ml.innerHTML = '<span>👥 ' + cnt + ' 名成员</span>' + (s.can_manage ? '<button type="button" onclick="wsOpenManage()">⚙️ 设置</button>' : '<button type="button" onclick="wsOpenManage()">查看成员</button>');
     }
   }
 

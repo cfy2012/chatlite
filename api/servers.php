@@ -10,7 +10,7 @@ header('Content-Type: application/json; charset=utf-8');
 require_login();
 
 $me = $_SESSION['user']['id'];
-$role = $_SESSION['user']['role'] ?? ROLE_USER;
+$role = chatlite_effective_role($me, $_SESSION['user']['role'] ?? ROLE_USER);
 $action = $_GET['action'] ?? $_POST['action'] ?? '';
 $input = json_decode(file_get_contents('php://input'), true);
 if (!is_array($input)) $input = $_POST;
@@ -43,18 +43,19 @@ function srv_out($s, $myId, $role) {
             'role' => ($uid === ($s['owner_id'] ?? '')) ? 'owner' : 'member',
         ];
     }
+    $canManage = chatlite_user_can_manage_server($s, $myId, $role);
     return [
         'id' => $s['id'],
         'name' => $s['name'],
         'desc' => $s['desc'] ?? '',
         'owner_id' => $s['owner_id'] ?? '',
-        'owner_name' => $s['owner_name'] ?? '',
-        'invite_code' => chatlite_user_can_manage_server($s, $myId, $role) ? ($s['invite_code'] ?? '') : '',
+        'owner_name' => $canManage ? ($s['owner_name'] ?? '') : '',
+        'invite_code' => $canManage ? ($s['invite_code'] ?? '') : '',
         'server_id' => $s['id'],
         'community_id' => $s['community_id'] ?? '',
         'community_name' => $s['community_name'] ?? '',
         'is_owner' => ($s['owner_id'] ?? '') === $myId,
-        'can_manage' => chatlite_user_can_manage_server($s, $myId, $role),
+        'can_manage' => $canManage,
         'is_member' => in_array($myId, $s['members'] ?? [], true) || ($s['owner_id'] ?? '') === $myId,
         'channels' => $channels,
         'members' => $members,
@@ -105,8 +106,8 @@ switch ($action) {
         if (mb_strlen($chan) > 20) srv_err('频道名不能超过 20 字');
         $servers = chatlite_servers();
         // ChatLite 注重自由：不限创建数量、不设平台硬上限，只用金币成本约束（管理员免费）
-        // 金币费用（普通 / VIP / 版主 200 金币，管理员免费）
-        $cost = chatlite_server_cost($role);
+        // 金币费用按身份阶梯：普通 200 / VIP 150 / 版主 120 / 管理员免费
+        $cost = chatlite_server_cost($role, $me);
         if ($cost > 0) {
             [$ok, $w] = chatlite_econ_spend($me, $cost, '创建服务器「' . $name . '」');
             if (!$ok) {
