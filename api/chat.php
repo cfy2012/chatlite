@@ -338,6 +338,8 @@ function chat_try_ai_reply($room, $text) {
             ['role' => 'user', 'content' => $prompt],
         ],
         'temperature' => 0.7,
+        // OpenAI 兼容字段：OpenClaw Gateway 会把 user 当作稳定会话键，同一服务器频道内保持上下文
+        'user' => 'chatlite_' . $sid . '_' . $room,
     ];
     $headers = ['Content-Type: application/json'];
     if (!empty($bot['api_key'])) $headers[] = 'Authorization: Bearer ' . $bot['api_key'];
@@ -355,7 +357,16 @@ function chat_try_ai_reply($room, $text) {
         $cerr = curl_error($ch);
         curl_close($ch);
         if ($raw === false) return 'AI 接口连接失败：' . $cerr;
-        if ($code < 200 || $code >= 300) return 'AI 接口返回 HTTP ' . $code;
+        if ($code < 200 || $code >= 300) {
+            $ed = json_decode($raw, true);
+            $em = '';
+            if (is_array($ed)) {
+                if (isset($ed['error']['message'])) $em = (string)$ed['error']['message'];
+                elseif (isset($ed['error']) && is_string($ed['error'])) $em = $ed['error'];
+                elseif (isset($ed['message'])) $em = (string)$ed['message'];
+            }
+            return 'AI 接口返回 HTTP ' . $code . ($em !== '' ? '：' . mb_substr($em, 0, 140) : '');
+        }
     } else {
         $ctx = stream_context_create(['http' => ['method' => 'POST', 'header' => implode("\r\n", $headers), 'content' => $body, 'timeout' => 25, 'ignore_errors' => true]]);
         $raw = @file_get_contents($bot['endpoint'], false, $ctx);
@@ -904,6 +915,7 @@ function handle_rooms() {
             'locked' => !empty($r['password']),
             'owner_id' => $r['owner_id'] ?? '',
             'owner_name' => $r['owner_name'] ?? '',
+            'server_id' => $r['server_id'] ?? '',
             'invite_code' => $r['id'] ?? ''
         ];
     }

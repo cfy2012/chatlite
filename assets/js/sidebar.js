@@ -76,7 +76,7 @@
       ' onclick="switchRoom(\'' + sbEsc(r.id) + '\')">' +
         '<div class="room-body">' +
           '<div class="room-name-row">' +
-            '<span class="room-hash">' + (locked ? '🔒' : '#') + '</span>' +
+            '<span class="room-hash">' + (r.id === 'lobby' ? '🏠' : (locked ? '🔒' : '💬')) + '</span>' +
             '<span class="room-name">' + sbEsc(r.name) + '</span>' +
             (pref.pinned ? '<span class="room-pref-ic" title="置顶聊天">📌</span>' : '') +
             (pref.muted ? '<span class="room-pref-ic" title="消息免打扰">🔕</span>' : '') +
@@ -88,8 +88,8 @@
   }
 
   function sbRenderRooms() {
-    // Discord 式排序：置顶 > 有新消息的浮到最上面 > 最近消息时间倒序
-    const rooms = (sbData.rooms || []).slice().sort(function (a, b) {
+    // 群聊只列不属于服务器的普通房间；服务器频道在各自服务器侧栏里显示
+    const rooms = (sbData.rooms || []).filter(function (r) { return !r.server_id; }).slice().sort(function (a, b) {
       const pa = sbRoomPref(a.id).pinned ? 1 : 0;
       const pb = sbRoomPref(b.id).pinned ? 1 : 0;
       if (pb !== pa) return pb - pa;
@@ -167,7 +167,7 @@
     const oc = document.getElementById('sideOnlineCount');
     if (oc) oc.textContent = parseInt(sbData.online_count || 0, 10);
     const src = document.getElementById('sideRoomCount');
-    if (src) src.textContent = (sbData.rooms || []).length;
+    if (src) src.textContent = (sbData.rooms || []).filter(function (r) { return !r.server_id; }).length;
   }
 
   /* ---------- 分组折叠 ---------- */

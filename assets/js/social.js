@@ -146,11 +146,13 @@
     state.view = null;
     setTabActive('chat');
     if (typeof window.setRailActive === 'function') window.setRailActive('chat');
+    if (typeof window.wsSyncRail === 'function') { try { window.wsSyncRail(); } catch (e) {} }
     setUrlView('');
   }
 
   function appSwitchTab(tab) {
     if (tab === 'chat') {
+      if (typeof window.goHomeWorkspace === 'function') { window.goHomeWorkspace(); return; }
       closeAppView();
       document.body.classList.remove('mobile-room-selected');
       const roomsTab = document.querySelector('.sidebar-tab[data-pane="rooms"]');
@@ -1097,7 +1099,10 @@
   const apiState = { tokens: [], newToken: '' };
 
   function renderServers() {
-    setHead('服务器', '<button class="vh-btn" onclick="openTasksSheet()">🎁 签到/任务</button><button class="vh-btn" onclick="openShopSheet()">🛒 商店</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建</button>');
+    // 每次从 rail「发现服务器」进来都回到广场标签，避免停留在上次的创建/管理状态
+    if (!srvState.keepTab) { srvState.tab = 'plaza'; srvState.showCreate = false; srvState.sel = ''; }
+    srvState.keepTab = false;
+    setHead('服务器广场', '<button class="vh-btn" onclick="openTasksSheet()">🎁 签到/任务</button><button class="vh-btn" onclick="openShopSheet()">🛒 商店</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建</button>');
     const theme = localStorage.getItem('chat_theme') || 'default';
     const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
     $v('viewBody').innerHTML = `
@@ -1108,7 +1113,7 @@
             <div class="srv-hero-meta">
               <div class="srv-hero-name">${escS(USER.name)}<span class="srv-hero-status"><i></i>在线</span><span class="srv-role-pill" id="srvRolePill">${escS(srvState.wallet ? srvState.wallet.role_name : '')}</span></div>
               <div class="srv-hero-id">ID: ${escS(USER.code)} · <span id="srvQuotaLine">服务器名额加载中…</span></div>
-              <div class="srv-hero-bio">服务器广场：看看大家都有哪些服务器，加入就能一起聊天；也可以花金币建一个自己的。</div>
+              <div class="srv-hero-bio">发现页：看看大家建了哪些服务器。加入后从最左侧服务器图标进入，侧栏会切换成它的频道列表；好友私信和普通群聊在主页（左上角小鸟）。</div>
             </div>
             <div class="srv-hero-actions">
               <button class="srv-coin-pill" onclick="openTasksSheet()" title="金币钱包"><span>🪙</span><b id="srvCoinCount">—</b><i>金币</i></button>
@@ -1209,6 +1214,7 @@
   async function loadServers() {
     await Promise.all([loadMyServers(), loadEconomy(), loadPlaza(), loadCommunities()]);
     drawServers();
+    if (typeof window.wsReload === 'function') { try { await window.wsReload(); } catch (e) {} }
   }
   async function loadSrvFriendsStat() {
     const el = $v('srvStatFriends');
@@ -1322,7 +1328,7 @@
     srvState.showCreate = false;
     srvState.sel = d.server.id;
     await loadServers();
-    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    if (typeof window.wsEnterServer === 'function') window.wsEnterServer(d.server.id);
   }
   async function serverJoin() {
     const c = ($v('srvJoinCode') || {}).value || '';
@@ -1331,17 +1337,22 @@
     if (d.error) { toastS(d.error); return; }
     toastS('已加入服务器：' + (d.server && d.server.name || ''));
     await loadServers();
-    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    if (d.server && d.server.id && typeof window.wsEnterServer === 'function') window.wsEnterServer(d.server.id);
   }
   async function serverJoinOpen(id) {
     const d = await postJSON('api/servers.php?action=join_open', { id });
     if (d.error) { toastS(d.error); return; }
     toastS('已加入服务器：' + ((d.server && d.server.name) || ''));
-    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    if (typeof window.wsReload === 'function') { try { await window.wsReload(); } catch (e) {} }
     if (d.room_id) serverEnterRoom(d.room_id);
     else loadServers();
   }
-  function serverSelect(id) { srvState.tab = 'mine'; srvState.sel = (srvState.sel === id ? '' : id); drawServers(); }
+  function serverSelect(id) {
+    srvState.tab = 'mine';
+    srvState.sel = (srvState.sel === id ? '' : id);
+    document.querySelectorAll('.srv-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mine'));
+    drawServers();
+  }
   function serverCopyInvite(id) {
     const s = srvState.list.find(x => x.id === id);
     if (!s || !s.invite_code) { toastS('没有可用邀请码'); return; }
@@ -1401,6 +1412,8 @@
     if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
   }
   function serverEnterRoom(rid) {
+    // 服务器频道 → 进入 Discord 式服务器工作区（侧栏切为频道列表）
+    if (typeof window.wsEnterRoomById === 'function') { window.wsEnterRoomById(rid); return; }
     if (typeof window.closeAppView === 'function') window.closeAppView();
     if (typeof window.switchRoom === 'function') window.switchRoom(rid);
   }
@@ -1411,7 +1424,8 @@
     const b = d.bot || { enabled: false, endpoint: '', model: '', trigger: 'AI:', system: '', api_key_set: false, api_key_hint: '' };
     openSheet('AI 机器人（OpenAI 兼容接口）', `
       <div class="bot-form" data-server="${escS(serverId)}">
-        <div class="bot-note">在频道里发送以触发词开头的消息（例如 <code>AI: 你好</code>），机器人会调用你配置的接口回复。算力走你自己的 API 或本地模型（如 Ollama / LM Studio / llama.cpp）。</div>
+        <div class="bot-note">在频道里发送以触发词开头的消息（例如 <code>AI: 你好</code>），机器人会调用你配置的接口回复。算力走你自己的 API 或本地模型（如 Ollama / LM Studio / llama.cpp）。<br><b>OpenClaw：</b>Gateway 原生兼容 OpenAI 接口：先在配置里开启 <code>gateway.http.endpoints.chatCompletions.enabled: true</code>；地址填 <code>http://127.0.0.1:18789/v1/chat/completions</code>，模型填 <code>openclaw</code>（默认 main 智能体）或 <code>openclaw:&lt;agentId&gt;</code>，API Key 填 <code>gateway.auth.token</code> / <code>OPENCLAW_GATEWAY_TOKEN</code>。ChatLite 会自动带上 user 会话键，让同一频道保持上下文。</div>
+        <div class="bot-presets"><button type="button" class="vh-btn primary" onclick="botPresetOpenClaw()">⚡ 一键填入 OpenClaw 预设</button><span>OpenClaw Gateway 需先在本机/内网启动（默认端口 18789）</span></div>
         <label class="api-check"><input type="checkbox" id="botEnabled" ${b.enabled ? 'checked' : ''}> 启用 AI 机器人</label>
         <label>接口地址（OpenAI 兼容 /v1/chat/completions）</label>
         <input type="url" id="botEndpoint" value="${escS(b.endpoint || '')}" placeholder="https://api.openai.com/v1/chat/completions">
@@ -1425,6 +1439,16 @@
         <input type="text" id="botSystem" maxlength="300" value="${escS(b.system || '')}" placeholder="你是本服务器的 AI 助手…">
         <div class="srv-row-btns"><button class="vh-btn primary" onclick="botSave('${escS(serverId)}')">保存 AI 配置</button></div>
       </div>`);
+  }
+  function botPresetOpenClaw() {
+    const set = (id, v) => { const el = $v(id); if (el) el.value = v; };
+    const en = $v('botEnabled'); if (en) en.checked = true;
+    set('botEndpoint', 'http://127.0.0.1:18789/v1/chat/completions');
+    set('botModel', 'openclaw');
+    const tr = $v('botTrigger'); if (tr && !tr.value.trim()) tr.value = 'AI:';
+    const sys = $v('botSystem'); if (sys && !sys.value.trim()) sys.value = '你是通过 OpenClaw Gateway 接入的 AI 助手，请用简洁中文回答。';
+    const key = $v('botApiKey'); if (key) { key.placeholder = '填 OpenClaw gateway.auth.token（或 OPENCLAW_GATEWAY_TOKEN）'; key.focus(); }
+    toastS('已填入 OpenClaw 预设（需先在 Gateway 开启 chatCompletions 端点），填好 Gateway Token 后保存');
   }
   async function botSave(serverId) {
     const payload = {
@@ -1654,7 +1678,7 @@
         <div class="api-endpoint"><b>?action=messages&room=大厅ID&limit=30&since=0</b>拉取消息（需 read）</div>
         <div class="api-endpoint"><b>POST ?action=send</b>JSON：<code>{"room":"房间ID","content":"你好"}</code>（需 write）</div>
         <div class="api-endpoint"><b>POST ?action=create_channel</b>JSON：<code>{"name":"新频道","server_id":"可选"}</code>（需 write）</div>
-        <div class="api-note">限流：每个令牌 60 秒 120 次；请求体上限 64KB；撤销令牌立即失效；所有调用写入审计日志。跨域请在服务端环境变量 <code>CHATLITE_API_ORIGINS</code> 配置来源白名单。</div>
+        <div class="api-note">限流：每个令牌 60 秒 120 次；请求体上限 64KB；撤销令牌立即失效；所有调用写入审计日志。跨域请在服务端环境变量 <code>CHATLITE_API_ORIGINS</code> 配置来源白名单。<br><b>OpenClaw 双向接入：</b>① 服务器 AI 机器人配置里点「一键填入 OpenClaw 预设」，ChatLite → OpenClaw Gateway；② 给 OpenClaw 一个这里的 API 令牌，让 OpenClaw 智能体通过本 API 读频道/发消息，实现 OpenClaw → ChatLite。</div>
         <pre class="api-curl">curl -H "Authorization: Bearer YOUR_TOKEN" \\
   "${escS(base)}?action=rooms"</pre>
       </div>`;
@@ -1840,7 +1864,7 @@
     serverOpenMessages, loadSrvFriendsStat,
     srvSwitchTab, srvOpenCreate, openTasksSheet, doDailyCheckin, claimTaskReward,
     openShopSheet, buyShopItem, openCommunityForm, createCommunity, serverSetCommunity,
-    serverJoinOpen, openBotSheet, botSave,
+    serverJoinOpen, openBotSheet, botSave, botPresetOpenClaw,
     renderMiniApps, loadMiniApps, openMiniApp, closeMiniApp, openMiniAppForm, submitMiniApp, deleteMiniApp,
     renderApiView, loadTokens, apiTokCreate, apiTokRevoke, apiCopyNewToken, apiHideNewToken,
     openComposer, appComposeUpload, removeComposeImg, publishMoment,

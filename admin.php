@@ -11,15 +11,15 @@ $user = $_SESSION['user'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理面板 - 轻量聊天室</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261220t">
+<link rel="stylesheet" href="assets/css/style.css?v=20261220u">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220t">
-<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220t">
-<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220t">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220u">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220u">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220u">
 <style>
 .admin-layout{max-width:1200px;margin:0 auto;padding:24px}
 .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
@@ -254,7 +254,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 关于系统 -->
   <div class="tab-content" id="tab-about">
     <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
-      <img id="adminThemeLogo" class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220t" alt="ChatLite Logo"
+      <img id="adminThemeLogo" class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220u" alt="ChatLite Logo"
            onerror="this.onerror=null;this.src='assets/logo.jpg';"
            style="width:140px;height:140px;border-radius:32px;object-fit:cover;
                   box-shadow:0 14px 40px rgba(20,30,60,.18);
@@ -264,7 +264,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220t
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220u
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -324,7 +324,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <div class="tool-item">
           <div class="tool-title">⭐ 我的收藏</div>
           <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
-          <a class="btn-sm primary" href="favorites.html?v=20261220t" target="_blank">打开收藏页</a>
+          <a class="btn-sm primary" href="favorites.html?v=20261220u" target="_blank">打开收藏页</a>
         </div>
         <div class="tool-item">
           <div class="tool-title">📖 朋友圈</div>
@@ -342,7 +342,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.20 build t</b> · 平台化大版本：主页改为全站服务器广场 + 社区→服务器→频道层级；新增金币经济（注册100、每日签到10~30、任务、商店、建服200、游戏10/次、节假日限免）与后台金币发放；新增节日活动配置（圣诞许愿树自动上线、全站飘雪、树上挂祝福，无需重新部署）；新增小程序平台（iframe 沙箱 + SDK 金币桥接）；服务器可接 OpenAI 兼容 AI 机器人</li>
+        <li><b>v2026.12.20 build u</b> · 服务器与群聊彻底分开：左侧图标栏只放服务器，进入服务器后侧栏切换为频道列表，普通群聊/好友私信回到主页侧栏；AI 机器人新增 OpenClaw Gateway 一键预设</li>
+<li><b>v2026.12.20 build t</b> · 平台化大版本：主页改为全站服务器广场 + 社区→服务器→频道层级；新增金币经济（注册100、每日签到10~30、任务、商店、建服200、游戏10/次、节假日限免）与后台金币发放；新增节日活动配置（圣诞许愿树自动上线、全站飘雪、树上挂祝福，无需重新部署）；新增小程序平台（iframe 沙箱 + SDK 金币桥接）；服务器可接 OpenAI 兼容 AI 机器人</li>
 <li><b>v2026.12.20 build r</b> · 「我」页面替换为 Discord 式服务器中心（个人横幅/统计/快捷入口/我的服务器/主题与设置），旧「我」入口自动落到服务器中心；桌面端视图层保留左侧好友·私信栏，点左栏好友直接进私聊；六套主题各配一枚同色系小鸟图标（rail/顶栏/登录/后台同步切换）；全站视觉升级（主题渐变背景、玻璃顶栏、卡片高光、渐变按钮、聚焦光晕、细腻滚动条）</li>
 <li><b>v2026.12.20 build q</b> · 管理后台「最近登录日志」条数可调（10/20/30/40/50，默认 10，本机记住选择）；用户/日志表格长邮箱与编码自动换行、卡片内横向滚动，修复文字露到卡片外；后台表格字段统一转义</li>
 <li><b>v2026.12.20 build p</b> · 修复头部「⋯」菜单被消息遮挡（层级置顶）；新增 Discord 式「服务器」概念与服主管理面板（频道/成员/邀请码/解散）；新增 Open API v1（令牌/读写权限/限流/审计/CORS 白名单）；新增服务器频道访问控制与 IDOR 防护</li>
@@ -395,8 +396,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220t"></script>
-<script src="assets/js/pwa.js?v=20261220t"></script>
+<script src="assets/js/admin.js?v=20261220u"></script>
+<script src="assets/js/pwa.js?v=20261220u"></script>
 <script>
 (function(){
   try {
@@ -405,7 +406,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     var link = document.getElementById('theme-css');
     if (link) link.href = 'assets/css/themes/' + th + '.css';
     document.querySelectorAll('.js-theme-logo').forEach(function(img){
-      img.src = 'assets/icons/bird-' + th + '.png?v=20261220t';
+      img.src = 'assets/icons/bird-' + th + '.png?v=20261220u';
     });
   } catch(e) {}
 })();

@@ -1085,7 +1085,11 @@ async function removeFriend(id, name) {
 function switchRoom(roomId) {
   let el = document.querySelector('.room-item[data-room="' + roomId + '"]');
   if (!el) el = document.querySelector('[data-room="' + roomId + '"]');
-  if (!el) return;
+  if (!el) {
+    // 服务器频道不在主页群聊列表里：交给服务器工作区定位并进入
+    if (typeof window.wsEnterRoomById === 'function') { window.wsEnterRoomById(roomId); return; }
+    return;
+  }
   const locked = el.dataset.locked === '1';
   if (locked && !unlockedRooms.has(roomId)) {
     pendingRoom = roomId;
@@ -1113,12 +1117,26 @@ function doEnterRoom(roomId, el) {
   }
   const name = el ? el.dataset.name : roomId;
   const desc = el ? el.dataset.desc : '';
+  const srvId = el && el.dataset ? (el.dataset.serverId || '') : '';
+  const srvName = el && el.dataset ? (el.dataset.serverName || '') : '';
   const isLobby = roomId === 'lobby';
   $('currentRoomName').textContent = name;
-  $('currentRoomSub').textContent = isLobby
-    ? 'PUBLIC · 公开大厅'
-    : (el && el.dataset.locked === '1' ? 'PRIVATE · 加密房间' : 'PUBLIC · 已加入');
-  $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+  if (srvId) {
+    // 服务器频道：醒目标出所属服务器，和普通群聊区分
+    $('currentRoomSub').textContent = '服务器 · ' + (srvName || '未命名') + ' · 文字频道';
+    $('headerIcon').textContent = '#';
+    document.body.classList.add('in-server-channel');
+  } else {
+    $('currentRoomSub').textContent = isLobby
+      ? '群聊 · 公开大厅'
+      : (el && el.dataset.locked === '1' ? '群聊 · 加密群' : '群聊 · 已加入');
+    $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+    document.body.classList.remove('in-server-channel');
+  }
+  // 通知服务器工作区：服务器频道保持工作区侧栏，普通群聊自动退出服务器模式
+  if (typeof window.__wsOnRoomEntered === 'function') {
+    try { window.__wsOnRoomEntered(roomId, el); } catch (e) {}
+  }
   messagesEl.innerHTML = '<div class="empty-state"><div class="emoji">💬</div><div>加载中...</div></div>';
   messagesEl.dataset.lastDay = '';
   lastFetch = 0;
@@ -1321,20 +1339,19 @@ async function sendRoomInviteToFriends() {
   } catch (e) { toast('发送邀请失败'); }
 }
 function refreshRoomListAfterCreate(room) {
-  const rail = document.getElementById('railRooms');
-  if (rail && !rail.querySelector('[data-rail-room="' + room.id + '"]')) {
-    const b = document.createElement('button');
-    b.className = 'rail-btn rail-room';
-    b.dataset.railRoom = room.id; b.dataset.room = room.id;
-    b.dataset.locked = room.locked ? '1' : '0';
-    b.dataset.name = room.name; b.dataset.desc = room.desc || '';
-    b.dataset.ownerName = room.owner_name || USER.name || '';
-    b.dataset.ownerId = room.owner || room.owner_id || USER.id || '';
-    b.dataset.tip = room.name + (room.locked ? ' · 🔒 加密' : '');
-    b.setAttribute('data-tip', b.dataset.tip);
-    b.setAttribute('onclick', "openRoomFromRail('" + room.id + "')");
-    b.innerHTML = '<span class="rail-room-letter">' + (room.locked ? '🔒' : '💬') + '</span>' + (room.locked ? '<span class="rail-lock">🔒</span>' : '');
-    rail.appendChild(b);
+  // 群聊不再占左侧服务器栏：创建后刷新主页侧栏里的群聊列表
+  if (typeof window.sidebarRefresh === 'function') { try { window.sidebarRefresh(true); } catch (e) {} }
+  const list = document.getElementById('roomListMobile');
+  if (list && !list.querySelector('[data-room="' + room.id + '"]')) {
+    const div = document.createElement('div');
+    div.className = 'room-item rich';
+    div.dataset.room = room.id; div.dataset.locked = room.locked ? '1' : '0';
+    div.dataset.name = room.name; div.dataset.desc = room.desc || '';
+    div.dataset.ownerName = room.owner_name || USER.name || '';
+    div.dataset.ownerId = room.owner || room.owner_id || USER.id || '';
+    div.setAttribute('onclick', "switchRoom('" + room.id + "')");
+    div.innerHTML = '<div class="room-body"><div class="room-name-row"><span class="room-hash">' + (room.locked ? '🔒' : '💬') + '</span><span class="room-name">' + (room.name || '').replace(/</g, '&lt;') + '</span></div><div class="room-preview">' + (room.desc || '群聊').replace(/</g, '&lt;') + '</div></div>';
+    list.appendChild(div);
   }
 }
 function enterCreatedRoom() {
@@ -1413,6 +1430,10 @@ async function fetchMessages() {
         updateMessageReactions(um.id, um.reactions || {});
         updateMessageDynamic(um);
       });
+    }
+    // 空频道/新服务器频道：去掉「加载中...」占位，给出空状态
+    if (messagesEl.querySelector('.empty-state') && messagesEl.textContent.indexOf('加载中') >= 0) {
+      messagesEl.innerHTML = '<div class="empty-state"><div class="emoji">💬</div><div>还没有消息，来发第一句吧</div></div>';
     }
   } catch (e) { console.warn('fetch error', e); }
 }

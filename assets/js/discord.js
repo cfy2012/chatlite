@@ -17,13 +17,15 @@
       b.classList.toggle('active', on);
       if (on) hit = true;
     });
+    const inServer = document.body.classList.contains('server-mode');
     const brand = $d('rail-chat');
-    if (brand) brand.classList.toggle('active', !hit && !document.body.classList.contains('view-open') && !document.querySelector('.rail-btn[data-rail].active'));
+    if (brand) brand.classList.toggle('active', !hit && !inServer && !document.body.classList.contains('view-open') && !document.querySelector('.rail-btn[data-rail].active'));
+    if (typeof window.wsSyncRail === 'function') { try { window.wsSyncRail(); } catch (e) {} }
   }
   function setRailActive(name) {
     const inChat = name === 'chat';
     document.querySelectorAll('.rail-btn').forEach(b => {
-      if (b.dataset.railRoom || b.id === 'rail-chat') return;
+      if (b.dataset.srvId || b.dataset.railRoom || b.id === 'rail-chat') return;
       const on = inChat ? false : (b.dataset.rail && b.dataset.rail === name);
       b.classList.toggle('active', !!on);
     });
@@ -32,6 +34,7 @@
       document.querySelectorAll('.rail-room').forEach(b => b.classList.remove('active'));
       const brand = $d('rail-chat');
       if (brand) brand.classList.remove('active');
+      if (typeof window.wsSyncRail === 'function') { try { window.wsSyncRail(); } catch (e) {} }
     }
   }
   window.setRailActive = setRailActive;
@@ -108,9 +111,10 @@
   }
 
   async function refreshMembers() {
+    const curRoom = (typeof currentRoom !== 'undefined' && currentRoom && String(currentRoom).indexOf('dm_') !== 0) ? currentRoom : 'lobby';
     try {
       const [mr, or] = await Promise.all([
-        fetch(API + '?action=members&room=lobby', { cache: 'no-store' }).then(r => r.json()),
+        fetch(API + '?action=members&room=' + encodeURIComponent(curRoom), { cache: 'no-store' }).then(r => r.json()),
         fetch(API + '?action=online_list', { cache: 'no-store' }).then(r => r.json())
       ]);
       if (mr && Array.isArray(mr.members)) _members = mr.members;

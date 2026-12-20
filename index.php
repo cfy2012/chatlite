@@ -2,9 +2,11 @@
 require_once 'config.php';
 if (empty($_SESSION['user'])) { header('Location: login.php'); exit; }
 $user = $_SESSION['user'];
-$rooms = array_values(array_filter(read_json('rooms.json'), function ($r) {
+$allRooms = array_values(array_filter(read_json('rooms.json'), function ($r) {
     return chatlite_can_access_room($r['id'] ?? '');
 }));
+// 群聊 = 不隶属于任何服务器的普通房间；服务器频道在服务器侧栏里显示
+$rooms = array_values(array_filter($allRooms, function ($r) { return empty($r['server_id']); }));
 $roleNames = ['超级管理员','管理员','版主','VIP','用户','访客'];
 $roleName = $roleNames[$user['role']] ?? '用户';
 $isAdmin = ($user['role'] <= ROLE_ADMIN);
@@ -484,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220t">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220u">
 </head>
 <body class="page-gradient">
 
@@ -504,23 +506,19 @@ input,textarea,select{font-family:inherit}
 
 <div class="app" id="appRoot">
   <!-- ============ 服务器栏（Discord 风格最左侧） ============ -->
-  <nav class="rail" id="rail" aria-label="服务器切换">
-    <button class="rail-btn rail-brand" id="rail-chat" data-tip="聊天 · ChatLite" onclick="closeAppView()">
+  <nav class="rail" id="rail" aria-label="导航栏">
+    <button class="rail-btn rail-brand" id="rail-chat" data-tip="主页 · 私信与群聊" onclick="goHomeWorkspace()">
       <img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite">
     </button>
     <div class="rail-sep"></div>
-    <!-- 聊天频道直接集成在图标栏 -->
-    <div class="rail-rooms" id="railRooms">
-      <?php foreach ($rooms as $r):
-        $rLocked = !empty($r['password']);
-        $rInitial = $r['id'] === 'lobby' ? '🏠' : mb_substr($r['name'] ?? '?', 0, 1);
-      ?>
-      <button class="rail-btn rail-room" data-rail-room="<?php echo htmlspecialchars($r['id']); ?>" data-room="<?php echo htmlspecialchars($r['id']); ?>" data-locked="<?php echo $rLocked ? '1' : '0'; ?>" data-name="<?php echo htmlspecialchars($r['name'] ?? $r['id']); ?>" data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>" data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>" data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>" data-tip="<?php echo htmlspecialchars($r['name']); ?><?php echo $rLocked ? ' · 🔒 加密' : ''; ?>" onclick="openRoomFromRail('<?php echo htmlspecialchars($r['id']); ?>')">
-        <span class="rail-room-letter"><?php echo htmlspecialchars($rInitial); ?></span>
-        <?php if ($rLocked): ?><span class="rail-lock">🔒</span><?php endif; ?>
-      </button>
-      <?php endforeach; ?>
-    </div>
+    <!-- Discord 式服务器图标栏：只放服务器，群聊在主页侧栏 -->
+    <div class="rail-servers" id="railServers"></div>
+    <button class="rail-btn rail-add" data-tip="创建服务器" onclick="wsQuickCreateServer()">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="servers" data-tip="发现服务器" onclick="openAppView('servers')">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2z"/></svg>
+    </button>
     <div class="rail-sep"></div>
     <button class="rail-btn" data-rail="moments" data-tip="朋友圈" onclick="openAppView('moments')">
       <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
@@ -534,16 +532,6 @@ input,textarea,select{font-family:inherit}
     <button class="rail-btn" data-rail="contacts" data-tip="通讯录" onclick="openAppView('contacts')">
       <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9.5" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
     </button>
-    <button class="rail-btn" data-rail="servers" data-tip="服务器中心" onclick="openAppView('servers')">
-      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/></svg>
-    </button>
-    <div class="rail-sep"></div>
-    <button class="rail-btn rail-add" data-tip="新建房间" onclick="openCreateRoomModal()">
-      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-    </button>
-    <button class="rail-btn rail-add" data-tip="加入房间" onclick="openJoinRoomModal()">
-      <svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
-    </button>
     <div class="rail-spacer"></div>
     <a class="rail-btn rail-gh" href="<?php echo GITHUB_URL; ?>" target="_blank" rel="noopener" data-tip="GitHub · @<?php echo GITHUB_USER; ?>">
       <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.42 7.42 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
@@ -552,6 +540,22 @@ input,textarea,select{font-family:inherit}
 
   <!-- ============ 左侧栏（频道栏） ============ -->
   <aside class="sidebar">
+    <!-- ============ 服务器工作区侧栏（进入服务器时替换普通侧栏） ============ -->
+    <div id="serverSidebar" class="server-sidebar" hidden>
+      <div class="ws-head">
+        <div class="ws-icon" id="wsServerIcon">S</div>
+        <div class="ws-title">
+          <b id="wsServerName">服务器</b>
+          <span id="wsServerDesc">服务器工作区</span>
+        </div>
+        <button type="button" class="ws-head-btn" onclick="wsOpenManage()" title="服务器设置">⚙</button>
+      </div>
+      <div class="ws-actions" id="wsActions"></div>
+      <div class="ws-section"><span>文字频道</span><button type="button" id="wsAddChannelBtn" onclick="wsAddChannelSheet()" title="新建频道">＋</button></div>
+      <div class="ws-channels" id="wsChannels"></div>
+      <div class="ws-members-line" id="wsMembersLine"></div>
+    </div>
+
     <div class="server-head" id="serverHead" onclick="toggleServerMenu(event)" title="ChatLite 菜单">
       <div class="sh-logo"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite"></div>
       <div class="sh-name">ChatLite</div>
@@ -560,7 +564,7 @@ input,textarea,select{font-family:inherit}
       <div class="server-menu" id="serverMenu" hidden onclick="event.stopPropagation()">
         <button type="button" onclick="serverMenuAction('invite')"><span>🔗</span>复制邀请链接</button>
         <button type="button" onclick="serverMenuAction('favorites')"><span>⭐</span>我的收藏</button>
-        <button type="button" onclick="serverMenuAction('servers')"><span>🖥️</span>我的服务器</button>
+        <button type="button" onclick="serverMenuAction('servers')"><span>🖥️</span>服务器广场</button>
         <button type="button" onclick="serverMenuAction('api')"><span>🔌</span>开放 API</button>
         <button type="button" onclick="serverMenuAction('roomSettings')"><span>⚙️</span>当前房间设置</button>
         <button type="button" onclick="serverMenuAction('theme')"><span>🎨</span>切换主题</button>
@@ -573,7 +577,7 @@ input,textarea,select{font-family:inherit}
     <div class="search">
       <div class="search-inner">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
-        <input type="text" placeholder="搜索好友 / 私信" id="roomSearch">
+        <input type="text" placeholder="搜索好友 / 私信 / 群聊" id="roomSearch">
         <button type="button" class="search-clear" id="roomSearchClear" onclick="sidebarClearSearch()" title="清空" style="display:none">✕</button>
       </div>
     </div>
@@ -581,7 +585,7 @@ input,textarea,select{font-family:inherit}
     <div class="side-overview" id="sideOverview">
       <span class="so-live"><i></i><b id="sideOnlineCount">–</b> 在线</span>
       <span class="so-sep">·</span>
-      <span><b id="sideRoomCount"><?php echo count($rooms); ?></b> 个频道</span>
+      <span><b id="sideRoomCount"><?php echo count($rooms); ?></b> 个群聊</span>
       <span class="so-spacer"></span>
       <button type="button" class="so-btn" onclick="cycleTheme()" title="快速切换主题（不影响已保存设置）">🎨</button>
       <button type="button" class="so-btn" onclick="sidebarRefresh(true)" title="刷新侧栏">⟳</button>
@@ -590,11 +594,11 @@ input,textarea,select{font-family:inherit}
     <div class="actions">
       <button class="btn-create" onclick="openCreateRoomModal()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><path d="M12 5v14M5 12h14"/></svg>
-        新建房间
+        新建群聊
       </button>
       <button class="btn-join" onclick="openJoinRoomModal()">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" width="13" height="13"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M22 11h-6M19 8v6"/><circle cx="9" cy="7" r="4"/></svg>
-        加入房间
+        加入群聊
       </button>
     </div>
 
@@ -610,15 +614,14 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="sidebar-pane active" id="pane-rooms">
-      <!-- 频道只放在图标栏；手机端图标栏隐藏，才在这里显示一份 -->
-      <div class="side-section mobile-only" id="roomsSection">
+      <div class="side-section" id="roomsSection">
         <div class="channel-cat">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>文字频道</span>
+            <span>群聊</span>
             <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
           </button>
-          <button type="button" onclick="openCreateRoomModal()" title="新建频道">＋</button>
+          <button type="button" onclick="openCreateRoomModal()" title="新建群聊">＋</button>
         </div>
         <div class="room-list" id="roomListMobile">
           <?php foreach ($rooms as $r):
@@ -626,7 +629,7 @@ input,textarea,select{font-family:inherit}
             $active = ($r['id'] === 'lobby');
             $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
           ?>
-          <div class="room-item <?php echo $active?'active':''; ?>"
+          <div class="room-item rich <?php echo $active?'active':''; ?>"
                data-room="<?php echo htmlspecialchars($r['id']); ?>"
                data-locked="<?php echo $locked?'1':'0'; ?>"
                data-name="<?php echo htmlspecialchars($r['name']); ?>"
@@ -634,10 +637,12 @@ input,textarea,select{font-family:inherit}
                data-owner-name="<?php echo htmlspecialchars($r['owner_name'] ?? ''); ?>"
                data-owner-id="<?php echo htmlspecialchars($r['owner_id'] ?? ''); ?>"
                onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
-            <div class="room-icon"><?php echo $icon; ?><?php if($locked): ?><span class="lock">🔒</span><?php endif; ?></div>
             <div class="room-body">
-              <div class="room-name"><?php echo htmlspecialchars($r['name']); ?></div>
-              <div class="room-sub"><?php echo $r['id']==='lobby'?'公开大厅 · 已加入':($locked?'加密房间 · 需密码':'PUBLIC · 已加入'); ?></div>
+              <div class="room-name-row">
+                <span class="room-hash"><?php echo $icon; ?></span>
+                <span class="room-name"><?php echo htmlspecialchars($r['name']); ?></span>
+              </div>
+              <div class="room-preview"><?php echo htmlspecialchars($r['desc'] ?? ($r['id']==='lobby' ? '公开大厅 · 所有用户都在这里' : '群聊')); ?></div>
             </div>
           </div>
           <?php endforeach; ?>
@@ -1164,16 +1169,16 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
-<!-- ============ 模态：新建房间 ============ -->
+<!-- ============ 模态：新建群聊 ============ -->
 <div class="modal-overlay" id="createRoomModal">
   <div class="modal-box">
-    <h3>➕ 新建房间</h3>
+    <h3>➕ 新建群聊</h3>
     <div class="form-group">
-      <label>房间名称</label>
+      <label>群聊名称</label>
       <input type="text" id="newRoomName" maxlength="20" placeholder="例如：技术交流">
     </div>
     <div class="form-group">
-      <label>房间描述（可选）</label>
+      <label>群聊描述（可选）</label>
       <textarea id="newRoomDesc" maxlength="80" placeholder="简单介绍一下这个房间..." style="min-height:60px;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text-primary);font-family:inherit;width:100%;box-sizing:border-box;outline:none"></textarea>
     </div>
     <div class="form-group">
@@ -1187,15 +1192,15 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
-<!-- ============ 模态：房间创建成功 · 邀请卡片 ============ -->
+<!-- ============ 模态：群聊创建成功 · 邀请卡片 ============ -->
 <div class="modal-overlay" id="roomInviteModal" onclick="if(event.target===this)enterCreatedRoom()">
   <div class="modal-box" style="max-width:400px">
-    <h3>🎉 房间创建成功</h3>
+    <h3>🎉 群聊创建成功</h3>
     <div style="text-align:center;margin:6px 0 10px">
       <img id="roomInvitePreview" alt="邀请卡片" style="width:100%;max-width:300px;border-radius:14px;border:1px solid var(--border);display:block;margin:0 auto;box-shadow:var(--shadow-lg)">
     </div>
     <div style="font-size:12px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px;text-align:center">
-      房间：<b id="roomInviteName" style="color:var(--text-primary)"></b> · ID：<code id="roomInviteId"></code>
+      群聊：<b id="roomInviteName" style="color:var(--text-primary)"></b> · ID：<code id="roomInviteId"></code>
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
       <button class="btn-sm" type="button" onclick="downloadRoomInvite()">⬇️ 保存邀请图片</button>
@@ -1210,16 +1215,16 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
-<!-- ============ 模态：加入房间 ============ -->
+<!-- ============ 模态：加入群聊 ============ -->
 <div class="modal-overlay" id="joinRoomModal">
   <div class="modal-box">
-    <h3>🚪 加入房间</h3>
+    <h3>🚪 加入群聊</h3>
     <div class="form-group">
-      <label>房间 ID</label>
-      <input type="text" id="joinRoomId" placeholder="请输入房间 ID" maxlength="40">
+      <label>群聊 ID</label>
+      <input type="text" id="joinRoomId" placeholder="请输入群聊 ID" maxlength="40">
     </div>
     <div class="form-group">
-      <label>房间密码（如有）</label>
+      <label>群聊密码（如有）</label>
       <input type="password" id="joinRoomPwd" placeholder="密码" maxlength="30">
     </div>
     <div class="btn-row">
@@ -1229,12 +1234,12 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
-<!-- ============ 模态：房间密码（已存在加锁房间） ============ -->
+<!-- ============ 模态：群聊密码（已存在加锁房间） ============ -->
 <div class="modal-overlay" id="roomPwdModal">
   <div class="modal-box">
     <h3>🔒 房间已加锁</h3>
     <p style="font-size:13px;color:var(--text-secondary);margin:0 0 14px">该房间需要密码才能加入，请输入访问密码。</p>
-    <input type="password" id="roomPwdInput" placeholder="房间密码" maxlength="30" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box">
+    <input type="password" id="roomPwdInput" placeholder="群聊密码" maxlength="30" style="width:100%;padding:10px 13px;border:1px solid var(--border);border-radius:10px;background:var(--bg);color:var(--text-primary);font-size:14px;outline:none;box-sizing:border-box">
     <div id="roomPwdErr" style="color:var(--danger);font-size:12px;margin-top:6px;display:none"></div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('roomPwdModal')">取消</button>
@@ -1604,10 +1609,11 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220s"></script>
-<script src="assets/js/social.js?v=20261220t"></script>
-<script src="assets/js/discord.js?v=20261220f"></script>
-<script src="assets/js/sidebar.js?v=20261220r"></script>
+<script src="assets/js/chat.js?v=20261220u"></script>
+<script src="assets/js/social.js?v=20261220u"></script>
+<script src="assets/js/server-workspace.js?v=20261220u"></script>
+<script src="assets/js/discord.js?v=20261220u"></script>
+<script src="assets/js/sidebar.js?v=20261220u"></script>
 <script src="assets/js/season.js?v=20261220t"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>

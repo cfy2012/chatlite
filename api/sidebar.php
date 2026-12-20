@@ -84,6 +84,7 @@ foreach ($rooms as $r) {
         'locked' => !empty($r['password']),
         'owner_id' => $r['owner_id'] ?? '',
         'owner_name' => $r['owner_name'] ?? '',
+        'server_id' => $r['server_id'] ?? '',
         'created_at' => $r['created_at'] ?? '',
         'last' => sidebar_last_payload($lastByRoom[$id] ?? null),
         'unread' => (int)($unreadByRoom[$id] ?? 0),
