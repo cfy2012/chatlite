@@ -16,7 +16,7 @@
   function sbHasUnread(r, muted) { return parseInt(r.unread || 0, 10) > 0 && !muted; }
   function sbTs(o) { return parseInt((o && o.last && o.last.timestamp) || 0, 10); }
 
-  try { sbCats = JSON.parse(localStorage.getItem('cl_side_cats_v2') || '{}'); } catch (e) { sbCats = {}; }
+  try { sbCats = JSON.parse(localStorage.getItem('cl_side_cats_v3') || '{}'); } catch (e) { sbCats = {}; }
 
   function sbEsc(s) {
     return String(s == null ? '' : s)
@@ -315,7 +315,7 @@
   }
   function toggleSideCat(cat) {
     sbCats[cat] = !sbCats[cat];
-    try { localStorage.setItem('cl_side_cats_v2', JSON.stringify(sbCats)); } catch (e) {}
+    try { localStorage.setItem('cl_side_cats_v3', JSON.stringify(sbCats)); } catch (e) {}
     sbApplyCats();
   }
   function toggleSideAppsMore() {
