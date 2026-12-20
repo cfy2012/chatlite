@@ -1090,6 +1090,7 @@ function switchRoom(roomId) {
 }
 function doEnterRoom(roomId, el) {
   currentRoom = roomId;
+  try { if (typeof cancelReply === 'function') cancelReply(); } catch (e) {}
   // 切换房间时立即按该房间的背景/模糊重载
   loadRoomBg(roomId);
   document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
@@ -1558,6 +1559,7 @@ function appendMessages(msgs, fromCache) {
     row.className = 'msg-row' + (isSelf ? ' self' : '');
     row.id = 'm_' + m.id;
     row.dataset.reactions = JSON.stringify(m.reactions || {});
+    row._msg = m;
 
     // 撤回显示
     if (m.recalled) {
@@ -1599,8 +1601,23 @@ function appendMessages(msgs, fromCache) {
       recallBtn = `<span class="msg-recall" data-id="${m.id}" onclick="recallMessage('${m.id}')">撤回</span>`;
     }
 
-    row.innerHTML = avatarHtml +
+    // Discord 风格：引用回复的原文预览
+    let replyRef = '';
+    if (m.reply_to && m.reply_to.id) {
+      const rt = m.reply_to;
+      const shortTxt = rt.content || (rt.type === 'image' ? '[图片]' : rt.type === 'voice' ? '[语音]' : rt.type === 'location' ? '[位置]' : '[消息]');
+      replyRef = `<div class="msg-reply-ref" onclick="jumpToMessage('${escapeHtml(rt.id)}')"><span class="mrr-line"></span><span class="mrr-arrow">↩</span><span class="mrr-text"><b>${escapeHtml(rt.name || '匿名')}</b>：${escapeHtml(shortTxt)}</span></div>`;
+    }
+    // Discord 风格：悬停快捷操作条
+    const hoverActions = `<div class="msg-hover-actions" onclick="event.stopPropagation()">
+      <button type="button" title="引用回复" onclick="replyToMessage('${escapeHtml(m.id)}')">↩</button>
+      <button type="button" title="添加表情回应" onclick="openReactionPicker('${escapeHtml(m.id)}', this, event)">😀</button>
+      <button type="button" title="更多操作" onclick="openMsgMore(event,'${escapeHtml(m.id)}')">⋯</button>
+    </div>`;
+
+    row.innerHTML = hoverActions + avatarHtml +
       `<div class="msg-body">
+        ${replyRef}
         <div class="msg-meta">
           <span class="msg-name">${escapeHtml(m.name||'匿名')}</span>
           ${badge}
@@ -1779,6 +1796,43 @@ function closeMessageMenu() {
   document.removeEventListener('click', _msgMenuOutside, true);
 }
 
+// ====== Discord 风格：引用回复 / 快捷操作 ======
+function replyToMessage(id) {
+  const row = document.getElementById('m_' + id);
+  if (!row || !row._msg) return;
+  const m = row._msg;
+  window._replyTarget = m;
+  const bar = document.getElementById('replyBar');
+  if (!bar) return;
+  $('replyBarName').textContent = m.name || '匿名';
+  const preview = m.content || (m.type === 'image' ? '[图片]' : m.type === 'voice' ? '[语音]' : m.type === 'location' ? '[位置]' : '[消息]');
+  $('replyBarText').textContent = String(preview).replace(/\s+/g, ' ').slice(0, 100);
+  bar.hidden = false;
+  closeMessageMenu();
+  msgInput.focus();
+}
+function cancelReply() {
+  window._replyTarget = null;
+  const bar = document.getElementById('replyBar');
+  if (bar) bar.hidden = true;
+}
+function openMsgMore(ev, id) {
+  const row = document.getElementById('m_' + id);
+  if (!row || !row._msg) return;
+  ev && ev.stopPropagation && ev.stopPropagation();
+  const r = ev && ev.currentTarget ? ev.currentTarget.getBoundingClientRect() : { left: (ev && ev.clientX) || 100, bottom: (ev && ev.clientY) || 100 };
+  showMessageMenu({ clientX: r.left, clientY: r.bottom + 4 }, row._msg);
+}
+function jumpToMessage(id) {
+  const el = document.getElementById('m_' + id);
+  if (!el) { toast('原消息不在当前聊天记录中'); return; }
+  el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  el.classList.remove('flash');
+  void el.offsetWidth;
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 1400);
+}
+
 let _msgMenuOutside = (e) => {
   const old = document.getElementById('msgMenu');
   if (!old) return;
@@ -1796,6 +1850,7 @@ function showMessageMenu(ev, m) {
   const x = (ev && ev.clientX) || 100;
   const y = (ev && ev.clientY) || 200;
   const items = [];
+  if (m.type !== 'system')               items.push({ key: 'reply',    icon: '↩',  label: '引用回复' });
   if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
   if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
   items.push({ key: 'forward',  icon: '↗',  label: '转发到…' });
@@ -1806,10 +1861,9 @@ function showMessageMenu(ev, m) {
 
   const menu = document.createElement('div');
   menu.id = 'msgMenu';
-  menu.style.cssText = 'position:fixed;z-index:9999;background:var(--glass-bg);backdrop-filter:blur(20px) saturate(180%);' +
-    '-webkit-backdrop-filter:blur(20px) saturate(180%);border:1px solid rgba(255,255,255,.3);border-radius:14px;' +
-    'box-shadow:0 14px 40px rgba(20,30,60,.28);padding:6px;min-width:160px;max-width:240px;font-size:13.5px;' +
-    'color:var(--text-primary);animation:popIn .15s ease;';
+  menu.style.cssText = 'position:fixed;z-index:9999;background:#111214;border:1px solid rgba(255,255,255,.08);' +
+    'border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.55);padding:6px;min-width:168px;max-width:240px;font-size:13.5px;' +
+    'color:#dbdee1;animation:popIn .15s ease;';
   menu.innerHTML = items.map(it =>
     `<div data-key="${it.key}" style="padding:9px 14px;border-radius:9px;cursor:pointer;display:flex;align-items:center;gap:8px;${it.danger?'color:var(--danger);':''}">${it.icon} <span>${it.label}</span></div>`
   ).join('') || '<div style="padding:14px;color:var(--text-secondary);text-align:center">无可用操作</div>';
@@ -1831,7 +1885,8 @@ function showMessageMenu(ev, m) {
     if (!item) return;
     const k = item.getAttribute('data-key');
     closeMessageMenu();
-    if (k === 'copy')     copyMessage(m);
+    if (k === 'reply')    replyToMessage(m.id);
+    else if (k === 'copy')     copyMessage(m);
     else if (k === 'fav') favoriteMessage(m);
     else if (k === 'forward') forwardMessage(m);
     else if (k === 'download') downloadAttachment(m);
@@ -2245,14 +2300,16 @@ function sendMessage() {
   const msg = msgInput.value.trim();
   if (!msg) return;
   if (msg.length > 2000) { toast('消息过长（2000 字以内）'); return; }
+  const replyId = window._replyTarget ? window._replyTarget.id : '';
   sendBtn.disabled = true;
   fetch(API + '?action=send', {
     method: 'POST', headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({ msg, room: currentRoom })
+    body: JSON.stringify(replyId ? { msg, room: currentRoom, reply_to: replyId } : { msg, room: currentRoom })
   }).then(r => r.json()).then(data => {
     if (data.error) { toast(data.error); return; }
     msgInput.value = '';
     msgInput.style.height = 'auto';
+    cancelReply();
     sendTyping(false); // 清除正在输入状态
     clearTimeout(_typingTimer);
     fetchMessages();

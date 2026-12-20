@@ -142,6 +142,24 @@ function handle_send() {
     $messages = read_json('messages.json');
     $user = $_SESSION['user'];
 
+    // 引用回复：校验原消息并保存精简快照（原消息被删后仍可显示）
+    $replyTo = null;
+    $replyId = trim((string)($input['reply_to'] ?? ''));
+    if ($replyId !== '') {
+        foreach ($messages as $old) {
+            if (($old['id'] ?? '') === $replyId && ($old['room'] ?? '') === $room && empty($old['recalled'])) {
+                $replyTo = [
+                    'id' => $old['id'],
+                    'user_id' => $old['user_id'] ?? '',
+                    'name' => $old['name'] ?? '匿名',
+                    'type' => $old['type'] ?? 'text',
+                    'content' => mb_substr((string)($old['content'] ?? ''), 0, 120)
+                ];
+                break;
+            }
+        }
+    }
+
     $new_msg = [
         'id' => 'm_' . uniqid(),
         'user_id' => $user['id'],
@@ -155,6 +173,7 @@ function handle_send() {
         'time' => date('Y-m-d H:i:s'),
         'timestamp' => time()
     ];
+    if ($replyTo) $new_msg['reply_to'] = $replyTo;
 
     $messages[] = $new_msg;
 

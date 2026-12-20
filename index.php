@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220h">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220i">
 </head>
 <body class="page-gradient">
 
@@ -762,6 +762,11 @@ input,textarea,select{font-family:inherit}
 
     <div class="input-area" style="position:relative">
       <div class="composer" id="composerBox">
+        <div class="reply-bar" id="replyBar" hidden>
+          <span class="reply-bar-arrow">↩</span>
+          <div class="reply-bar-body"><span class="reply-bar-label">回复 <b id="replyBarName"></b></span><span class="reply-bar-text" id="replyBarText"></span></div>
+          <button type="button" class="reply-bar-cancel" onclick="cancelReply()" title="取消回复">✕</button>
+        </div>
         <textarea id="msgInput" rows="1" placeholder="给本频道发消息... (Enter 发送, Shift+Enter 换行)"></textarea>
         <div class="composer-bar">
           <div class="input-toolbar">
@@ -1393,7 +1398,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220l"></script>
+<script src="assets/js/chat.js?v=20261220m"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220d"></script>

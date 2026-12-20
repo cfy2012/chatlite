@@ -689,3 +689,54 @@ body.view-open .drawer{display:none !important}
 .notice-act{font-size:11.5px;font-weight:700;color:var(--accent);margin-top:2px}
 .export-btn.export-full{background:linear-gradient(135deg,#5865f2,#7b4ff2);color:#fff;font-weight:700}
 .export-btn{display:block;width:100%;margin:8px 0;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:inherit;cursor:pointer;font-size:14px;text-align:left}
+
+/* ---------- Discord 风格：悬停操作条 / 引用回复 / NEW 感 ---------- */
+.msg-row{position:relative}
+.msg-hover-actions{
+  position:absolute;right:10px;top:-14px;z-index:5;display:flex;align-items:center;gap:1px;
+  background:#313338;border:1px solid rgba(255,255,255,.07);border-radius:8px;
+  padding:2px;box-shadow:0 4px 14px rgba(0,0,0,.4);
+  opacity:0;visibility:hidden;transform:translateY(2px);
+  transition:opacity .12s ease,visibility .12s ease,transform .12s ease;
+}
+.msg-row:hover .msg-hover-actions,.msg-row:focus-within .msg-hover-actions{opacity:1;visibility:visible;transform:translateY(0)}
+.msg-hover-actions button{
+  width:30px;height:28px;border-radius:6px;border:none;background:transparent;
+  color:#b5bac1;font-size:15px;line-height:1;display:flex;align-items:center;justify-content:center;cursor:pointer;
+}
+.msg-hover-actions button:hover{background:#404249;color:#fff}
+.msg-hover-actions button[title="添加表情回应"]{font-size:14px}
+.msg-reply-ref{
+  display:flex;align-items:center;gap:6px;margin:1px 0 3px;max-width:100%;
+  font-size:12.5px;color:#b5bac1;cursor:pointer;line-height:1.4;
+}
+.msg-reply-ref:hover .mrr-text{color:#dbdee1}
+.mrr-line{width:3px;height:14px;border-radius:2px;background:#4e5058;flex-shrink:0}
+.mrr-arrow{font-size:12px;color:#949ba4;flex-shrink:0}
+.mrr-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.mrr-text b{color:#c9cdfb;font-weight:600}
+.reply-bar{
+  display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:5px 8px;
+  background:#2b2d31;border-radius:6px;border-left:3px solid var(--accent);
+}
+.reply-bar[hidden]{display:none}
+.reply-bar-arrow{color:#949ba4;font-size:13px;flex-shrink:0}
+.reply-bar-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.reply-bar-label{font-size:11.5px;color:#b5bac1}
+.reply-bar-label b{color:#c9cdfb}
+.reply-bar-text{font-size:12.5px;color:#dbdee1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reply-bar-cancel{
+  width:24px;height:24px;border-radius:6px;border:none;background:transparent;color:#b5bac1;
+  cursor:pointer;font-size:13px;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.reply-bar-cancel:hover{background:#404249;color:#fff}
+.msg-row.flash{animation:replyFlash 1.3s ease}
+@keyframes replyFlash{
+  0%,100%{background:transparent}
+  15%,60%{background:rgba(88,101,242,.22)}
+}
+#msgMenu [data-key]{border-radius:6px;padding:7px 10px !important}
+#msgMenu [data-key]:hover{background:var(--accent);color:#fff !important}
+@media (hover:none){
+  .msg-hover-actions{display:none}
+}
