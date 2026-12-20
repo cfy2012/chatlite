@@ -11,15 +11,15 @@ $user = $_SESSION['user'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理面板 - 轻量聊天室</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261220h">
+<link rel="stylesheet" href="assets/css/style.css?v=20261220i">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220h">
-<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220h">
-<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220h">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220i">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220i">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220i">
 <style>
 .admin-layout{max-width:1200px;margin:0 auto;padding:24px}
 .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
@@ -207,7 +207,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 关于系统 -->
   <div class="tab-content" id="tab-about">
     <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
-      <img src="assets/icons/bird-logo.png?v=20261220h" alt="ChatLite Logo"
+      <img src="assets/icons/bird-logo.png?v=20261220i" alt="ChatLite Logo"
            onerror="this.onerror=null;this.src='assets/logo.jpg';"
            style="width:140px;height:140px;border-radius:32px;object-fit:cover;
                   box-shadow:0 14px 40px rgba(20,30,60,.18);
@@ -217,7 +217,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220h
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220i
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -277,7 +277,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <div class="tool-item">
           <div class="tool-title">⭐ 我的收藏</div>
           <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
-          <a class="btn-sm primary" href="favorites.html?v=20261220h" target="_blank">打开收藏页</a>
+          <a class="btn-sm primary" href="favorites.html?v=20261220i" target="_blank">打开收藏页</a>
         </div>
         <div class="tool-item">
           <div class="tool-title">📖 朋友圈</div>
@@ -295,6 +295,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.12.20 build i</b> · QQ 群文件列表弹窗（房间内全部文件集中查看与下载）、关键词提醒（命中自定义关键词时免打扰也会弹通知）、撤回/右键“重新编辑”一键放回输入框</li>
         <li><b>v2026.12.20 build h</b> · 群待办（消息挂待办标记+成员完成名单与进度）、设备锁（4~6 位 PIN 应用锁，刷新/重开需解锁）、截屏提醒（PrintScreen / Ctrl+Shift+S 自动在群内发出截屏提示）</li>
         <li><b>v2026.12.20 build g</b> · QQ/微信文件传输（附件上传 20MB、文件卡片点击下载、敏感类型拦截与 24h 自动清理）、微信群接龙（多人报名+修改自己的条目）、每日群签到（连续/累计天数+今日排行+群内系统播报）</li>
         <li><b>v2026.12.20 build f</b> · QQ/微信群投票（单选/多选+实时结果条）、消息编辑（24 小时内、显示“已编辑”）、微信式置顶聊天与消息免打扰（侧栏排序/🔕 静默）、WhatsApp 语音条波形+倍速（1×/1.5×/2×）</li>
@@ -337,7 +338,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220h"></script>
-<script src="assets/js/pwa.js?v=20261220h"></script>
+<script src="assets/js/admin.js?v=20261220i"></script>
+<script src="assets/js/pwa.js?v=20261220i"></script>
 </body>
 </html>

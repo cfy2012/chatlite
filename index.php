@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220m">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220n">
 </head>
 <body class="page-gradient">
 
@@ -984,6 +984,13 @@ input,textarea,select{font-family:inherit}
           </div>
           <div class="toggle" id="toggle-applock"></div>
         </div>
+        <div class="toggle-row" onclick="openKeywordModal()">
+          <div>
+            <div class="label-main">🔑 关键词提醒</div>
+            <div class="label-sub" id="keywordSub">命中关键词时即使免打扰也会提醒</div>
+          </div>
+          <div class="toggle" id="toggle-keyword"></div>
+        </div>
 
         <div class="section-title">安全等级</div>
         <div class="seg" id="safetySeg">
@@ -1243,6 +1250,7 @@ input,textarea,select{font-family:inherit}
       <button type="button" class="room-pref-btn" id="prefPinBtn" onclick="toggleRoomPin()">📌 置顶聊天</button>
       <button type="button" class="room-pref-btn" id="prefMuteBtn" onclick="toggleMute()">🔕 消息免打扰</button>
       <button type="button" class="room-pref-btn" id="prefCheckinBtn" onclick="openCheckinModal()">📅 群签到</button>
+      <button type="button" class="room-pref-btn" id="prefFilesBtn" onclick="openRoomFiles()">📁 群文件</button>
     </div>
     <div class="section-title" style="margin-top:14px">群公告</div>
     <div id="detailNotice" style="padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px">还没有群公告</div>
@@ -1387,6 +1395,33 @@ input,textarea,select{font-family:inherit}
       <button class="btn-cancel" onclick="closeModal('appLockModal')">取消</button>
       <button class="btn-cancel" id="appLockRemoveBtn" style="display:none;color:#f23f43;border-color:rgba(242,63,67,.4)" onclick="removeAppLock()">关闭应用锁</button>
       <button class="btn-confirm" onclick="saveAppLockPin()">保存 PIN</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：群文件（QQ 群文件） ============ -->
+<div class="modal-overlay" id="roomFilesModal">
+  <div class="modal-box" style="max-width:460px">
+    <h3>📁 群文件 <span id="roomFilesCount" class="pin-count">0</span></h3>
+    <div class="room-files-list" id="roomFilesList"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('roomFilesModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：关键词提醒 ============ -->
+<div class="modal-overlay" id="keywordModal">
+  <div class="modal-box" style="max-width:400px">
+    <h3>🔑 关键词提醒</h3>
+    <div class="rp-note">多个关键词用逗号或空格分隔，例如：开会, 作业, 接龙。新消息命中后即使房间开了免打扰也会提醒你（仅本机生效）。</div>
+    <div class="rp-form">
+      <label>提醒关键词</label>
+      <input id="keywordInput" type="text" maxlength="200" placeholder="例如：开会, 作业, 接龙">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('keywordModal')">取消</button>
+      <button class="btn-confirm" onclick="saveKeywords()">保存</button>
     </div>
   </div>
 </div>
@@ -1552,7 +1587,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220q"></script>
+<script src="assets/js/chat.js?v=20261220r"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220e"></script>

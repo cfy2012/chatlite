@@ -1378,6 +1378,7 @@ async function fetchMessages() {
       // 若正看着本房间则不弹桌面，避免打扰，仍写通知中心）
       try {
         const newOnes = data.messages.filter(m => m.user_id !== USER.id);
+        if (newOnes.length) { try { checkKeywordAlert(newOnes); } catch (e) {} }
         if (newOnes.length && !isRoomMuted(currentRoom)) {
           const m = newOnes[newOnes.length - 1];
           const hidden = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
@@ -1581,6 +1582,14 @@ function appendMessages(msgs, fromCache) {
       sys.className = 'system-msg recalled';
       sys.id = 'm_' + m.id;
       sys.textContent = (m.recalled_by ? escapeHtml(m.recalled_by) + ' ' : '') + '撤回了一条消息';
+      const cached = window._reeditCache && window._reeditCache[m.id];
+      if (m.user_id === USER.id && cached) {
+        const rb = document.createElement('button');
+        rb.type = 'button'; rb.className = 'sys-reedit-btn'; rb.textContent = '重新编辑';
+        rb.onclick = (ev) => { ev.stopPropagation(); reeditToInput(cached); };
+        sys.appendChild(document.createTextNode(' '));
+        sys.appendChild(rb);
+      }
       messagesEl.appendChild(sys);
       return;
     }
@@ -1765,7 +1774,12 @@ function isMentionedMe(m) {
 
 // ====== 撤回 ======
 function recallMessage(id) {
-  if (!confirm('确定撤回这条消息吗？')) return;
+  const row = document.getElementById('m_' + id);
+  const oldMsg = row && row._msg;
+  if (oldMsg && oldMsg.user_id === USER.id && oldMsg.type === 'text' && oldMsg.content) {
+    window._reeditCache = window._reeditCache || {};
+    window._reeditCache[id] = oldMsg.content;
+  }
   fetch(API + '?action=recall', {
     method: 'POST', headers: {'Content-Type':'application/json'},
     body: JSON.stringify({ id })
@@ -2074,6 +2088,7 @@ function showMessageMenu(ev, m) {
   if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'pin', icon: '📌', label: m.pinned ? '取消置顶' : '置顶消息' });
   if (m.type !== 'system' && m.type !== 'poke' && m.user_id !== USER.id) items.push({ key: 'poke', icon: '👋', label: '拍一拍 TA' });
   if (isSelf && m.type === 'text' && !(Math.floor(Date.now() / 1000) - (m.timestamp || 0) > 86400)) items.push({ key: 'edit', icon: '✏️', label: '编辑消息' });
+  if (isSelf && m.type === 'text') items.push({ key: 'reedit', icon: '📝', label: '重新编辑' });
   if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'todo', icon: '✅', label: m.todo ? '取消群待办' : '设为群待办' });
   if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
   if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
@@ -2113,6 +2128,7 @@ function showMessageMenu(ev, m) {
     else if (k === 'pin') toggleMessagePin(m);
     else if (k === 'poke') pokeFromMessage(m);
     else if (k === 'edit') openEditMessage(m);
+    else if (k === 'reedit') { closeMessageMenu(); reeditToInput(m.content || ''); }
     else if (k === 'todo') toggleTodo(m);
     else if (k === 'copy')     copyMessage(m);
     else if (k === 'fav') favoriteMessage(m);
@@ -4149,4 +4165,94 @@ document.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => { try { notifyScreenshot(); } catch (err) {} }, 500);
     }
   });
+});
+
+// ====== build i: 群文件 / 关键词提醒 / 重新编辑 ======
+function reeditToInput(text) {
+  const inp = document.getElementById('msgInput');
+  if (!inp || !text) return;
+  inp.value = text;
+  inp.focus();
+  try { inp.dispatchEvent(new Event('input', { bubbles: true })); } catch (e) {}
+  toast('📝 已放回输入框，可修改后重新发送');
+}
+
+function getKeywords() {
+  try {
+    const a = JSON.parse(localStorage.getItem('cl_keywords') || '[]');
+    return Array.isArray(a) ? a.filter(Boolean) : [];
+  } catch (e) { return []; }
+}
+function updateKeywordUI() {
+  const kws = getKeywords();
+  const tg = document.getElementById('toggle-keyword');
+  if (tg) tg.classList.toggle('on', kws.length > 0);
+  const sub = document.getElementById('keywordSub');
+  if (sub) sub.textContent = kws.length ? ('已开启 · 当前关键词：' + kws.join('、')) : '命中关键词时即使免打扰也会提醒';
+}
+function openKeywordModal() {
+  const inp = document.getElementById('keywordInput');
+  if (inp) inp.value = getKeywords().join(', ');
+  openModal('keywordModal');
+  setTimeout(() => { try { if (inp) inp.focus(); } catch (e) {} }, 80);
+}
+function saveKeywords() {
+  const raw = (document.getElementById('keywordInput').value || '');
+  const list = raw.split(/[,，\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 30);
+  try { localStorage.setItem('cl_keywords', JSON.stringify(list)); } catch (e) {}
+  updateKeywordUI();
+  closeModal('keywordModal');
+  toast(list.length ? ('🔑 已保存 ' + list.length + ' 个关键词') : '已关闭关键词提醒');
+}
+function checkKeywordAlert(newOnes) {
+  const kws = getKeywords();
+  if (!kws.length) return;
+  let hitMsg = null, hitKw = '';
+  for (const m of newOnes) {
+    if (!m || m.type === 'system' || m.type === 'poke') continue;
+    const txt = String(m.content || '').toLowerCase();
+    if (!txt) continue;
+    for (const kw of kws) {
+      if (txt.indexOf(String(kw).toLowerCase()) !== -1) { hitMsg = m; hitKw = kw; break; }
+    }
+    if (hitMsg) break;
+  }
+  if (!hitMsg) return;
+  const preview = String(hitMsg.content || '').slice(0, 60);
+  showSystemNotify('🔑 关键词提醒：' + hitKw, (hitMsg.name || '') + '：' + preview);
+  toast('🔑 命中关键词「' + hitKw + '」：' + preview.slice(0, 30));
+  try { addNotice('🔑 关键词提醒 · ' + hitKw, (hitMsg.name || '') + '：' + preview, 'keyword'); } catch (e) {}
+}
+
+async function openRoomFiles() {
+  try { closeModal('roomDetailModal'); } catch (e) {}
+  const list = document.getElementById('roomFilesList');
+  const cnt = document.getElementById('roomFilesCount');
+  if (list) list.innerHTML = '<div class="room-files-empty">加载中…</div>';
+  if (cnt) cnt.textContent = '…';
+  openModal('roomFilesModal');
+  try {
+    const res = await fetch(API + '?action=files&room=' + encodeURIComponent(currentRoom), { cache: 'no-store' });
+    const d = await res.json();
+    if (d.error) { if (list) list.innerHTML = '<div class="room-files-empty">' + escapeHtml(d.error) + '</div>'; return; }
+    const files = d.files || [];
+    if (cnt) cnt.textContent = files.length;
+    if (!files.length) { if (list) list.innerHTML = '<div class="room-files-empty">这个房间还没有文件<br><span>在输入框点 📎 附件按钮即可上传文件</span></div>'; return; }
+    if (list) list.innerHTML = files.map(f => {
+      const name = f.name || '文件';
+      return `<div class="room-file-item">
+        <div class="file-ico">${fileIconByName(name)}</div>
+        <div class="file-info">
+          <div class="file-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
+          <div class="file-sub">${formatFileSize(f.size) || '文件'} · ${escapeHtml(f.user_name || '成员')} · ${escapeHtml((f.time || '').slice(5, 16))}</div>
+        </div>
+        <a class="file-dl" href="${escapeHtml(f.url)}" target="_blank" rel="noopener" download="${escapeHtml(name)}" title="下载文件">⬇</a>
+      </div>`;
+    }).join('');
+  } catch (e) {
+    if (list) list.innerHTML = '<div class="room-files-empty">加载群文件失败</div>';
+  }
+}
+document.addEventListener('DOMContentLoaded', () => {
+  try { updateKeywordUI(); } catch (e) {}
 });

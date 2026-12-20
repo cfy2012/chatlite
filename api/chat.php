@@ -42,6 +42,7 @@ switch ($action) {
     case 'todo_set':   handle_todo_set(); break;     // 设为 / 取消群待办
     case 'todo_done':  handle_todo_done(); break;    // 完成 / 取消完成群待办
     case 'screenshot': handle_screenshot(); break;   // 截屏提醒
+    case 'files':      handle_room_files(); break;   // 群文件列表
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -737,6 +738,31 @@ function handle_screenshot() {
     $messages[] = $sys;
     write_json('messages.json', $messages);
     echo json_encode(['success' => true, 'id' => $sys['id']]);
+}
+
+// 群文件列表（QQ 群文件）：列出当前房间所有文件消息
+function handle_room_files() {
+    require_login();
+    $room = trim((string)($_GET['room'] ?? 'lobby'));
+    if ($room === '') $room = 'lobby';
+    $messages = read_json('messages.json');
+    $out = [];
+    foreach ($messages as $m) {
+        if (($m['room'] ?? '') !== $room) continue;
+        if (($m['type'] ?? '') !== 'file' || !empty($m['recalled'])) continue;
+        $out[] = [
+            'id' => $m['id'] ?? '',
+            'name' => $m['file_name'] ?? basename($m['content'] ?? '文件'),
+            'size' => intval($m['file_size'] ?? 0),
+            'url' => $m['content'] ?? '',
+            'user_name' => $m['name'] ?? '',
+            'user_id' => $m['user_id'] ?? '',
+            'timestamp' => intval($m['timestamp'] ?? 0),
+            'time' => $m['time'] ?? ''
+        ];
+    }
+    usort($out, fn($a, $b) => $b['timestamp'] - $a['timestamp']);
+    echo json_encode(['files' => $out]);
 }
 
 function handle_history() {

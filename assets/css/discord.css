@@ -902,3 +902,11 @@ body.view-open .drawer{display:none !important}
 .applock-box input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#111214;color:#f2f3f5;font-size:18px;text-align:center;letter-spacing:8px;outline:none;margin-bottom:8px}
 .applock-box input:focus{border-color:#5865f2;box-shadow:0 0 0 3px rgba(88,101,242,.22)}
 .applock-err{min-height:16px;font-size:11.5px;color:#f23f43;margin-bottom:8px}
+
+/* ===== build i: 群文件 / 关键词提醒 / 重新编辑 ===== */
+.room-files-list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;margin:12px 0}
+.room-file-item{display:flex;align-items:center;gap:10px;background:#1e1f22;border:1px solid rgba(255,255,255,.07);border-radius:10px;padding:9px 10px}
+.room-files-empty{text-align:center;color:#949ba4;font-size:13px;padding:26px 8px;line-height:1.8}
+.room-files-empty span{font-size:11.5px;color:#6d6f78}
+.sys-reedit-btn{margin-left:6px;padding:1px 8px;border-radius:999px;border:1px solid rgba(88,101,242,.55);background:rgba(88,101,242,.16);color:#c9cdfb;font-size:11px;cursor:pointer}
+.sys-reedit-btn:hover{background:rgba(88,101,242,.32);color:#fff}
