@@ -1480,21 +1480,7 @@ async function fetchMessages() {
             m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 60),
             'message'
           );
-          // 左栏灵动新消息弹卡（仅实时来信，进入房间加载旧消息时不弹）
-          if (!wasInitialFetch && typeof window.sbPopMessage === 'function') {
-            try {
-              const avImg = document.querySelector('#headerIcon img');
-              window.sbPopMessage({
-                kind: currentRoom.indexOf('dm_') === 0 ? 'friend' : 'room',
-                roomId: currentRoom,
-                title: roomLabel,
-                sender: m.name || '有人',
-                preview: m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 80),
-                avatar: avImg ? avImg.getAttribute('src') : '',
-                type: m.type || 'text'
-              });
-            } catch (e) {}
-          }
+          // 最左图标栏新消息头像由侧栏轮询统一处理（Discord 式插入 + 数字角标）
           // 若当前有焦点且就在本房间，用轻量 toast 提示
           if (!hidden && window.notifyEnabled) {
             toast('💬 ' + (m.name || '') + '：' + (m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 30)));
@@ -1677,8 +1663,16 @@ function appendMessages(msgs, fromCache) {
       messagesEl.appendChild(dv);
     }
     const isSelf = m.user_id === USER.id;
+    // Discord 式连续消息分组：同一发送者 7 分钟内连续发的消息自动续在下面
+    let grouped = false;
+    const prevEl = messagesEl.lastElementChild;
+    const prevMsg = prevEl && prevEl._msg;
+    if (prevMsg && prevEl.classList && prevEl.classList.contains('msg-row') && !prevEl.classList.contains('system-msg')) {
+      const gapSec = (m.timestamp || 0) - (prevMsg.timestamp || 0);
+      if (prevMsg.user_id === m.user_id && gapSec >= 0 && gapSec <= 420 && !m.reply_to && !prevMsg.recalled) grouped = true;
+    }
     const row = document.createElement('div');
-    row.className = 'msg-row' + (isSelf ? ' self' : '');
+    row.className = 'msg-row' + (isSelf ? ' self' : '') + (grouped ? ' grouped' : '');
     row.id = 'm_' + m.id;
     row.dataset.reactions = JSON.stringify(m.reactions || {});
     row._msg = m;

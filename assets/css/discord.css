@@ -2349,3 +2349,67 @@ body.view-open .main .chat-header{display:none!important}
 @media (prefers-reduced-motion:reduce){
   .sb-pop-card,.sb-pop-card::after,.sb-pop-glow,.sb-pop-tail,.sb-pop-ring,.sb-pop-av-fallback,.sb-pop-av-img,.sb-pop-spark,.sb-pop-tag,.sb-pop-progress i{animation-duration:.01ms!important;animation-iteration-count:1!important}
 }
+
+/* ============================================================
+   Discord 式图标栏新消息头像（插入 + 顺移 + 数字角标）
+   ============================================================ */
+.rail-inbox{display:flex;flex-direction:column;align-items:center;width:100%;flex-shrink:0}
+.rail-inbox:empty{display:none}
+.rail-msg-wrap{
+  width:100%;height:0;overflow:visible;display:flex;justify-content:center;
+  opacity:0;transform:translateY(-10px) scale(.66);transform-origin:center top;
+  transition:height .38s cubic-bezier(.2,1.18,.34,1),opacity .24s ease,transform .38s cubic-bezier(.18,1.42,.32,1);
+  pointer-events:none;
+}
+.rail-msg-wrap.show{height:56px;opacity:1;transform:none;pointer-events:auto}
+.rail-msg-btn{
+  width:48px;height:48px;min-height:48px;padding:0;overflow:visible;
+  background:transparent;border-radius:16px;
+  transition:border-radius .2s cubic-bezier(.215,.61,.355,1),transform .2s cubic-bezier(.215,.61,.355,1),filter .18s;
+}
+.rail-msg-btn:hover{transform:translateY(-1px);border-radius:14px}
+.rail-msg-btn:active{transform:scale(.93)}
+.rail-msg-av{
+  position:absolute;inset:0;border-radius:inherit;overflow:hidden;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#667eea,#764ba2);
+  box-shadow:0 4px 12px rgba(0,0,0,.28);
+  transition:border-radius .2s cubic-bezier(.215,.61,.355,1),box-shadow .2s;
+}
+.rail-msg-btn:hover .rail-msg-av{border-radius:14px;box-shadow:0 6px 16px rgba(0,0,0,.36)}
+.rail-msg-av img{width:100%;height:100%;object-fit:cover;display:block}
+.rail-msg-initial{font-size:18px;font-weight:850;color:#fff;line-height:1;text-shadow:0 1px 3px rgba(0,0,0,.35)}
+.rail-msg-badge{
+  position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 5px;
+  border-radius:999px;background:#f24545;color:#fff;
+  font-size:11px;font-weight:850;line-height:1;letter-spacing:-.2px;
+  display:flex;align-items:center;justify-content:center;
+  border:2px solid var(--rail-bg);
+  box-shadow:0 3px 10px rgba(242,69,69,.55);
+  z-index:4;transform-origin:center;
+}
+.rail-msg-badge.bump{animation:railBadgePop .52s cubic-bezier(.18,1.55,.32,1)}
+@keyframes railBadgePop{
+  0%{transform:scale(.35)}
+  58%{transform:scale(1.42)}
+  100%{transform:scale(1)}
+}
+.rail-msg-btn.rail-msg-pulse .rail-msg-av{animation:railAvPulse 1.3s ease-out}
+@keyframes railAvPulse{
+  0%{box-shadow:0 0 0 0 rgba(242,69,69,.55),0 4px 12px rgba(0,0,0,.28)}
+  100%{box-shadow:0 0 0 10px rgba(242,69,69,0),0 4px 12px rgba(0,0,0,.28)}
+}
+@media (max-height:780px){
+  .rail-msg-wrap.show{height:50px}
+  .rail-msg-btn{width:44px;height:44px;min-height:44px}
+}
+
+/* 同一发送者连续消息自动续在下面（Discord 分组） */
+.msg-row.grouped{margin-top:-5px;padding-top:1px}
+.msg-row.grouped .msg-avatar{visibility:hidden;opacity:0;pointer-events:none}
+.msg-row.grouped .msg-meta{min-height:0;margin-top:-1px;gap:4px}
+.msg-row.grouped .msg-meta .msg-name,
+.msg-row.grouped .msg-meta .role-badge,
+.msg-row.grouped .msg-meta .msg-time{display:none}
+.msg-row.grouped .msg-meta .msg-react-btn{opacity:0}
+.msg-row.grouped:hover .msg-meta .msg-react-btn{opacity:1}
