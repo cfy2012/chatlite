@@ -993,3 +993,10 @@ body.view-open .drawer{display:none !important}
 .server-menu button:hover{background:rgba(88,101,242,.22);color:#fff}
 .server-menu button span{width:18px;text-align:center;flex-shrink:0}
 .server-menu-sep{height:1px;background:rgba(255,255,255,.08);margin:4px 4px}
+
+/* ===== build m: 手机/窄屏彻底去掉遮挡（GitHub 悬浮球 + 消息悬停操作条） ===== */
+.github-cat{display:none!important}
+@media (max-width:880px){
+  .msg-hover-actions{display:none!important}
+  .msg-row:hover .msg-hover-actions,.msg-row:focus-within .msg-hover-actions{display:none!important}
+}

@@ -11,15 +11,15 @@ $user = $_SESSION['user'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理面板 - 轻量聊天室</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261220l">
+<link rel="stylesheet" href="assets/css/style.css?v=20261220m">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220l">
-<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220l">
-<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220l">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220m">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220m">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220m">
 <style>
 .admin-layout{max-width:1200px;margin:0 auto;padding:24px}
 .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
@@ -207,7 +207,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 关于系统 -->
   <div class="tab-content" id="tab-about">
     <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
-      <img src="assets/icons/bird-logo.png?v=20261220l" alt="ChatLite Logo"
+      <img src="assets/icons/bird-logo.png?v=20261220m" alt="ChatLite Logo"
            onerror="this.onerror=null;this.src='assets/logo.jpg';"
            style="width:140px;height:140px;border-radius:32px;object-fit:cover;
                   box-shadow:0 14px 40px rgba(20,30,60,.18);
@@ -217,7 +217,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220l
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220m
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -277,7 +277,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <div class="tool-item">
           <div class="tool-title">⭐ 我的收藏</div>
           <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
-          <a class="btn-sm primary" href="favorites.html?v=20261220l" target="_blank">打开收藏页</a>
+          <a class="btn-sm primary" href="favorites.html?v=20261220m" target="_blank">打开收藏页</a>
         </div>
         <div class="tool-item">
           <div class="tool-title">📖 朋友圈</div>
@@ -295,6 +295,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.12.20 build m</b> · 彻底去掉手机/窄屏遮挡：GitHub 悬浮球所有尺寸强制隐藏；窄屏隐藏消息悬停操作条（改用表情按钮/长按菜单），不再盖住消息文字</li>
         <li><b>v2026.12.20 build l</b> · ChatLite 顶栏箭头不再是摆设：点击展开应用菜单（复制邀请/我的收藏/当前房间设置/切换主题/刷新侧栏/返回聊天），箭头旋转+点外部/Esc收起</li>
         <li><b>v2026.12.20 build k</b> · 手机端输入工具栏优化：表情/图片/语音常驻，文件/位置/红包/投票/接龙/@/搜索收进「⋯」面板展开，修掉工具栏被截断与 GitHub 悬浮球遮挡</li>
         <li><b>v2026.12.20 build j</b> · 位置消息升级为地图卡片（高德/Google/必应一键打开+复制坐标）、我的收藏并入主应用视图（侧栏/发现/我 内直接打开，旧独立页统一跳回主应用）、旧好友/朋友圈/房间设置页全部收口到主应用</li>
@@ -341,7 +342,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220l"></script>
-<script src="assets/js/pwa.js?v=20261220l"></script>
+<script src="assets/js/admin.js?v=20261220m"></script>
+<script src="assets/js/pwa.js?v=20261220m"></script>
 </body>
 </html>
