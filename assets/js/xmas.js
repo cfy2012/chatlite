@@ -58,22 +58,8 @@
   }
 
   function treeSvg(style) {
-    style = style || 'classic';
-    return '<svg class="xtree xst-' + esc(style) + '" viewBox="0 0 180 212" aria-hidden="true">' +
-      '<ellipse class="xt-shadow" cx="90" cy="202" rx="54" ry="8"/>' +
-      '<rect class="xt-trunk" x="79" y="178" width="22" height="27" rx="5"/>' +
-      '<polygon class="xt-l1" points="90,30 128,94 52,94"/>' +
-      '<polygon class="xt-l2" points="90,68 143,138 37,138"/>' +
-      '<polygon class="xt-l3" points="90,108 158,180 22,180"/>' +
-      '<polygon class="xt-star" points="90,4 97,20 114,22 102,34 105,52 90,44 75,52 78,34 66,22 83,20"/>' +
-      '<g class="xt-orns">' +
-      '<circle cx="78" cy="82" r="4.6"/><circle cx="105" cy="78" r="4.2"/><circle cx="101" cy="118" r="5"/>' +
-      '<circle cx="65" cy="128" r="4.6"/><circle cx="120" cy="130" r="4.6"/><circle cx="72" cy="162" r="5.2"/>' +
-      '<circle cx="112" cy="168" r="5"/><circle cx="92" cy="148" r="4.2"/><circle cx="133" cy="166" r="4.2"/>' +
-      '</g>' +
-      '<path class="xt-snowcap" d="M90 30 L128 94 Q109 84 90 94 Q71 84 52 94 Z"/>' +
-      '<path class="xt-snowcap s2" d="M90 68 L143 138 Q118 126 90 138 Q62 126 37 138 Z"/>' +
-      '</svg>';
+    var k = ['classic', 'frost', 'gold', 'crystal'].indexOf(style) >= 0 ? style : 'classic';
+    return '<img class="xtree xst-' + k + '" src="assets/xmas/tree-' + k + '.png?v=20261221a" alt="" draggable="false">';
   }
 
   function sceneHtml(bg, tree, greeting, extra) {

@@ -2628,3 +2628,39 @@ body.view-open .main .chat-header{display:none!important}
   .xcs-home-txt b{font-size:13px}
   .xcs-home-txt span{font-size:10.5px}
 }
+/* ===== 圣诞树升级为精致插画素材 ===== */
+.xbg-aurora{background:#0a1730 url('../xmas/bg-aurora.jpg?v=20261221a') center/cover no-repeat}
+.xbg-snow{background:#3b2b4a url('../xmas/bg-snow.jpg?v=20261221a') center/cover no-repeat}
+.xbg-cabin{background:#2b170f url('../xmas/bg-cabin.jpg?v=20261221a') center/cover no-repeat}
+.xbg-galaxy{background:#060816 url('../xmas/bg-galaxy.jpg?v=20261221a') center/cover no-repeat}
+.xcs-ground{display:none!important}
+.xcs-stars{opacity:.18}
+.xcs-snow{opacity:.32}
+.xcs-scene{align-items:flex-end}
+.xcs-tree-wrap{padding-bottom:8px;filter:drop-shadow(0 12px 20px rgba(0,0,0,.42))}
+.xcs-scene img.xtree{display:block;width:auto;object-fit:contain;user-select:none;pointer-events:none}
+.xcs-tree-wrap img.xtree{height:166px}
+.xcs-home-scene .xcs-tree-wrap{padding-bottom:3px}
+.xcs-home-scene .xcs-tree-wrap img.xtree{height:70px}
+.xcs-mine-scene .xcs-tree-wrap{padding-bottom:6px}
+.xcs-mine-scene .xcs-tree-wrap img.xtree{height:218px}
+.xcs-other-scene .xcs-tree-wrap{padding-bottom:3px}
+.xcs-other-scene .xcs-tree-wrap img.xtree{height:112px}
+.xcs-setup-scene .xcs-tree-wrap{padding-bottom:6px}
+.xcs-setup-scene .xcs-tree-wrap img.xtree{height:198px}
+.xcs-detail-scene .xcs-tree-wrap{padding-bottom:8px}
+.xcs-detail-scene .xcs-tree-wrap img.xtree{height:318px}
+.xcs-tree-opt img.xtree{display:block;width:auto;height:58px;object-fit:contain}
+.xcs-bg-opt.xbg-aurora .xcs-bg-thumb{background:url('../xmas/bg-aurora.jpg?v=20261221a') center/cover no-repeat}
+.xcs-bg-opt.xbg-snow .xcs-bg-thumb{background:url('../xmas/bg-snow.jpg?v=20261221a') center/cover no-repeat}
+.xcs-bg-opt.xbg-cabin .xcs-bg-thumb{background:url('../xmas/bg-cabin.jpg?v=20261221a') center/cover no-repeat}
+.xcs-bg-opt.xbg-galaxy .xcs-bg-thumb{background:url('../xmas/bg-galaxy.jpg?v=20261221a') center/cover no-repeat}
+.xcs-bg-thumb{height:44px}
+.xcs-greeting{bottom:8px;padding:5px 10px;border-radius:9px;background:rgba(8,10,20,.46);font-size:11.5px}
+@media (max-width:880px){
+  .xcs-setup-scene .xcs-tree-wrap img.xtree{height:158px}
+  .xcs-detail-scene .xcs-tree-wrap img.xtree{height:232px}
+  .xcs-mine-scene .xcs-tree-wrap img.xtree{height:182px}
+  .xcs-tree-opt img.xtree{height:44px}
+  .xcs-bg-thumb{height:38px}
+}
