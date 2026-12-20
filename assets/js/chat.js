@@ -1451,6 +1451,7 @@ async function submitJoinRoom() {
 // ====== 消息 ======
 async function fetchMessages() {
   try {
+    const wasInitialFetch = !lastFetch;
     const res = await fetch(API + '?action=fetch&since=' + lastFetch + '&room=' + encodeURIComponent(currentRoom));
     const data = await res.json();
     lastFetch = data.server_time || Math.floor(Date.now() / 1000);
@@ -1479,6 +1480,21 @@ async function fetchMessages() {
             m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 60),
             'message'
           );
+          // 左栏灵动新消息弹卡（仅实时来信，进入房间加载旧消息时不弹）
+          if (!wasInitialFetch && typeof window.sbPopMessage === 'function') {
+            try {
+              const avImg = document.querySelector('#headerIcon img');
+              window.sbPopMessage({
+                kind: currentRoom.indexOf('dm_') === 0 ? 'friend' : 'room',
+                roomId: currentRoom,
+                title: roomLabel,
+                sender: m.name || '有人',
+                preview: m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 80),
+                avatar: avImg ? avImg.getAttribute('src') : '',
+                type: m.type || 'text'
+              });
+            } catch (e) {}
+          }
           // 若当前有焦点且就在本房间，用轻量 toast 提示
           if (!hidden && window.notifyEnabled) {
             toast('💬 ' + (m.name || '') + '：' + (m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 30)));

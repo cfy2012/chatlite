@@ -54,6 +54,135 @@
     return '<span class="room-badge">' + (v > 99 ? '99+' : v) + '</span>';
   }
 
+  /* ---------- 左栏新消息灵动弹卡 ---------- */
+  function sbPopLayer() {
+    let layer = document.getElementById('sbPopStack');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'sbPopStack';
+      layer.className = 'sb-pop-stack';
+      layer.setAttribute('aria-live', 'polite');
+      document.body.appendChild(layer);
+    }
+    return layer;
+  }
+  function sbPopTypeIcon(type) {
+    if (type === 'image') return '🖼️';
+    if (type === 'voice') return '🎙️';
+    if (type === 'file') return '📎';
+    if (type === 'location') return '📍';
+    return '';
+  }
+  function sbPopMineName() {
+    try { return (typeof USER !== 'undefined' && USER && USER.name) ? USER.name : ''; } catch (e) { return ''; }
+  }
+  function sbPopClose(card, instant) {
+    if (!card || !card.parentNode) return;
+    if (card._sbTimer) { clearTimeout(card._sbTimer); card._sbTimer = null; }
+    card.classList.remove('is-hover');
+    card.classList.add('sb-pop-out');
+    setTimeout(function () {
+      if (card.parentNode) card.parentNode.removeChild(card);
+    }, instant ? 40 : 340);
+  }
+  function sbPopMessage(o) {
+    if (!o) return;
+    const kind = o.kind === 'friend' ? 'friend' : 'room';
+    const roomId = o.roomId || '';
+    const title = o.title || '新消息';
+    const sender = o.sender || title;
+    const key = kind + ':' + (roomId || sender);
+    const layer = sbPopLayer();
+    Array.prototype.slice.call(layer.querySelectorAll('.sb-pop-card')).forEach(function (c) {
+      if (c.dataset.popKey === key) sbPopClose(c, true);
+    });
+    const card = document.createElement('div');
+    card.className = 'sb-pop-card sb-kind-' + kind;
+    card.dataset.popKey = key;
+    const fallback = String(sender || title || '?').trim().charAt(0).toUpperCase() || '💬';
+    const typeIcon = sbPopTypeIcon(o.type);
+    const preview = (typeIcon ? typeIcon + ' ' : '') + (String(o.preview || '').trim() || '发来一条新消息');
+    const sub = kind === 'friend' ? '给你发来一条私信' : ('在「' + title + '」发来消息');
+    const avatarHtml = o.avatar
+      ? '<img class="sb-pop-av-img" src="' + sbEsc(o.avatar) + '" alt="">'
+      : '<b class="sb-pop-av-fallback">' + sbEsc(fallback) + '</b>';
+    card.innerHTML =
+      '<span class="sb-pop-glow"></span>' +
+      '<div class="sb-pop-main">' +
+        '<div class="sb-pop-av">' +
+          '<span class="sb-pop-ring"></span>' +
+          avatarHtml +
+          '<span class="sb-pop-spark s1">✦</span><span class="sb-pop-spark s2">✧</span>' +
+        '</div>' +
+        '<div class="sb-pop-body">' +
+          '<div class="sb-pop-top"><b class="sb-pop-name">' + sbEsc(sender) + '</b><em class="sb-pop-tag">新消息</em><span class="sb-pop-kind-ic">' + (kind === 'friend' ? '💌' : '💬') + '</span></div>' +
+          '<div class="sb-pop-sub">' + sbEsc(sub) + '</div>' +
+          '<div class="sb-pop-msg">' + sbEsc(preview) + '</div>' +
+        '</div>' +
+        '<button type="button" class="sb-pop-x" title="关闭">×</button>' +
+      '</div>' +
+      '<div class="sb-pop-progress"><i></i></div>';
+    layer.prepend(card);
+    while (layer.children.length > 4) sbPopClose(layer.lastElementChild, true);
+    let remaining = 6800;
+    let startedAt = Date.now();
+    const arm = function () {
+      startedAt = Date.now();
+      card._sbTimer = setTimeout(function () { sbPopClose(card); }, remaining);
+    };
+    arm();
+    card.addEventListener('mouseenter', function () {
+      if (!card._sbTimer) return;
+      clearTimeout(card._sbTimer); card._sbTimer = null;
+      remaining = Math.max(600, remaining - (Date.now() - startedAt));
+      card.classList.add('is-hover');
+      const bar = card.querySelector('.sb-pop-progress i');
+      if (bar) bar.style.animationPlayState = 'paused';
+    });
+    card.addEventListener('mouseleave', function () {
+      card.classList.remove('is-hover');
+      if (!card.parentNode) return;
+      const bar = card.querySelector('.sb-pop-progress i');
+      if (bar) bar.style.animationPlayState = 'running';
+      arm();
+    });
+    card.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('.sb-pop-x')) {
+        ev.stopPropagation(); sbPopClose(card); return;
+      }
+      if (kind === 'friend' && o.id && typeof window.sidebarOpenDM === 'function') {
+        sbPopClose(card); window.sidebarOpenDM(o.id); return;
+      }
+      if (roomId && typeof window.switchRoom === 'function') {
+        sbPopClose(card);
+        try { if (typeof window.closeAppView === 'function') window.closeAppView(); } catch (e) {}
+        window.switchRoom(roomId);
+      }
+    });
+  }
+  function sbPopFromRoom(x) {
+    if (!x || !x.last || !x.last.timestamp) return;
+    if (x.id === sbCurrentRoom() || sbRoomPref(x.id).muted) return;
+    const sender = x.last.name || '';
+    if (!sender || sender === '系统' || sender === sbPopMineName()) return;
+    sbPopMessage({
+      kind: 'room', roomId: x.id, title: x.name || '群聊', sender: sender,
+      preview: x.last.preview || '', avatar: x.avatar_url || '',
+      type: x.last.type || 'text'
+    });
+  }
+  function sbPopFromFriend(f) {
+    if (!f || !f.last || !f.last.timestamp) return;
+    if (f.dm_room === sbCurrentRoom()) return;
+    const sender = f.last.name || f.name || '';
+    if (!sender || sender === sbPopMineName()) return;
+    sbPopMessage({
+      kind: 'friend', id: f.id, roomId: f.dm_room, title: f.name || '好友私聊',
+      sender: f.name || sender, preview: f.last.preview || '',
+      avatar: f.avatar ? sbAvatarSrc(f.avatar) : '', type: 'dm'
+    });
+  }
+
   /* ---------- 手机端频道列表 ---------- */
   function sbRoomPref(id) {
     try {
@@ -471,14 +600,20 @@
         const sig = JSON.stringify(d);
         if (sig === sbSig && manual !== true) return;
         // 检测哪些房间/私信刚来了新消息 -> 高亮并自动浮到最上面
-        if (sbData && sbData.rooms && sig !== sbSig) {
+        if (sbSig && sbData && sbData.rooms && sig !== sbSig) {
           const oldR = {}; (sbData.rooms || []).forEach(x => { oldR[x.id] = sbTs(x); });
           (d.rooms || []).forEach(x => {
-            if (x.id !== sbCurrentRoom() && sbTs(x) > (oldR[x.id] || 0)) sbNewAt[x.id] = Date.now();
+            if (x.id !== sbCurrentRoom() && sbTs(x) > (oldR[x.id] || 0)) {
+              sbNewAt[x.id] = Date.now();
+              sbPopFromRoom(x);
+            }
           });
           const oldF = {}; (sbData.friends || []).forEach(x => { oldF[x.dm_room] = sbTs(x); });
           (d.friends || []).forEach(x => {
-            if (x.dm_room !== sbCurrentRoom() && sbTs(x) > (oldF[x.dm_room] || 0)) sbNewAt[x.dm_room] = Date.now();
+            if (x.dm_room !== sbCurrentRoom() && sbTs(x) > (oldF[x.dm_room] || 0)) {
+              sbNewAt[x.dm_room] = Date.now();
+              sbPopFromFriend(x);
+            }
           });
         }
         sbSig = sig;
@@ -528,6 +663,7 @@
   window.sbParentOptions = sbParentOptions;
   window.sbGetActiveParent = function () { return sbActiveParent; };
   window.sbGetData = function () { return sbData; };
+  window.sbPopMessage = sbPopMessage;
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sbInit);
   else sbInit();

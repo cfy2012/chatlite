@@ -2298,3 +2298,51 @@ body.view-open .main .chat-header{display:none!important}
 .home-hero-av,.mine-av{position:relative;overflow:hidden}
 .home-hero-av .av-fallback,.mine-av .av-fallback{position:relative;inset:auto;display:flex;align-items:center;justify-content:center}
 .home-hero-av img,.mine-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* 左栏 · 新消息灵动弹卡 */
+.sb-pop-stack{position:fixed;left:312px;bottom:92px;z-index:5900;width:318px;max-width:calc(100vw - 24px);display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.sb-pop-card{--sb-pop-c1:#6e8bff;--sb-pop-c2:#a06bff;position:relative;pointer-events:auto;cursor:pointer;padding:12px 12px 13px;border-radius:18px;background:linear-gradient(135deg,rgba(50,54,92,.97),rgba(30,31,55,.97));border:1px solid rgba(255,255,255,.13);box-shadow:0 20px 46px rgba(0,0,0,.46),0 0 0 1px rgba(120,145,255,.08),inset 0 1px 0 rgba(255,255,255,.12);overflow:hidden;backdrop-filter:blur(16px);transform-origin:left center;animation:sbPopIn .64s cubic-bezier(.16,1.38,.34,1) both}
+.sb-pop-card.sb-kind-friend{--sb-pop-c1:#ff8a65;--sb-pop-c2:#ff5f9e}
+.sb-pop-card::before{content:'';position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(120deg,rgba(125,155,255,.85),rgba(255,176,107,.72),rgba(255,111,180,.48),rgba(125,155,255,.2));-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;opacity:.8}
+.sb-pop-card::after{content:'';position:absolute;top:-45%;left:-65%;width:64%;height:190%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);transform:rotate(10deg);animation:sbPopSheen .95s ease .16s both;pointer-events:none}
+.sb-pop-card:hover{box-shadow:0 22px 52px rgba(0,0,0,.5),0 0 24px rgba(120,145,255,.2);transition:box-shadow .2s ease}
+.sb-pop-card.sb-pop-out{animation:sbPopOut .34s ease forwards;pointer-events:none}
+.sb-pop-glow{position:absolute;inset:-30% -20% auto auto;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,rgba(125,155,255,.28),transparent 68%);pointer-events:none;animation:sbPopGlow 2.4s ease-in-out infinite}
+.sb-pop-main{position:relative;display:flex;align-items:flex-start;gap:11px}
+.sb-pop-av{position:relative;width:48px;height:48px;flex-shrink:0;margin:1px 2px 0 2px}
+.sb-pop-ring{position:absolute;inset:-4px;border-radius:20px;background:conic-gradient(from 0deg,#7c9bff,#ffb86b,#ff78b7,#7c9bff);animation:sbRingSpin 3.2s linear infinite;opacity:.9}
+.sb-pop-av-img,.sb-pop-av-fallback{position:relative;z-index:1;width:100%;height:100%;border-radius:16px;display:flex;align-items:center;justify-content:center;object-fit:cover;box-sizing:border-box;border:2px solid rgba(28,30,54,.96);background:linear-gradient(145deg,var(--sb-pop-c1),var(--sb-pop-c2));color:#fff;font-size:20px;font-weight:850;box-shadow:0 6px 15px rgba(0,0,0,.3);animation:sbAvBob 1.8s ease-in-out infinite}
+.sb-pop-spark{position:absolute;z-index:2;color:#ffe3a1;text-shadow:0 0 8px rgba(255,216,130,.8);pointer-events:none}
+.sb-pop-spark.s1{right:-7px;top:-7px;font-size:11px;animation:sbSpark 1.35s ease-in-out infinite}
+.sb-pop-spark.s2{left:-8px;bottom:0;font-size:9px;color:#b9c8ff;animation:sbSpark 1.55s ease-in-out .35s infinite}
+.sb-pop-body{flex:1;min-width:0}
+.sb-pop-top{display:flex;align-items:center;gap:6px;min-width:0}
+.sb-pop-name{font-size:13.5px;font-weight:850;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.1px}
+.sb-pop-tag{font-style:normal;flex-shrink:0;font-size:9px;font-weight:850;letter-spacing:.5px;padding:2px 6px;border-radius:999px;color:#fff;background:linear-gradient(135deg,#ffb15c,#ff6d8d);box-shadow:0 0 10px rgba(255,130,120,.35);animation:sbTagPulse 1.45s ease-in-out infinite}
+.sb-pop-kind-ic{flex-shrink:0;font-size:12px;opacity:.9}
+.sb-pop-sub{font-size:10.5px;color:#9ca6c9;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-pop-msg{font-size:12px;line-height:1.45;color:#f0f2ff;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.sb-pop-x{flex-shrink:0;width:22px;height:22px;border:0;border-radius:50%;cursor:pointer;background:rgba(255,255,255,.08);color:rgba(255,255,255,.66);font-size:14px;line-height:20px;padding:0;transition:background .18s,color .18s,transform .18s}
+.sb-pop-x:hover{background:rgba(255,255,255,.17);color:#fff;transform:rotate(90deg)}
+.sb-pop-progress{position:absolute;left:0;right:0;bottom:0;height:2.5px;background:rgba(255,255,255,.06)}
+.sb-pop-progress i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#7c9bff,#ffb86b,#ff78b7);transform-origin:left;animation:sbTimer 6.8s linear forwards}
+.sb-pop-card.is-hover .sb-pop-progress i{animation-play-state:paused}
+.sb-pop-card.is-hover .sb-pop-av-fallback,.sb-pop-card.is-hover .sb-pop-av-img,.sb-pop-card.is-hover .sb-pop-tag{animation-play-state:paused}
+@keyframes sbPopIn{0%{opacity:0;transform:translateX(-125%) scale(.76) rotate(-6deg)}55%{opacity:1;transform:translateX(9px) scale(1.045) rotate(1.4deg)}76%{transform:translateX(-3px) scale(.992) rotate(-.45deg)}100%{opacity:1;transform:translateX(0) scale(1) rotate(0)}}
+@keyframes sbPopOut{to{opacity:0;transform:translateX(-115%) scale(.84) rotate(-4deg)}}
+@keyframes sbPopSheen{0%{left:-65%;opacity:0}30%{opacity:1}100%{left:135%;opacity:0}}
+@keyframes sbPopGlow{0%,100%{opacity:.65;transform:scale(.92)}50%{opacity:1;transform:scale(1.12)}}
+@keyframes sbRingSpin{to{transform:rotate(360deg)}}
+@keyframes sbAvBob{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-2.5px) scale(1.04)}}
+@keyframes sbSpark{0%,100%{opacity:.25;transform:scale(.7) rotate(0)}50%{opacity:1;transform:scale(1.25) rotate(45deg)}}
+@keyframes sbTagPulse{0%,100%{transform:scale(1);filter:brightness(1)}50%{transform:scale(1.08);filter:brightness(1.12)}}
+@keyframes sbTimer{to{transform:scaleX(0)}}
+@media (max-width:880px){
+  .sb-pop-stack{left:10px;right:10px;bottom:72px;width:auto;max-width:none}
+  .sb-pop-card{padding:10px 11px 11px;border-radius:16px}
+  .sb-pop-av{width:43px;height:43px}
+  .sb-pop-name{font-size:13px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sb-pop-card,.sb-pop-card::after,.sb-pop-glow,.sb-pop-ring,.sb-pop-av-fallback,.sb-pop-av-img,.sb-pop-spark,.sb-pop-tag,.sb-pop-progress i{animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
