@@ -2716,3 +2716,9 @@ body.view-open .main .chat-header{display:none!important}
 }
 /* 有头像图片时隐藏首字母回退层，避免字母 c 叠在头像上 */
 img + .av-fallback{display:none!important}
+
+/* 头像/房间图标图片加载失败时的回退层 */
+.friend-avatar{position:relative}
+.room-fb{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;line-height:1}
+img + .room-fb{display:none!important}
+img + .rail-msg-initial{display:none!important}

@@ -757,7 +757,7 @@
           </div>
           <div class="sc-desc">${escS(s.desc || '作者还没有写简介，点进去看看吧。')}</div>
           <div class="sc-owner">
-            <span class="so-av">${s.avatar ? `<img src="${escS(avatarUrl({ id: s.owner_id, avatar: s.avatar }))}" alt="">` : escS((s.owner || '?').charAt(0))}</span>
+            <span class="so-av">${s.avatar ? `<span class="av-fallback">${escS((s.owner || '?').charAt(0))}</span><img src="${escS(avatarUrl({ id: s.owner_id, avatar: s.avatar }))}" alt="" onerror="this.remove()">` : escS((s.owner || '?').charAt(0))}</span>
             <span>${escS(s.owner)}</span>
             <span style="margin-left:auto">★ ${s.stars}</span>
           </div>

@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221z19">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z20">
 </head>
 <body class="page-gradient">
 
@@ -715,7 +715,7 @@ input,textarea,select{font-family:inherit}
                  onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
               <div class="room-body">
                 <div class="room-name-row">
-                  <span class="room-hash"><?php if ($ravatar !== ''): ?><img class="room-avatar-img" src="uploads/avatars/<?php echo htmlspecialchars(rawurlencode($ravatar)); ?>" alt=""><?php else: echo $icon; endif; ?></span>
+                  <span class="room-hash"><?php if ($ravatar !== ''): ?><img class="room-avatar-img" src="uploads/avatars/<?php echo htmlspecialchars(rawurlencode($ravatar)); ?>" alt="" onerror="this.remove()"><span class="room-fb"><?php echo htmlspecialchars($icon); ?></span><?php else: echo $icon; endif; ?></span>
                   <span class="room-name"><?php echo htmlspecialchars($r['name']); ?></span>
                 </div>
                 <div class="room-parent-badge"><?php echo htmlspecialchars(implode(' · ', $plabels)); ?></div>
@@ -979,7 +979,6 @@ input,textarea,select{font-family:inherit}
               <small>支持 JPG / PNG / GIF / WebP，不超过 2MB<br>静态图自动居中裁成方形，GIF 保留动图</small>
             </div>
           </div>
-          <input type="file" id="avatarUploadDrawer" accept="image/*" style="display:none" onchange="uploadAvatar(this)">
           <div class="avatar-custom-actions">
             <button type="button" class="avatar-mini-btn primary" onclick="document.getElementById('avatarUploadDrawer').click()">选择图片</button>
             <button type="button" class="avatar-mini-btn" onclick="setPresetAvatar('')">恢复默认</button>
@@ -1722,12 +1721,12 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z8"></script>
-<script src="assets/js/social.js?v=20261221z7"></script>
+<script src="assets/js/chat.js?v=20261221z9"></script>
+<script src="assets/js/social.js?v=20261221z8"></script>
 <script src="assets/js/xmas.js?v=20261221d"></script>
 <script src="assets/js/server-workspace.js?v=20261221z"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
-<script src="assets/js/sidebar.js?v=20261221z12"></script>
+<script src="assets/js/sidebar.js?v=20261221z13"></script>
 <script src="assets/js/season.js?v=20261221z2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>

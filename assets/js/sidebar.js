@@ -96,11 +96,12 @@
     else if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
   }
   function sbRailAvatarInner(o) {
-    if (o.avatar) return '<img src="' + sbEsc(o.avatar) + '" alt="">';
     // 群聊用群名首字，私信用好友名首字，避免同一个人发言的不同群看起来一模一样
     const label = o.kind === 'room' ? (o.title || o.sender) : (o.sender || o.title);
     const ch = String(label || '?').trim().charAt(0).toUpperCase() || '💬';
-    return '<span class="rail-msg-initial">' + sbEsc(ch) + '</span>';
+    const fallback = '<span class="rail-msg-initial">' + sbEsc(ch) + '</span>';
+    if (o.avatar) return '<img src="' + sbEsc(o.avatar) + '" alt="" onerror="this.remove()">' + fallback;
+    return fallback;
   }
   function sbRailGradient(key) {
     const palettes = [
@@ -271,6 +272,7 @@
     const hasUnread = sbHasUnread(r, pref.muted) && !active;
     const avFile = r.avatar || '';
     const avUrl = r.avatar_url || (avFile ? 'uploads/avatars/' + encodeURIComponent(avFile) : '');
+    const roomIcon = r.id === 'lobby' ? '🏠' : (locked ? '🔒' : '💬');
     return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + (hasUnread ? ' has-unread' : '') + (sbIsNew(r.id) ? ' new-pop' : '') + '"' +
       ' data-room="' + sbEsc(r.id) + '" data-avatar="' + sbEsc(avFile) + '" data-locked="' + (locked ? '1' : '0') + '"' +
       ' data-name="' + sbEsc(r.name) + '" data-desc="' + sbEsc(r.desc || '') + '"' +
@@ -279,7 +281,7 @@
       ' onclick="switchRoom(\'' + sbEsc(r.id) + '\')">' +
         '<div class="room-body">' +
           '<div class="room-name-row">' +
-            '<span class="room-hash">' + (avUrl ? '<img class="room-avatar-img" src="' + sbEsc(avUrl) + '" alt="">' : (r.id === 'lobby' ? '🏠' : (locked ? '🔒' : '💬'))) + '</span>' +
+            '<span class="room-hash">' + (avUrl ? '<img class="room-avatar-img" src="' + sbEsc(avUrl) + '" alt="" onerror="this.remove()"><span class="room-fb">' + roomIcon + '</span>' : roomIcon) + '</span>' +
             '<span class="room-name">' + sbEsc(r.name) + '</span>' +
             (pref.pinned ? '<span class="room-pref-ic" title="置顶聊天">📌</span>' : '') +
             (pref.muted ? '<span class="room-pref-ic" title="消息免打扰">🔕</span>' : '') +
@@ -445,9 +447,10 @@
   /* ---------- 好友 · 私信 ---------- */
   function sbFriendItem(f) {
     const active = sbCurrentRoom() === f.dm_room;
+    const friendInitial = sbEsc((f.name || '?').charAt(0).toUpperCase());
     const av = f.avatar
-      ? '<img src="' + sbEsc(sbAvatarSrc(f.avatar)) + '" alt="">'
-      : '<span>' + sbEsc((f.name || '?').charAt(0).toUpperCase()) + '</span>';
+      ? '<img src="' + sbEsc(sbAvatarSrc(f.avatar)) + '" alt="" onerror="this.remove()"><span class="av-fallback">' + friendInitial + '</span>'
+      : '<span>' + friendInitial + '</span>';
     const last = f.last;
     const preview = last ? sbPreviewOf(last) : (f.online ? '在线，打个招呼吧' : '离线');
     const right = (f.unread > 0 && !active)

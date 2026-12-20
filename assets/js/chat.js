@@ -989,8 +989,8 @@ async function renderAddFriendList(q) {
     }
     wrap.innerHTML = users.map(u => `
       <div class="friend-row" style="padding:8px 10px">
-        ${u.avatar && u.avatar.indexOf('preset_') === 0
-          ? `<div class="friend-avatar" style="background:var(--accent);color:#fff;overflow:hidden"><img src="assets/avatars/${esc(u.avatar.replace('preset_',''))}" style="width:100%;height:100%;object-fit:cover"></div>`
+        ${u.avatar
+          ? `<div class="friend-avatar" style="background:var(--accent);color:#fff;overflow:hidden"><img src="${esc(avatarSrc(u.avatar))}" style="width:100%;height:100%;object-fit:cover" onerror="this.remove()"><span class="av-fallback">${esc((u.name||'?').charAt(0).toUpperCase())}</span></div>`
           : `<div class="friend-avatar" style="background:var(--accent);color:#fff">${esc((u.name||'?').charAt(0).toUpperCase())}</div>`}
         <div class="friend-info">
           <div class="friend-name">${esc(u.name)}</div>
@@ -1165,10 +1165,11 @@ function doEnterRoom(roomId, el) {
     $('currentRoomSub').textContent = isLobby
       ? '群聊 · 公开大厅'
       : (el && el.dataset.locked === '1' ? '群聊 · 加密群' : '群聊 · 已加入');
+    const headerFallback = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
     if (roomAv) {
-      $('headerIcon').innerHTML = '<img class="header-room-av" src="uploads/avatars/' + encodeURIComponent(roomAv) + '" alt="">';
+      $('headerIcon').innerHTML = '<img class="header-room-av" src="uploads/avatars/' + encodeURIComponent(roomAv) + '" alt="" onerror="this.remove()"><span class="room-fb">' + headerFallback + '</span>';
     } else {
-      $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+      $('headerIcon').textContent = headerFallback;
     }
     document.body.classList.remove('in-server-channel');
   }
@@ -3143,7 +3144,8 @@ async function openRoomDetail() {
   window._roomInfoCache = roomInfo;
   if (roomInfo && roomInfo.room) currentRoomData = roomInfo.room;
   const roomAvNow = (roomInfo && roomInfo.room && roomInfo.room.avatar) || (el && el.dataset ? (el.dataset.avatar || '') : '');
-  const avHtml = roomAvNow ? '<img src="uploads/avatars/' + encodeURIComponent(roomAvNow) + '" alt="">' : (id === 'lobby' ? '🏠' : (el.dataset.locked === '1' ? '🔒' : '💬'));
+  const roomFallbackIcon = id === 'lobby' ? '🏠' : (el && el.dataset && el.dataset.locked === '1' ? '🔒' : '💬');
+  const avHtml = roomAvNow ? '<img src="uploads/avatars/' + encodeURIComponent(roomAvNow) + '" alt="" onerror="this.remove()"><span class="room-fb">' + roomFallbackIcon + '</span>' : roomFallbackIcon;
   const dIcon = $('detailIcon'); if (dIcon) dIcon.innerHTML = avHtml;
   const dPrev = $('detailAvatarPreview'); if (dPrev) dPrev.innerHTML = avHtml;
   const canManageRoom = !!(roomInfo && roomInfo.can_manage) || !!(USER && USER.isAdmin);
