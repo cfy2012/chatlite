@@ -90,9 +90,10 @@
     var oldSnow = document.getElementById('xmasSnow'); if (oldSnow) oldSnow.remove();
     var oldModal = document.getElementById('xmasModal'); if (oldModal) oldModal.remove();
     var oldCflxSnow = document.getElementById('cflxSnow'); if (oldCflxSnow) oldCflxSnow.remove();
-    document.querySelectorAll('.cflx-modal').forEach(function (n) { n.remove(); });
+    document.querySelectorAll('.cflx-modal, .cfx-overlay, .cfx-float').forEach(function (n) { n.remove(); });
+    try { document.body.classList.remove('cfx-lock'); } catch (e) {}
     // 重置 Christmas 文件自己的加载标记，允许删除文件后重新上传立即再挂载
-    try { delete window.__cflxLoaded; } catch (e) { window.__cflxLoaded = false; }
+    try { delete window.__cflxLoaded; delete window.__cfxLoaded; } catch (e) { window.__cflxLoaded = false; window.__cfxLoaded = false; }
 
     fetch('api/events.php?action=active', { cache: 'no-store', credentials: 'same-origin' })
       .then(function (r) { return r.json(); })

@@ -16,6 +16,10 @@ const emojiPop = $('emojiPop');
 let currentRoom = 'lobby';
 let currentRoomData = null;
 let lastFetch = 0;
+function openGuide() {
+  if (typeof openModal === 'function') openModal('guideModal');
+  else { const g = document.getElementById('guideModal'); if (g) g.classList.add('show'); }
+}
 
 // ====== 本地消息缓存（localStorage，按用户+房间分键）======
 // 即使服务器清空、换服务器、断网，本设备仍能查看自己收到的历史

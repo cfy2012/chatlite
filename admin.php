@@ -234,7 +234,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       <div class="mh-body">
         <div class="mh-kicker">PLATFORM ROOT · 不可删除</div>
         <h2 id="msNameDisplay">ChatLite 主服务器</h2>
-        <p>整个站的最高父级：官方大厅 + 所有用户社区 / 服务器 / 群聊都挂在这下面。大厅固定在主服务器内，任何人都不能删除；用户之间的私信不经过主服务器。</p>
+        <p>整个网站的最顶层：官方大厅 + 所有用户社区 / 服务器 / 群聊都放在这里。官方大厅固定在里面，任何人都不能删除；用户之间的私信不走这里。</p>
         <div class="mh-chips"><span>🔒 主服务器不可删除</span><span>🏠 官方大厅不可删除</span><span>🧹 大厅自动清理可在下方配置</span></div>
       </div>
     </div>
@@ -419,7 +419,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221x
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221y
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -497,6 +497,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
+        <li><b>v2026.12.21 build y</b> · 圣诞许愿树重做为全屏主舞台：按照片重绘大圣诞树插画，祝福纸条直接挂在树枝上，每天首次打开自动展示一次，收起后可从右下角「圣诞许愿树」随时再开；左栏人性化精简：常用工具收进「更多功能」、烟火气卡片压缩、文案改直白（当前位置/正在看/好友私聊），新增「❓ 一分钟看懂 ChatLite」新手指引</li>
         <li><b>v2026.12.21 build x</b> · 层级重构：主服务器（不可删）→ 大厅（不可删，每人每日发言上限 + 条数/体积自动清理，后台可调）→ 社区/服务器 → 群聊（可隶属多个父级）→ 用户私信；左栏分区为 父级切换 / 用户 / 服务器 / 系统功能 / 常用群聊 / 通知；每个群聊标注所属父级；群主可改归属、清空/删除群聊；查找聊天记录升级为微信式多条件筛选（类型/发送人/日期）；VIP·版主可建社区，身份阶梯定价（建群 60/40/30/0，建服 200/150/120/0），成长线自动升 VIP；公开界面隐藏归属人；管理后台新增主服务器面板并整体升级视觉</li>
         <li><b>v2026.12.21 build w</b> · 群聊界面精修：700~880px 中窄屏改为「左侧栏常驻 + 聊天/服务器广场等视图在右栏打开」，不再点开群聊就把侧栏挤掉；聊天背景图降为低调纹理，标题栏/输入框/消息区层次收紧，更像正经 IM</li>
         <li><b>v2026.12.20 build v</b> · 首页大圣诞树移入侧栏空白区（放节日文件即生效、删文件即恢复）；通知可单条删除/一键清空；侧栏恢复干净的三分页（群聊/私信/通知）+ 首页烟火气卡片；取消服务器创建数量限制（仅金币约束）；后台新增存储分级管理（主服务器→社区/服务器→频道/群聊→用户群聊）与节日文件上传/删除</li>

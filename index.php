@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221y">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z2">
 </head>
 <body class="page-gradient">
 
@@ -587,6 +587,7 @@ input,textarea,select{font-family:inherit}
       <span class="so-sep">·</span>
       <span><b id="sideRoomCount"><?php echo count($rooms); ?></b> 个群聊</span>
       <span class="so-spacer"></span>
+      <button type="button" class="so-btn" onclick="openGuide()" title="新手指引：每个区域是干嘛的">❓</button>
       <button type="button" class="so-btn" onclick="cycleTheme()" title="快速切换主题（不影响已保存设置）">🎨</button>
       <button type="button" class="so-btn" onclick="sidebarRefresh(true)" title="刷新侧栏">⟳</button>
     </div>
@@ -595,7 +596,7 @@ input,textarea,select{font-family:inherit}
     <div class="parent-switch" id="parentSwitch">
       <button type="button" class="parent-switch-btn" id="parentSwitchBtn" onclick="toggleParentScope(event)">
         <span class="ps-ico" id="parentScopeIcon">🏛️</span>
-        <span class="ps-main"><small>当前父级</small><b id="parentScopeName">主服务器</b></span>
+        <span class="ps-main"><small>当前位置</small><b id="parentScopeName">主服务器</b></span>
         <span class="ps-sub" id="parentScopeSub">官方大厅</span>
         <span class="ps-chev">▾</span>
       </button>
@@ -620,7 +621,7 @@ input,textarea,select{font-family:inherit}
         <div class="side-sec-head">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('friends')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>👤 用户 · 直接聊天</span>
+            <span>👤 好友私聊</span>
             <em class="cat-count" id="friendTabCount">0</em>
           </button>
           <button type="button" class="side-sec-add" onclick="openAppView('contacts')" title="通讯录 / 加好友">＋</button>
@@ -629,7 +630,7 @@ input,textarea,select{font-family:inherit}
           <div class="side-friends" id="sideFriendsList">
             <div class="side-empty">正在加载好友…</div>
           </div>
-          <div class="side-sec-note">用户之间的私信不受父级限制，随时都能聊。</div>
+          <div class="side-sec-note">私信只属于你和对方，不受当前位置影响。</div>
         </div>
       </section>
 
@@ -637,7 +638,7 @@ input,textarea,select{font-family:inherit}
         <div class="side-sec-head">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('servers')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>🖥️ 服务器</span>
+            <span>🖥️ 我的服务器</span>
             <em class="cat-count" id="sideServerCount">0</em>
           </button>
           <button type="button" class="side-sec-add" onclick="openAppView('servers')" title="服务器广场">🧭</button>
@@ -653,22 +654,24 @@ input,textarea,select{font-family:inherit}
         <div class="side-sec-head">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('apps')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>✨ 系统功能</span>
+            <span>✨ 工具与功能</span>
           </button>
         </div>
         <div class="side-sec-body">
           <div class="side-apps-grid" id="sideAppsGrid">
             <button type="button" onclick="openAppView('servers')"><span>🧭</span>服务器广场</button>
             <button type="button" onclick="openAppView('contacts')"><span>📇</span>通讯录</button>
-            <button type="button" onclick="openAppView('moments')"><span>🖼️</span>朋友圈</button>
-            <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
             <button type="button" onclick="openTasksSheet()"><span>🪙</span>金币钱包</button>
             <button type="button" onclick="openShopSheet()"><span>🛒</span>商店</button>
-            <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
-            <button type="button" onclick="openAppView('api')"><span>🔌</span>开放 API</button>
-            <button type="button" onclick="openAppView('miniapps')"><span>🧩</span>小程序</button>
-            <?php if ($isAdmin): ?><button type="button" onclick="location.href='admin.php'"><span>⚙️</span>管理后台</button><?php endif; ?>
+            <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
+            <button type="button" class="easy-extra" onclick="openAppView('moments')"><span>🖼️</span>朋友圈</button>
+            <button type="button" class="easy-extra" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
+            <button type="button" class="easy-extra" onclick="openAppView('api')"><span>🔌</span>开放 API</button>
+            <button type="button" class="easy-extra" onclick="openAppView('miniapps')"><span>🧩</span>小程序</button>
+            <?php if ($isAdmin): ?><button type="button" class="easy-extra" onclick="location.href='admin.php'"><span>⚙️</span>管理后台</button><?php endif; ?>
+            <button type="button" id="sideAppsMore" class="apps-more-btn" onclick="toggleSideAppsMore()"><span>⋯</span>更多功能</button>
           </div>
+          <div class="side-sec-note">常用入口先放着，其他工具点「更多功能」展开。</div>
         </div>
       </section>
 
@@ -676,14 +679,14 @@ input,textarea,select{font-family:inherit}
         <div class="side-sec-head">
           <button type="button" class="cat-toggle" onclick="toggleSideCat('rooms')">
             <svg class="cat-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="m6 9 6 6 6-6"/></svg>
-            <span>💬 常用群聊</span>
+            <span>💬 群聊</span>
             <em class="cat-count" id="roomCatCount"><?php echo count($rooms); ?></em>
             <span class="side-count-ghost" id="roomTabCount" style="display:none"><?php echo count($rooms); ?></span>
           </button>
           <button type="button" class="side-sec-add" onclick="openCreateRoomModal()" title="新建群聊">＋</button>
         </div>
         <div class="side-sec-body">
-          <div class="side-scope-hint" id="roomScopeHint">归属：主服务器</div>
+          <div class="side-scope-hint" id="roomScopeHint">正在看：主服务器</div>
           <div class="room-list" id="roomListMobile">
             <?php foreach ($rooms as $r):
               $locked = !empty($r['password']);
@@ -1229,6 +1232,21 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
+<!-- ============ 模态：新手指引 ============ -->
+<div class="modal-overlay" id="guideModal" onclick="if(event.target===this)closeModal('guideModal')">
+  <div class="modal-box guide-box">
+    <h3>🧭 一分钟看懂 ChatLite</h3>
+    <div class="guide-list">
+      <div class="guide-step"><span class="gs-n">1</span><div><b>先看左上角「当前位置」</b><p>它决定左侧「群聊」里显示哪个圈子的群聊：主服务器 = 官方大厅；也可以切到某个社区或服务器。好友私聊永远不受影响。</p></div></div>
+      <div class="guide-step"><span class="gs-n">2</span><div><b>想聊天：新建 / 加入群聊</b><p>点蓝色「新建群聊」或「加入群聊」。新建时可以勾选多个归属，一个群聊能同时出现在几个圈子里。</p></div></div>
+      <div class="guide-step"><span class="gs-n">3</span><div><b>想有自己的圈子：建服务器 / 建社区</b><p>「服务器广场」里可以建服务器、在服务器里开频道；VIP 和版主还能建社区，把多个服务器收进来。不想公开归属人，所以别人的服务器不会写是谁建的。</p></div></div>
+      <div class="guide-step"><span class="gs-n">4</span><div><b>金币怎么来、怎么花</b><p>金币不能充值：每日签到、做任务、玩小游戏都能赚。建群聊 / 建服务器要花金币，身份越高越便宜；连续签到和做任务还能自动升 VIP。</p></div></div>
+      <div class="guide-step"><span class="gs-n">5</span><div><b>管群和找记录</b><p>群主或管理员点右上角「群详情」，可以改群归属、清空或删除群聊；点放大镜「🔍」可以按关键词、类型、发送人、日期找聊天记录。</p></div></div>
+    </div>
+    <div class="btn-row"><button class="btn-confirm" onclick="closeModal('guideModal')">知道啦，开始聊天</button></div>
+  </div>
+</div>
+
 <!-- ============ 模态：新建群聊 ============ -->
 <div class="modal-overlay" id="createRoomModal">
   <div class="modal-box">
@@ -1687,12 +1705,12 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z"></script>
+<script src="assets/js/chat.js?v=20261221z2"></script>
 <script src="assets/js/social.js?v=20261221x"></script>
 <script src="assets/js/server-workspace.js?v=20261221x"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
-<script src="assets/js/sidebar.js?v=20261221x"></script>
-<script src="assets/js/season.js?v=20261220v2"></script>
+<script src="assets/js/sidebar.js?v=20261221z2"></script>
+<script src="assets/js/season.js?v=20261221z2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

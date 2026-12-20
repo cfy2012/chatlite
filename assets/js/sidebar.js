@@ -135,7 +135,7 @@
     const rt = document.getElementById('roomTabCount');
     if (rt) rt.textContent = rooms.length;
     const hint = document.getElementById('roomScopeHint');
-    if (hint) hint.textContent = '归属：' + (sbParentDef(pid).name || '主服务器');
+    if (hint) hint.textContent = '正在看：' + (sbParentDef(pid).name || '主服务器');
   }
 
   /* ---------- 当前父级切换器 ---------- */
@@ -150,13 +150,13 @@
     const menu = document.getElementById('parentScopeMenu');
     if (!menu) return;
     const list = (sbData.parents && sbData.parents.length) ? sbData.parents : [sbParentDef('main')];
-    menu.innerHTML = '<div class="pm-title">切换到父级</div>' + list.map(function (p) {
+    menu.innerHTML = '<div class="pm-title">要逛哪个圈子？</div>' + list.map(function (p) {
       return '<button type="button" class="pm-item' + (p.id === sbActiveParent ? ' active' : '') + '" onclick="switchParentScope(\'' + sbEsc(p.id) + '\')">' +
         '<span class="pm-ico">' + sbEsc(p.icon || '🏛️') + '</span>' +
         '<span class="pm-txt"><b>' + sbEsc(p.name || '') + '</b><i>' + sbEsc(p.sub || (p.type === 'community' ? '用户社区' : (p.type === 'server' ? '服务器' : '官方大厅'))) + '</i></span>' +
         (p.id === sbActiveParent ? '<span class="pm-check">✓</span>' : '') +
       '</button>';
-    }).join('') + '<div class="pm-foot">群聊可同时归属多个父级；私信不受父级限制。</div>';
+    }).join('') + '<div class="pm-foot">切换后，下面「群聊」只显示这个圈子的群聊；好友私聊在「好友私聊」里，不受影响。</div>';
   }
   function toggleParentScope(ev) {
     if (ev) ev.stopPropagation();
@@ -171,6 +171,7 @@
     if (m) m.hidden = true;
     sbRenderParentScope();
     sbRenderRooms();
+    if (typeof sbToast === 'function') sbToast('已切到「' + (sbParentDef(sbActiveParent).name || '主服务器') + '」');
   }
   function openCreateRoomModalDefault() {
     if (typeof window.openCreateRoomModal === 'function') window.openCreateRoomModal();
@@ -227,19 +228,8 @@
     const dayIdx = Math.floor(now.getTime() / 86400000) % SB_QUOTES.length;
     const online = parseInt(sbData.online_count || 0, 10);
     const rooms = (sbData.rooms || []).filter(r => !r.server_id);
-    const recent = rooms.filter(r => r.last && r.last.timestamp).sort((a, b) => (b.last.timestamp || 0) - (a.last.timestamp || 0)).slice(0, 2);
-    const recentHtml = recent.length ? recent.map(r => {
-      const l = r.last;
-      const safeId = String(r.id || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-      const t = sbTime(l.timestamp || 0);
-      return `<button type="button" class="vibe-msg" onclick="switchRoom('${safeId}')">
-        <span class="vibe-msg-av">${sbEsc((r.name || '群').charAt(0))}</span>
-        <span class="vibe-msg-body"><b>${sbEsc(r.name || '群聊')}</b><i>${sbEsc(l.name ? l.name + '：' : '')}${sbEsc(l.preview || '')}</i></span>
-        <em>${sbEsc(t)}</em>
-      </button>`;
-    }).join('') : '<div class="vibe-empty">大厅现在静悄悄的，来发第一句吧 ☕</div>';
     box.innerHTML = `
-      <div class="vibe-card">
+      <div class="vibe-card vibe-compact">
         <div class="vibe-greet">
           <span class="vibe-emoji">${gIcon}</span>
           <div><b>${greet}，${sbEsc(uname)}</b><i>${sub}</i></div>
@@ -249,12 +239,6 @@
           <span><b>${online}</b> 人在线</span><i>·</i>
           <span><b>${rooms.length}</b> 个群聊</span><i>·</i>
           <span>${now.getMonth() + 1}月${now.getDate()}日 周${wd}</span>
-        </div>
-        <div class="vibe-recent-title">🫖 刚刚的动静</div>
-        <div class="vibe-recent">${recentHtml}</div>
-        <div class="vibe-actions">
-          <button type="button" onclick="openAppView('servers')">🖥️ 逛逛服务器</button>
-          <button type="button" onclick="switchRoom('lobby')">💬 去大厅坐坐</button>
         </div>
       </div>`;
   }
@@ -332,6 +316,13 @@
     try { localStorage.setItem('cl_side_cats', JSON.stringify(sbCats)); } catch (e) {}
     sbApplyCats();
   }
+  function toggleSideAppsMore() {
+    const grid = document.getElementById('sideAppsGrid');
+    const btn = document.getElementById('sideAppsMore');
+    if (!grid) return;
+    const open = grid.classList.toggle('expanded');
+    if (btn) btn.innerHTML = open ? '<span>▴</span>收起功能' : '<span>⋯</span>更多功能';
+  }
 
   /* ---------- 搜索过滤 ---------- */
   function sbApplySearch() {
@@ -369,6 +360,7 @@
     }
     const awrap = document.getElementById('sideAppsGrid');
     if (awrap) {
+      awrap.classList.toggle('searching', !!q);
       awrap.querySelectorAll('button').forEach(el => {
         const ok = !q || (el.textContent || '').toLowerCase().indexOf(q) >= 0;
         el.style.display = ok ? '' : 'none';
@@ -528,6 +520,7 @@
   window.sidebarOpenRoomSettings = sidebarOpenRoomSettings;
   window.sidebarClearSearch = sidebarClearSearch;
   window.toggleSideCat = toggleSideCat;
+  window.toggleSideAppsMore = toggleSideAppsMore;
   window.toggleParentScope = toggleParentScope;
   window.switchParentScope = switchParentScope;
   window.sbParentOptions = sbParentOptions;
