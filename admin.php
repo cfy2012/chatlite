@@ -11,15 +11,15 @@ $user = $_SESSION['user'];
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>管理面板 - 轻量聊天室</title>
-<link rel="stylesheet" href="assets/css/style.css?v=20261220p">
+<link rel="stylesheet" href="assets/css/style.css?v=20261220q">
 <link rel="stylesheet" href="assets/css/themes/default.css" id="theme-css">
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220p">
-<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220p">
-<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220p">
+<link rel="icon" type="image/jpeg" href="assets/logo.jpg?v=20261220q">
+<link rel="shortcut icon" type="image/jpeg" href="assets/logo.jpg?v=20261220q">
+<link rel="apple-touch-icon" href="assets/logo.jpg?v=20261220q">
 <style>
 .admin-layout{max-width:1200px;margin:0 auto;padding:24px}
 .admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px}
@@ -43,6 +43,14 @@ table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--border)}
 th{color:var(--text-secondary);font-weight:600;font-size:12px}
 td{color:var(--text-primary)}
+/* 表格防溢出：长邮箱/编码在单元格内换行，窄屏在卡片内部横向滚动，不再露到卡片外 */
+.panel-card{overflow-x:auto}
+.admin-table th,.admin-table td{overflow-wrap:anywhere;word-break:break-word;vertical-align:middle}
+.admin-table td code{word-break:break-all}
+.users-table td:nth-child(3){max-width:150px}
+.users-table td:nth-child(4){max-width:210px;word-break:break-all}
+.logs-table td:nth-child(1){max-width:200px}
+@media (max-width:760px){.admin-table{min-width:620px}}
 .role-badge{font-size:10px;padding:2px 8px;border-radius:10px;font-weight:600;display:inline-block}
 .role-0{background:#e84393;color:#fff}
 .role-1{background:#ff4757;color:#fff}
@@ -126,7 +134,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <h3>👥 用户列表 <span style="font-size:12px;color:var(--text-secondary);font-weight:400">（超级管理员可修改角色和删除）</span></h3>
         <button class="btn-sm primary" onclick="openCreateUser()">＋ 创建用户</button>
       </div>
-      <table>
+      <table class="admin-table users-table">
         <thead><tr><th>头像</th><th>昵称</th><th>编码</th><th>邮箱</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
         <tbody id="userTableBody"><tr><td colspan="8" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
       </table>
@@ -142,7 +150,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <input type="text" id="newRoomPwd" class="pwd" placeholder="访问密码（可选，留空则公开）" maxlength="30">
         <button class="btn-sm primary" onclick="addRoom()">＋ 创建房间</button>
       </div>
-      <table>
+      <table class="admin-table">
         <thead><tr><th>房间名</th><th>ID</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead>
         <tbody id="roomTableBody"><tr><td colspan="5" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
       </table>
@@ -164,8 +172,17 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 登录日志 -->
   <div class="tab-content" id="tab-logs">
     <div class="panel-card">
-      <h3>📋 最近登录日志（50条）</h3>
-      <table>
+      <div class="panel-head">
+        <h3><span>📋 最近登录日志（<span id="logCountLabel">10</span> 条）</span></h3>
+        <select id="logLimitSelect" class="role-select" onchange="changeLogLimit()" title="显示条数">
+          <option value="10">显示 10 条</option>
+          <option value="20">显示 20 条</option>
+          <option value="30">显示 30 条</option>
+          <option value="40">显示 40 条</option>
+          <option value="50">显示 50 条</option>
+        </select>
+      </div>
+      <table class="admin-table logs-table">
         <thead><tr><th>用户</th><th>时间</th><th>IP</th></tr></thead>
         <tbody id="logTableBody"><tr><td colspan="3" style="text-align:center;color:var(--text-secondary)">加载中...</td></tr></tbody>
       </table>
@@ -207,7 +224,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   <!-- 关于系统 -->
   <div class="tab-content" id="tab-about">
     <div class="panel-card" style="text-align:center;padding:36px 22px 28px">
-      <img src="assets/icons/bird-logo.png?v=20261220p" alt="ChatLite Logo"
+      <img src="assets/icons/bird-logo.png?v=20261220q" alt="ChatLite Logo"
            onerror="this.onerror=null;this.src='assets/logo.jpg';"
            style="width:140px;height:140px;border-radius:32px;object-fit:cover;
                   box-shadow:0 14px 40px rgba(20,30,60,.18);
@@ -217,7 +234,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220p
+        🐦 v2026.12.20 <span style="opacity:.5">·</span> build 20261220q
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -277,7 +294,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
         <div class="tool-item">
           <div class="tool-title">⭐ 我的收藏</div>
           <div class="tool-desc">查看已收藏的消息、文件、图片、语音。</div>
-          <a class="btn-sm primary" href="favorites.html?v=20261220p" target="_blank">打开收藏页</a>
+          <a class="btn-sm primary" href="favorites.html?v=20261220q" target="_blank">打开收藏页</a>
         </div>
         <div class="tool-item">
           <div class="tool-title">📖 朋友圈</div>
@@ -295,7 +312,8 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.20 build p</b> · 修复头部「⋯」菜单被消息遮挡（层级置顶）；新增 Discord 式「服务器」概念与服主管理面板（频道/成员/邀请码/解散）；新增 Open API v1（令牌/读写权限/限流/审计/CORS 白名单）；新增服务器频道访问控制与 IDOR 防护</li>
+        <li><b>v2026.12.20 build q</b> · 管理后台「最近登录日志」条数可调（10/20/30/40/50，默认 10，本机记住选择）；用户/日志表格长邮箱与编码自动换行、卡片内横向滚动，修复文字露到卡片外；后台表格字段统一转义</li>
+<li><b>v2026.12.20 build p</b> · 修复头部「⋯」菜单被消息遮挡（层级置顶）；新增 Discord 式「服务器」概念与服主管理面板（频道/成员/邀请码/解散）；新增 Open API v1（令牌/读写权限/限流/审计/CORS 白名单）；新增服务器频道访问控制与 IDOR 防护</li>
         <li><b>v2026.12.20 build o</b> · Discord 式侧栏：有新消息的房间/私信自动浮到最上面并弹出高亮动画，侧栏改为每 5 秒轮询，未读房间加粗白字</li>
         <li><b>v2026.12.20 build n</b> · 手机端聊天头部新增「⋯」更多菜单：语音/视频通话、主题、朋友圈、游戏中心、导出、成员、管理后台、退出全部收进三点菜单，手机端功能不再缺失</li>
         <li><b>v2026.12.20 build m</b> · 彻底去掉手机/窄屏遮挡：GitHub 悬浮球所有尺寸强制隐藏；窄屏隐藏消息悬停操作条（改用表情按钮/长按菜单），不再盖住消息文字</li>
@@ -345,7 +363,7 @@ select.role-select{padding:5px 8px;border-radius:6px;font-size:12px;border:1px s
   </div>
 </div>
 
-<script src="assets/js/admin.js?v=20261220p"></script>
-<script src="assets/js/pwa.js?v=20261220p"></script>
+<script src="assets/js/admin.js?v=20261220q"></script>
+<script src="assets/js/pwa.js?v=20261220q"></script>
 </body>
 </html>

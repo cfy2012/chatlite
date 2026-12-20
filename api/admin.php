@@ -189,8 +189,10 @@ function stats() {
 function logs() {
     $logs = read_json('login_log.json');
     $logs = array_reverse($logs);
-    $logs = array_slice($logs, 0, 50);
-    echo json_encode(['logs' => $logs]);
+    $limit = (int)($_GET['limit'] ?? 10);
+    if (!in_array($limit, [10, 20, 30, 40, 50], true)) $limit = 10;
+    $logs = array_slice($logs, 0, $limit);
+    echo json_encode(['logs' => $logs, 'limit' => $limit]);
 }
 
 // 管理员创建用户

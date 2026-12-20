@@ -78,11 +78,11 @@ async function loadUsers() {
       return '<tr>' +
         '<td>' + avatar + '</td>' +
         '<td>' + escapeHtml(u.name) + '</td>' +
-        '<td><code>' + (u.code || '-') + '</code></td>' +
-        '<td>' + (u.email || '-') + '</td>' +
+        '<td><code>' + escapeHtml(u.code || '-') + '</code></td>' +
+        '<td>' + escapeHtml(u.email || '-') + '</td>' +
         '<td><span class="role-badge ' + (roleClasses[u.role] || 'role-4') + '">' + (roleNames[u.role] || '用户') + '</span></td>' +
         '<td><span class="' + (u.status ? 'status-active' : 'status-banned') + '">' + (u.status ? '正常' : '禁用') + '</span></td>' +
-        '<td style="font-size:12px;color:var(--text-secondary)">' + (u.created_at || '-') + '</td>' +
+        '<td style="font-size:12px;color:var(--text-secondary)">' + escapeHtml(u.created_at || '-') + '</td>' +
         '<td>' +
         '<button class="btn-sm" onclick="toggleUser(\'' + u.id + '\')">' + (u.status ? '禁用' : '启用') + '</button>' +
         '<button class="btn-sm" onclick="changeRole(\'' + u.id + '\',' + u.role + ')">改角色</button>' +
@@ -282,22 +282,42 @@ async function setRoomPwd(roomId) {
   } catch(e) { alert('操作失败'); }
 }
 
+// 登录日志显示条数（10/20/30/40/50，本机记住选择）
+let logLimit = parseInt(localStorage.getItem('cl_admin_log_limit') || '10', 10);
+if ([10, 20, 30, 40, 50].indexOf(logLimit) < 0) logLimit = 10;
+function changeLogLimit() {
+  const sel = document.getElementById('logLimitSelect');
+  const v = parseInt(sel ? sel.value : '10', 10);
+  logLimit = [10, 20, 30, 40, 50].indexOf(v) >= 0 ? v : 10;
+  try { localStorage.setItem('cl_admin_log_limit', String(logLimit)); } catch (e) {}
+  loadLogs();
+}
 // 加载日志
 async function loadLogs() {
   const tbody = document.getElementById('logTableBody');
   if (!tbody) return;
+  const sel = document.getElementById('logLimitSelect');
+  if (sel) sel.value = String(logLimit);
+  const lbl = document.getElementById('logCountLabel');
+  if (lbl) lbl.textContent = String(logLimit);
   try {
-    const res = await fetch('api/admin.php?action=logs');
+    const res = await fetch('api/admin.php?action=logs&limit=' + logLimit, {cache:'no-store'});
     const data = await res.json();
     if (!data.logs || data.logs.length === 0) {
       tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--text-secondary)">暂无日志</td></tr>';
       return;
     }
     tbody.innerHTML = data.logs.map(l =>
-      '<tr><td>' + escapeHtml(l.name) + '</td><td>' + l.time + '</td><td style="font-size:12px;color:var(--text-secondary)">' + (l.ip || '-') + '</td></tr>'
+      '<tr><td>' + escapeHtml(l.name) + '</td><td>' + escapeHtml(l.time) + '</td><td style="font-size:12px;color:var(--text-secondary)">' + escapeHtml(l.ip || '-') + '</td></tr>'
     ).join('');
   } catch(e) { tbody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:var(--danger)">加载失败</td></tr>'; }
 }
+document.addEventListener('DOMContentLoaded', () => {
+  const sel = document.getElementById('logLimitSelect');
+  if (sel) sel.value = String(logLimit);
+  const lbl = document.getElementById('logCountLabel');
+  if (lbl) lbl.textContent = String(logLimit);
+});
 
 // 导入数据
 async function importData() {
