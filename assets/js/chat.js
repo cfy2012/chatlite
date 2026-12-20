@@ -1240,7 +1240,7 @@ function openCreateRoomModal() {
     if (!costEl || w.error) return;
     const c = parseInt(w.room_cost || 0, 10);
     costEl.innerHTML = c > 0
-      ? '当前身份「' + esc(w.role_name || '普通用户') + '」：创建群聊 <b>' + c + ' 金币</b>（余额 ' + parseInt(w.coins || 0, 10) + '）；VIP 40 / 版主 30 / 管理员免费'
+      ? '当前身份「' + esc(w.role_name || '普通用户') + '」：创建群聊 <b>' + c + ' 积分</b>（余额 ' + parseInt(w.coins || 0, 10) + '）；VIP 40 / 版主 30 / 管理员免费'
       : '当前身份「' + esc(w.role_name || '管理员') + '」：创建群聊免费';
     costEl.dataset.cost = c;
   }).catch(function () {});
@@ -1261,7 +1261,7 @@ async function submitCreateRoom() {
     const data = await res.json();
     if (data.error) { toast(data.error); return; }
     closeModal('createRoomModal');
-    toast(data.cost ? '群聊已创建（花费 ' + data.cost + ' 金币）' : '群聊已创建');
+    toast(data.cost ? '群聊已创建（花费 ' + data.cost + ' 积分）' : '群聊已创建');
     if (data.room) {
       showRoomInviteCard(data.room);
       try { refreshRoomListAfterCreate(data.room); } catch (e) {}

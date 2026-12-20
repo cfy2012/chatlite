@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221z2">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z4">
 </head>
 <body class="page-gradient">
 
@@ -525,6 +525,9 @@ input,textarea,select{font-family:inherit}
     </button>
     <button class="rail-btn" data-rail="games" data-tip="游戏中心" onclick="openAppView('games')">
       <svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="4"/><path d="M6 12h4m-2-2v4M15 11h.01M18 13h.01"/></svg>
+    </button>
+    <button class="rail-btn" data-rail="points" data-tip="积分中心" onclick="openPointsCenter()">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3h4"/></svg>
     </button>
     <button class="rail-btn" data-rail="community" data-tip="社区广场" onclick="openAppView('community')">
       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/></svg>
@@ -661,8 +664,7 @@ input,textarea,select{font-family:inherit}
           <div class="side-apps-grid" id="sideAppsGrid">
             <button type="button" onclick="openAppView('servers')"><span>🧭</span>服务器广场</button>
             <button type="button" onclick="openAppView('contacts')"><span>📇</span>通讯录</button>
-            <button type="button" onclick="openTasksSheet()"><span>🪙</span>金币钱包</button>
-            <button type="button" onclick="openShopSheet()"><span>🛒</span>商店</button>
+            <button type="button" onclick="openPointsCenter()"><span>🪙</span>积分中心</button>
             <button type="button" onclick="openAppView('games')"><span>🎮</span>游戏中心</button>
             <button type="button" class="easy-extra" onclick="openAppView('moments')"><span>🖼️</span>朋友圈</button>
             <button type="button" class="easy-extra" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
@@ -1240,7 +1242,7 @@ input,textarea,select{font-family:inherit}
       <div class="guide-step"><span class="gs-n">1</span><div><b>先看左上角「当前位置」</b><p>它决定左侧「群聊」里显示哪个圈子的群聊：主服务器 = 官方大厅；也可以切到某个社区或服务器。好友私聊永远不受影响。</p></div></div>
       <div class="guide-step"><span class="gs-n">2</span><div><b>想聊天：新建 / 加入群聊</b><p>点蓝色「新建群聊」或「加入群聊」。新建时可以勾选多个归属，一个群聊能同时出现在几个圈子里。</p></div></div>
       <div class="guide-step"><span class="gs-n">3</span><div><b>想有自己的圈子：建服务器 / 建社区</b><p>「服务器广场」里可以建服务器、在服务器里开频道；VIP 和版主还能建社区，把多个服务器收进来。不想公开归属人，所以别人的服务器不会写是谁建的。</p></div></div>
-      <div class="guide-step"><span class="gs-n">4</span><div><b>金币怎么来、怎么花</b><p>金币不能充值：每日签到、做任务、玩小游戏都能赚。建群聊 / 建服务器要花金币，身份越高越便宜；连续签到和做任务还能自动升 VIP。</p></div></div>
+      <div class="guide-step"><span class="gs-n">4</span><div><b>想赚积分：去「积分中心」</b><p>积分（积分）不能充值：在独立的「积分中心」里每日签到、做任务、在积分商店兑换，玩小游戏也能赚。建群聊 / 建服务器会花积分，身份越高越便宜；连续签到和做任务还能自动升 VIP。</p></div></div>
       <div class="guide-step"><span class="gs-n">5</span><div><b>管群和找记录</b><p>群主或管理员点右上角「群详情」，可以改群归属、清空或删除群聊；点放大镜「🔍」可以按关键词、类型、发送人、日期找聊天记录。</p></div></div>
     </div>
     <div class="btn-row"><button class="btn-confirm" onclick="closeModal('guideModal')">知道啦，开始聊天</button></div>
@@ -1267,7 +1269,7 @@ input,textarea,select{font-family:inherit}
       <label>归属父级（可多选，群聊可同时挂在多个父级下）</label>
       <div class="parent-pick" id="newRoomParents"><div class="tiny-empty">加载中…</div></div>
     </div>
-    <div class="create-cost-line" id="newRoomCost">普通用户 60 金币 / 群聊 · VIP 40 · 版主 30 · 管理员免费</div>
+    <div class="create-cost-line" id="newRoomCost">普通用户 60 积分 / 群聊 · VIP 40 · 版主 30 · 管理员免费</div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('createRoomModal')">取消</button>
       <button class="btn-confirm" onclick="submitCreateRoom()">创建</button>
@@ -1705,8 +1707,8 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z2"></script>
-<script src="assets/js/social.js?v=20261221x"></script>
+<script src="assets/js/chat.js?v=20261221z3"></script>
+<script src="assets/js/social.js?v=20261221z4"></script>
 <script src="assets/js/server-workspace.js?v=20261221x"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
 <script src="assets/js/sidebar.js?v=20261221z2"></script>

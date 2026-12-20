@@ -7,7 +7,7 @@
   'use strict';
 
   const $v = id => document.getElementById(id);
-  const VIEWS = ['discover', 'moments', 'games', 'miniapps', 'community', 'contacts', 'me', 'favorites', 'servers', 'api'];
+  const VIEWS = ['discover', 'moments', 'games', 'miniapps', 'community', 'contacts', 'me', 'favorites', 'servers', 'api', 'points'];
   const THEME_LIST = ['default', 'dark', 'warm', 'nature', 'ocean', 'sunset'];
   const state = {
     view: null,
@@ -122,12 +122,14 @@
     layer.hidden = false;
     document.body.classList.add('view-open');
     // 手机端保留当前房间状态：关闭视图后可回到原聊天，左侧 Dock 始终可切换
-    setTabActive(['contacts', 'discover', 'me', 'servers'].includes(name) ? name : (name === 'favorites' ? 'servers' : 'discover'));
+    const tabMap = { contacts: 'contacts', discover: 'discover', me: 'servers', servers: 'servers', points: '' };
+    setTabActive(tabMap[name] !== undefined ? tabMap[name] : (name === 'favorites' ? 'servers' : 'discover'));
     if (typeof window.setRailActive === 'function') window.setRailActive(name);
     setUrlView(name);
     const body = $v('viewBody');
     body.scrollTop = 0;
-    if (name === 'discover') renderDiscover();
+    if (name === 'points') renderPoints();
+    else if (name === 'discover') renderDiscover();
     else if (name === 'moments') renderMoments();
     else if (name === 'games') renderGames();
     else if (name === 'miniapps') renderMiniApps();
@@ -170,6 +172,11 @@
     body.innerHTML = `
       <div class="view-inner">
         <div class="discover-grid">
+          <button class="discover-item" onclick="openPointsCenter()">
+            <span class="di-icon">🪙</span>
+            <span class="di-body"><span class="di-title">积分中心</span><span class="di-sub">签到 · 任务 · 商店 · 明细</span></span>
+            <span class="di-arrow">›</span>
+          </button>
           <button class="discover-item" onclick="openAppView('moments')">
             <span class="di-icon">🖼️</span>
             <span class="di-body"><span class="di-title">朋友圈</span><span class="di-sub">全员动态 · 点赞 · 评论</span></span>
@@ -529,12 +536,12 @@
   async function openGameById(id) {
     const g = (state.games || []).find(x => x.id === id);
     if (!g) { toastS('游戏不存在'); return; }
-    // build t: 金币入场 / 限免活动
+    // build t: 积分入场 / 限免活动
     try {
       const pay = await postJSON('api/economy.php?action=game_access', { game: id });
       if (pay.error) { toastS(pay.error); return; }
       if (pay.free) toastS('🎉 ' + (pay.reason || '限免中') + '，免费畅玩');
-      else if (pay.cost) toastS('已花费 ' + pay.cost + ' 金币入场，剩余 ' + pay.coins + ' 金币');
+      else if (pay.cost) toastS('已花费 ' + pay.cost + ' 积分入场，剩余 ' + pay.coins + ' 积分');
     } catch (e) { /* 经济接口异常时不阻断游戏本体 */ }
     const overlay = $v('gameOverlay');
     const frame = $v('gameFrame');
@@ -1102,7 +1109,7 @@
     // 每次从 rail「发现服务器」进来都回到广场标签，避免停留在上次的创建/管理状态
     if (!srvState.keepTab) { srvState.tab = 'plaza'; srvState.showCreate = false; srvState.sel = ''; }
     srvState.keepTab = false;
-    setHead('服务器广场', '<button class="vh-btn" onclick="openTasksSheet()">🎁 签到/任务</button><button class="vh-btn" onclick="openShopSheet()">🛒 商店</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建</button>');
+    setHead('服务器广场', '<button class="vh-btn" onclick="openPointsCenter()">🪙 积分中心</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建</button>');
     const theme = localStorage.getItem('chat_theme') || 'default';
     const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
     $v('viewBody').innerHTML = `
@@ -1116,7 +1123,7 @@
               <div class="srv-hero-bio">发现页：看看大家建了哪些服务器。加入后从最左侧服务器图标进入，侧栏会切换成它的频道列表；好友私信和普通群聊在主页（左上角小鸟）。</div>
             </div>
             <div class="srv-hero-actions">
-              <button class="srv-coin-pill" onclick="openTasksSheet()" title="金币钱包"><span>🪙</span><b id="srvCoinCount">—</b><i>金币</i></button>
+              <button class="srv-coin-pill" onclick="openPointsCenter()" title="打开积分中心"><span>🪙</span><b id="srvCoinCount">—</b><i>积分</i></button>
               <button class="srv-hbtn" onclick="openDrawer('me')">✏️ 资料</button>
             </div>
           </div>
@@ -1137,7 +1144,7 @@
         <div class="srv-quick">
           <button class="srv-qbtn" onclick="serverOpenMessages()"><span>💬</span><b>好友私信</b><i>左侧栏直接聊</i></button>
           <button class="srv-qbtn" onclick="openAppView('miniapps')"><span>🧩</span><b>小程序平台</b><i>大家写的小工具</i></button>
-          <button class="srv-qbtn" onclick="openAppView('games')"><span>🎮</span><b>游戏中心</b><i>金币入场 / 限免</i></button>
+          <button class="srv-qbtn" onclick="openAppView('games')"><span>🎮</span><b>游戏中心</b><i>积分入场 / 限免</i></button>
           <button class="srv-qbtn" onclick="openAppView('api')"><span>🔌</span><b>开放 API</b><i>令牌与接入文档</i></button>
         </div>
         <section class="srv-prefs">
@@ -1191,7 +1198,7 @@
     const set = (id, v) => { const el = $v(id); if (el) el.textContent = String(v); };
     set('srvCoinCount', w.coins);
     set('srvRolePill', w.role_name + (w.vip_active ? ' · VIP生效中' : ''));
-    set('srvQuotaLine', '数量不限 · 建群聊 ' + (w.room_cost ? w.room_cost + ' 金币' : '免费') + ' · 建服务器 ' + (w.server_cost ? w.server_cost + ' 金币' : '免费'));
+    set('srvQuotaLine', '数量不限 · 建群聊 ' + (w.room_cost ? w.room_cost + ' 积分' : '免费') + ' · 建服务器 ' + (w.server_cost ? w.server_cost + ' 积分' : '免费'));
     set('srvStatOwned', w.owned_servers);
   }
   async function loadMyServers() {
@@ -1228,76 +1235,177 @@
     if (roomsTab && typeof window.switchSidePane === 'function') window.switchSidePane('rooms', roomsTab);
     if (window.innerWidth <= 880) toastS('在左侧「私信」标签里点好友即可发消息');
   }
-  // ---------- 金币：签到 / 任务 / 商店 / 账单 ----------
+  // ---------- 积分中心（独立界面：概览 / 任务 / 商店 / 明细） ----------
+  const pointsState = { tab: 'overview' };
+  function openPointsCenter() {
+    pointsState.tab = 'overview';
+    openAppView('points');
+  }
+  function pointsSwitchTab(tab) {
+    if (!['overview', 'tasks', 'shop', 'ledger'].includes(tab)) tab = 'overview';
+    pointsState.tab = tab;
+    if (!srvState.wallet) { loadEconomy().then(renderPointsBody); return; }
+    renderPointsBody();
+    const body = $v('viewBody'); if (body) body.scrollTop = 0;
+  }
+  function pointsRefresh() {
+    loadEconomy().then(() => { renderPointsBody(); toastS('积分数据已刷新'); });
+  }
+  function renderPoints() {
+    setHead('积分中心', '<button class="vh-btn" onclick="pointsRefresh()">⟳ 刷新</button>');
+    const body = $v('viewBody');
+    body.innerHTML = '<div class="view-inner pts-page" id="ptsRoot"><div class="tiny-empty">积分中心加载中…</div></div>';
+    body.scrollTop = 0;
+    loadEconomy().then(() => { renderPointsBody(); });
+  }
+  function renderPointsBody() {
+    const root = $v('ptsRoot');
+    if (!root) return;
+    const w = srvState.wallet;
+    if (!w) { root.innerHTML = showEmpty('📡', '积分数据加载失败，请稍后刷新'); return; }
+    const tasks = w.tasks || [];
+    const shop = w.shop || [];
+    const ledger = w.ledger || [];
+    const undone = tasks.filter(t => !t.claimed).length;
+    const tab = pointsState.tab;
+    const isVipPlus = parseInt(w.effective_role, 10) <= 3;
+    const isAdminRole = parseInt(w.effective_role, 10) <= 1;
+
+    // 成长线 / 身份权益卡
+    const promo = w.promo || {};
+    const pDays = Math.min(promo.days || 0, promo.need_days || 7), pTasks = Math.min(promo.tasks || 0, promo.need_tasks || 10), pStreak = Math.min(promo.best_streak || 0, promo.need_streak || 3);
+    let sideCard = '';
+    if (!isVipPlus && !promo.done) {
+      sideCard = `
+        <div class="pts-card">
+          <div class="pts-panel-head"><h4>🌱 成长线 · 自动升级 VIP</h4><span>全部完成自动升级</span></div>
+          <div class="pts-promo">
+            <div class="pts-promo-row"><span>注册天数</span><div class="pts-bar"><i style="width:${Math.round(pDays * 100 / (promo.need_days || 7))}%"></i></div><b>${promo.days || 0}/${promo.need_days || 7}</b></div>
+            <div class="pts-promo-row"><span>累计每日任务</span><div class="pts-bar"><i style="width:${Math.round(pTasks * 100 / (promo.need_tasks || 10))}%"></i></div><b>${promo.tasks || 0}/${promo.need_tasks || 10}</b></div>
+            <div class="pts-promo-row"><span>连续签到（历史最高）</span><div class="pts-bar"><i style="width:${Math.round(pStreak * 100 / (promo.need_streak || 3))}%"></i></div><b>${promo.best_streak || 0}/${promo.need_streak || 3}</b></div>
+            <div class="pts-note">三条全部完成后自动升级为 VIP，可创建社区，建群聊 / 建服务器也更便宜。也可以去商店买 7 天 VIP 体验卡。</div>
+          </div>
+        </div>`;
+    } else {
+      sideCard = `
+        <div class="pts-card">
+          <div class="pts-panel-head"><h4>${isAdminRole ? '👑 管理员权益' : (isVipPlus ? '✨ VIP / 版主权益' : '🌱 身份与权益')}</h4><span>当前身份：${escS(w.role_name)}${w.vip_active ? ' · VIP 生效中' : ''}</span></div>
+          <div class="pts-rights">
+            <div><span>建群聊</span><b>${w.room_cost ? w.room_cost + ' 积分' : '免费'}</b></div>
+            <div><span>建服务器</span><b>${w.server_cost ? w.server_cost + ' 积分' : '免费'}</b></div>
+            <div><span>创建社区</span><b>${w.can_create_community ? '可以' : '需 VIP / 版主'}</b></div>
+            <div><span>服务器数量</span><b>不限</b></div>
+          </div>
+          <div class="pts-note">${isAdminRole ? '管理员建群、建服不花积分，还可以在后台管理主服务器与大厅规则。' : (isVipPlus ? '你是高身份用户：建群建服享受折扣，还可以创建社区。' : '积分不能充值，保持签到和活跃就能慢慢升级。')}</div>
+        </div>`;
+    }
+
+    // 各面板内容
+    let panel = '';
+    if (tab === 'overview') {
+      panel = `
+        <div class="pts-grid">
+          <div class="pts-card">
+            <div class="pts-panel-head"><h4>🌱 怎么获得积分</h4><span>积分不能充值</span></div>
+            <div class="pts-ways">
+              <div class="pts-way"><span class="pw-ico">📅</span><div><b>每日签到</b><i>连续签到奖励更高，今天签到可得 +${w.checked_in_today ? 0 : w.next_checkin_reward} 积分</i></div><button class="pts-mini-btn" onclick="doDailyCheckin()" ${w.checked_in_today ? 'disabled' : ''}>${w.checked_in_today ? '已签到' : '去签到'}</button></div>
+              <div class="pts-way"><span class="pw-ico">✅</span><div><b>每日任务</b><i>发言、玩游戏等日常任务，每天 0 点刷新</i></div><button class="pts-mini-btn" onclick="pointsSwitchTab('tasks')">做任务${undone ? '（' + undone + '）' : ''}</button></div>
+              <div class="pts-way"><span class="pw-ico">🎮</span><div><b>玩游戏</b><i>游戏中心每局消耗积分，节假日限免时免费玩</i></div><button class="pts-mini-btn" onclick="openAppView('games')">去游戏中心</button></div>
+              <div class="pts-way"><span class="pw-ico">💡</span><div><b>花积分的地方</b><i>建群聊 ${w.room_cost ? w.room_cost + ' 积分' : '免费'} · 建服务器 ${w.server_cost ? w.server_cost + ' 积分' : '免费'} · 商店兑换</i></div><button class="pts-mini-btn" onclick="pointsSwitchTab('shop')">看商店</button></div>
+            </div>
+          </div>
+          ${sideCard}
+        </div>`;
+    } else if (tab === 'tasks') {
+      const taskHtml = tasks.map(t => {
+        const can = !t.claimed && (t.key !== 'chat' || t.need);
+        return `<div class="pts-task ${t.claimed ? 'done' : ''}">
+          <span class="pts-task-ico">${t.claimed ? '✅' : (t.key === 'chat' ? '💬' : (t.key === 'game' ? '🎮' : '🎯'))}</span>
+          <div class="pts-task-info"><b>${escS(t.title)}</b><span>${escS(t.desc)}</span></div>
+          <button class="pts-claim-btn ${can ? 'ready' : ''}" ${t.claimed || !can ? 'disabled' : ''} onclick="claimTaskReward('${escS(t.key)}')">${t.claimed ? '已领取' : (t.key === 'chat' && !t.need ? '未发言' : '+' + t.reward + ' 积分')}</button>
+        </div>`;
+      }).join('') || '<div class="tiny-empty">今天没有任务</div>';
+      panel = `<div class="pts-card"><div class="pts-panel-head"><h4>✅ 每日任务</h4><span>每天 0 点刷新 · 完成后手动领取</span></div><div class="pts-tasks">${taskHtml}</div></div>`;
+    } else if (tab === 'shop') {
+      const shopHtml = shop.map(it => {
+        const enough = w.coins >= it.price;
+        return `<div class="pts-shop-item">
+          <div class="pts-shop-icon">${escS(it.icon || '🎁')}</div>
+          <div class="pts-shop-info"><b>${escS(it.name)}</b><span>${escS(it.desc)}</span></div>
+          <button class="pts-buy-btn ${enough ? '' : 'poor'}" onclick="buyShopItem('${escS(it.id)}')">🪙 ${it.price}${enough ? '' : ' · 积分不足'}</button>
+        </div>`;
+      }).join('') || '<div class="tiny-empty">商店暂时没有商品</div>';
+      panel = `<div class="pts-card"><div class="pts-panel-head"><h4>🛒 积分商店</h4><span>当前 ${w.coins} 积分 · 不可充值，只能靠活跃获得</span></div><div class="pts-shop-list">${shopHtml}</div></div>`;
+    } else {
+      const ledgerHtml = ledger.slice(0, 100).map(l => `<div class="pts-ledger-row">
+        <span class="pl-ico">${l.amount >= 0 ? '➕' : '➖'}</span>
+        <div class="pl-main"><b>${escS(l.reason)}</b><i>${escS((l.time || '').slice(0, 16))}</i></div>
+        <span class="pl-amt ${l.amount >= 0 ? 'plus' : 'minus'}">${l.amount >= 0 ? '+' : ''}${l.amount}</span>
+      </div>`).join('') || '<div class="tiny-empty">还没有积分记录，签到或做任务后就会出现在这里</div>';
+      panel = `<div class="pts-card"><div class="pts-panel-head"><h4>🧾 收支明细</h4><span>最近 ${Math.min(ledger.length, 100)} 条记录</span></div><div class="pts-ledger">${ledgerHtml}</div></div>`;
+    }
+
+    root.innerHTML = `
+      <section class="pts-hero">
+        <div class="pts-hero-top">
+          <div class="pts-coin-badge"><span>🪙</span></div>
+          <div class="pts-balance">
+            <small>我的积分</small>
+            <div class="pts-balance-num"><b id="ptsCoinNum">${w.coins}</b><span>积分</span></div>
+            <div class="pts-role-line"><span class="pts-role-pill">${escS(w.role_name)}${w.vip_active ? ' · VIP 生效中' : ''}</span><i>积分不能充值，只能通过签到 / 任务 / 活动获得</i></div>
+          </div>
+          <button class="pts-checkin-btn ${w.checked_in_today ? 'done' : ''}" onclick="doDailyCheckin()" ${w.checked_in_today ? 'disabled' : ''}>${w.checked_in_today ? '✅ 今日已签到 · 连续 ' + w.streak + ' 天' : '📅 立即签到 +' + w.next_checkin_reward + ' 积分'}</button>
+        </div>
+        <div class="pts-stats">
+          <div><b>${w.earned || 0}</b><span>累计获得</span></div>
+          <div><b>${w.spent || 0}</b><span>累计花费</span></div>
+          <div><b>${w.streak || 0} 天</b><span>连续签到</span></div>
+          <div><b>${w.owned_servers || 0} 个</b><span>我的服务器</span></div>
+        </div>
+      </section>
+      <div class="pts-tabs">
+        <button class="pts-tab ${tab === 'overview' ? 'active' : ''}" onclick="pointsSwitchTab('overview')">📊 概览</button>
+        <button class="pts-tab ${tab === 'tasks' ? 'active' : ''}" onclick="pointsSwitchTab('tasks')">✅ 每日任务${undone ? '<em>' + undone + '</em>' : ''}</button>
+        <button class="pts-tab ${tab === 'shop' ? 'active' : ''}" onclick="pointsSwitchTab('shop')">🛒 积分商店</button>
+        <button class="pts-tab ${tab === 'ledger' ? 'active' : ''}" onclick="pointsSwitchTab('ledger')">🧾 收支明细</button>
+      </div>
+      ${panel}`;
+  }
   async function doDailyCheckin() {
     const d = await postJSON('api/economy.php?action=checkin', {});
     if (d.error) { toastS(d.error); if (d.wallet) { srvState.wallet = d.wallet; updateWalletUI(); } return; }
     srvState.wallet = d.wallet; updateWalletUI();
-    toastS('签到成功！+' + d.reward + ' 金币（连续 ' + d.streak + ' 天）');
-    if ($v('tasksSheetRoot')) openTasksSheet();
+    toastS('签到成功！+' + d.reward + ' 积分（连续 ' + d.streak + ' 天）');
+    if (state.view === 'points') renderPointsBody();
+    else if ($v('tasksSheetRoot')) openTasksSheet();
   }
   async function claimTaskReward(key) {
     const d = await postJSON('api/economy.php?action=claim_task', { task: key });
     if (d.error) { toastS(d.error); return; }
     srvState.wallet = d.wallet; updateWalletUI();
-    toastS('任务奖励 +' + d.reward + ' 金币');
-    openTasksSheet();
+    toastS('任务奖励 +' + d.reward + ' 积分');
+    if (state.view === 'points') renderPointsBody();
+    else openTasksSheet();
   }
+  // 旧入口兼容：不再弹混杂的弹层，统一打开独立的积分中心界面
   function openTasksSheet() {
-    const w = srvState.wallet;
-    if (!w) { loadEconomy().then(openTasksSheet); return; }
-    const tasks = (w.tasks || []).map(t => {
-      const can = !t.claimed && (t.key !== 'chat' || t.need);
-      return `<div class="econ-task ${t.claimed ? 'done' : ''}">
-        <div class="econ-task-info"><b>${escS(t.title)}</b><span>${escS(t.desc)}</span></div>
-        <button class="vh-btn ${can ? 'primary' : ''}" ${t.claimed || !can ? 'disabled' : ''} onclick="claimTaskReward('${escS(t.key)}')">${t.claimed ? '已领取' : (t.key === 'chat' && !t.need ? '未发言' : '+' + t.reward + ' 金币')}</button>
-      </div>`;
-    }).join('');
-    const ledger = (w.ledger || []).slice(0, 12).map(l => `<div class="econ-ledger-row"><span>${escS(l.reason)}</span><b class="${l.amount >= 0 ? 'plus' : 'minus'}">${l.amount >= 0 ? '+' : ''}${l.amount}</b><i>${escS((l.time || '').slice(5, 16))}</i></div>`).join('') || '<div class="tiny-empty">还没有金币记录</div>';
-    const promo = w.promo || {};
-    const pDays = Math.min(promo.days || 0, promo.need_days || 7), pTasks = Math.min(promo.tasks || 0, promo.need_tasks || 10), pStreak = Math.min(promo.best_streak || 0, promo.need_streak || 3);
-    const promoHtml = (!promo.done && parseInt(w.effective_role, 10) === 4) ? `
-        <div class="section-label" style="margin-top:14px">🌱 成长线 · 自动升级 VIP</div>
-        <div class="econ-promo">
-          <div class="econ-promo-row"><span>注册天数</span><div class="econ-bar"><i style="width:${Math.round(pDays * 100 / (promo.need_days || 7))}%"></i></div><b>${promo.days || 0}/${promo.need_days || 7}</b></div>
-          <div class="econ-promo-row"><span>累计每日任务</span><div class="econ-bar"><i style="width:${Math.round(pTasks * 100 / (promo.need_tasks || 10))}%"></i></div><b>${promo.tasks || 0}/${promo.need_tasks || 10}</b></div>
-          <div class="econ-promo-row"><span>连续签到（历史最高）</span><div class="econ-bar"><i style="width:${Math.round(pStreak * 100 / (promo.need_streak || 3))}%"></i></div><b>${promo.best_streak || 0}/${promo.need_streak || 3}</b></div>
-          <div class="econ-promo-note">三条全部完成后自动升级为 VIP（也可在商店买 7 天体验卡，或由管理员授予）。VIP 可创建社区，建群聊 ${w.room_cost} 金币 / 建服务器 ${w.server_cost} 金币。</div>
-        </div>` : '';
-    openSheet('金币钱包 · 签到与任务', `
-      <div id="tasksSheetRoot">
-        <div class="econ-wallet-card">
-          <div><span>当前金币</span><b>🪙 ${w.coins}</b></div>
-          <div class="econ-wallet-sub">${escS(w.role_name)} · 建群聊 ${w.room_cost ? w.room_cost + ' 金币' : '免费'} · 建服务器 ${w.server_cost ? w.server_cost + ' 金币' : '免费'} · 拥有 ${w.owned_servers} 个服务器</div>
-          <button class="vh-btn primary econ-checkin-btn" onclick="doDailyCheckin()" ${w.checked_in_today ? 'disabled' : ''}>${w.checked_in_today ? '✅ 今日已签到（连续 ' + w.streak + ' 天）' : '📅 立即签到 +' + w.next_checkin_reward + ' 金币'}</button>
-        </div>
-        ${promoHtml}
-        <div class="section-label" style="margin-top:14px">每日任务</div>
-        <div class="econ-tasks">${tasks}</div>
-        <div class="section-label" style="margin-top:14px">最近金币记录</div>
-        <div class="econ-ledger">${ledger}</div>
-      </div>`);
+    pointsState.tab = 'tasks';
+    if (state.view === 'points') { if (!srvState.wallet) loadEconomy().then(renderPointsBody); else renderPointsBody(); }
+    else openAppView('points');
   }
   async function buyShopItem(itemId) {
-    if (typeof confirm === 'function' && !confirm('确认用金币购买该商品？')) return;
+    if (typeof confirm === 'function' && !confirm('确认用积分购买该商品？')) return;
     const d = await postJSON('api/economy.php?action=buy', { item: itemId });
     if (d.error) { toastS(d.error); if (d.wallet) { srvState.wallet = d.wallet; updateWalletUI(); } return; }
     srvState.wallet = d.wallet; updateWalletUI();
     toastS('购买成功：' + d.item.name);
-    openShopSheet();
+    if (state.view === 'points') renderPointsBody();
+    else openShopSheet();
   }
   function openShopSheet() {
-    const w = srvState.wallet;
-    if (!w) { loadEconomy().then(openShopSheet); return; }
-    const items = (w.shop || []).map(it => `
-      <div class="econ-shop-item">
-        <div class="econ-shop-icon">${escS(it.icon || '🎁')}</div>
-        <div class="econ-shop-info"><b>${escS(it.name)}</b><span>${escS(it.desc)}</span></div>
-        <button class="vh-btn primary" onclick="buyShopItem('${escS(it.id)}')">🪙 ${it.price}</button>
-      </div>`).join('');
-    openSheet('金币商店', `
-      <div class="econ-wallet-inline">🪙 当前金币：<b>${w.coins}</b><span>金币不可充值，只能签到 / 做任务 / 参加活动获得</span></div>
-      <div class="econ-shop-list">${items}</div>`);
+    pointsState.tab = 'shop';
+    if (state.view === 'points') { if (!srvState.wallet) loadEconomy().then(renderPointsBody); else renderPointsBody(); }
+    else openAppView('points');
   }
   // ---------- 社区（版主+） ----------
   function openCommunityForm() {
@@ -1335,7 +1443,7 @@
     if (!n.trim()) { toastS('请填写服务器名称'); return; }
     const d = await postJSON('api/servers.php?action=create', { name: n.trim(), desc: ds.trim(), channel: ch.trim(), community_id: cid });
     if (d.error) { toastS(d.error); if (d.code === 'coins' && srvState.wallet) { srvState.wallet.coins = d.coins; updateWalletUI(); } return; }
-    toastS('服务器已创建' + (d.cost ? '（已花费 ' + d.cost + ' 金币）' : ''));
+    toastS('服务器已创建' + (d.cost ? '（已花费 ' + d.cost + ' 积分）' : ''));
     srvState.showCreate = false;
     srvState.sel = d.server.id;
     await loadServers();
@@ -1576,7 +1684,7 @@
           <div class="srv-desc">${escS(c.desc || '这个社区还没有简介')} · 🏠 ${c.server_count} 个服务器</div></div>
         </div>
       </div>`).join('');
-      root.innerHTML = `${srvState.canCreateCommunity ? `<div class="srv-tip">VIP 和版主可以创建社区，社区下可以挂多个服务器：在「我的服务器 → 管理 → 所属社区」把服务器挂进来；普通用户建群聊 / 服务器需要花金币。</div><div class="srv-row-btns" style="margin-bottom:12px"><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>` : `<div class="srv-tip">社区由 VIP / 版主创建，一个社区可以包含多个服务器。普通用户可以花金币创建群聊和服务器，也可以在商店升级 VIP。</div>`}${cards || '<div class="site-empty"><span class="se-icon">🏛️</span>还没有社区</div>'}`;
+      root.innerHTML = `${srvState.canCreateCommunity ? `<div class="srv-tip">VIP 和版主可以创建社区，社区下可以挂多个服务器：在「我的服务器 → 管理 → 所属社区」把服务器挂进来；普通用户建群聊 / 服务器需要花积分。</div><div class="srv-row-btns" style="margin-bottom:12px"><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>` : `<div class="srv-tip">社区由 VIP / 版主创建，一个社区可以包含多个服务器。普通用户可以花积分创建群聊和服务器，也可以在商店升级 VIP。</div>`}${cards || '<div class="site-empty"><span class="se-icon">🏛️</span>还没有社区</div>'}`;
       return;
     }
     // 我的服务器
@@ -1585,7 +1693,7 @@
     const comSelect = manageableComs.length ? `<select class="srv-input" id="srvNewCommunity"><option value="">不归属社区</option>${manageableComs.map(c => `<option value="${escS(c.id)}">🏛️ ${escS(c.name)}</option>`).join('')}</select>` : '';
     const createBox = srvState.showCreate ? `
       <div class="srv-card srv-form">
-        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 金币' : '管理员免费'} · 数量不限，自由创建</span>` : ''}</div>
+        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 积分' : '管理员免费'} · 数量不限，自由创建</span>` : ''}</div>
         <input class="srv-input" id="srvNewName" maxlength="30" placeholder="服务器名称（必填）">
         <input class="srv-input" id="srvNewDesc" maxlength="120" placeholder="简介（可选）">
         <input class="srv-input" id="srvNewChan" maxlength="20" placeholder="第一个频道名（默认：大厅）">
@@ -1601,7 +1709,7 @@
         </div>
       </div>`;
     const cards = list.map(srvCardMine).join('');
-    root.innerHTML = createBox + joinBox + (cards || '<div class="site-empty"><span class="se-icon">🖥️</span>你还没有服务器，点「＋ 新建」花金币创建一个（也可以直接去服务器广场加入别人的）</div>');
+    root.innerHTML = createBox + joinBox + (cards || '<div class="site-empty"><span class="se-icon">🖥️</span>你还没有服务器，点「＋ 新建」花积分创建一个（也可以直接去服务器广场加入别人的）</div>');
   }
   // ---------- 开放 API（令牌 + 文档） ----------
   function renderApiView() {
@@ -1722,8 +1830,8 @@
         if (d.action === 'spend') {
           const amount = parseInt(d.amount, 10) || 0;
           const reason = String(d.reason || '小程序消费').slice(0, 40);
-          if (amount < 1 || amount > 100) { reply(false, null, '金额需在 1~100 金币'); return; }
-          if (!confirm('小程序「' + app.name + '」请求花费 ' + amount + ' 金币：' + reason + '\n确认支付？')) { reply(false, null, '用户取消支付'); return; }
+          if (amount < 1 || amount > 100) { reply(false, null, '金额需在 1~100 积分'); return; }
+          if (!confirm('小程序「' + app.name + '」请求花费 ' + amount + ' 积分：' + reason + '\n确认支付？')) { reply(false, null, '用户取消支付'); return; }
           const r = await postJSON('api/economy.php?action=app_spend', { app: app.id, amount, reason });
           if (r.error) { reply(false, null, r.error); return; }
           reply(true, { coins: r.coins }); return;
@@ -1774,7 +1882,7 @@
     setHead('小程序平台', '<button class="vh-btn primary" onclick="openMiniAppForm()">＋ 发布小程序</button>');
     $v('viewBody').innerHTML = `
       <div class="view-inner">
-        <div class="srv-tip">轻量小程序平台：把任意 https 网页 / 小游戏做成微应用，在沙箱 iframe 里运行；引入 <code>assets/js/miniapp-sdk.js</code> 后可读取用户昵称、查询/扣除金币、向大厅发消息。算力和文件都走你自己的托管地址，不占 ChatLite 服务器。</div>
+        <div class="srv-tip">轻量小程序平台：把任意 https 网页 / 小游戏做成微应用，在沙箱 iframe 里运行；引入 <code>assets/js/miniapp-sdk.js</code> 后可读取用户昵称、查询/扣除积分、向大厅发消息。算力和文件都走你自己的托管地址，不占 ChatLite 服务器。</div>
         <div class="mini-grid" id="miniGrid"><div class="tiny-empty">加载中…</div></div>
         <div class="srv-card api-doc" style="margin-top:14px">
           <div class="section-label" style="margin-top:0">SDK 快速开始</div>
@@ -1785,7 +1893,7 @@
   await ChatLite.requestSpend(5, '买道具'); // 宿主弹出确认
   await ChatLite.sendToChat('我在小程序里拿到了高分！');
 &lt;/script&gt;</pre>
-          <div class="api-note">宿主（ChatLite）会对每次扣费弹出确认，单次最多 100 金币；iframe 不开启 same-origin，拿不到你的登录 Cookie。</div>
+          <div class="api-note">宿主（ChatLite）会对每次扣费弹出确认，单次最多 100 积分；iframe 不开启 same-origin，拿不到你的登录 Cookie。</div>
         </div>
       </div>`;
     loadMiniApps();
@@ -1874,7 +1982,7 @@
     serverAddMember, serverRemoveMember, serverDelete, serverLeave, serverEnterRoom,
     serverOpenMessages, loadSrvFriendsStat,
     srvSwitchTab, srvOpenCreate, openTasksSheet, doDailyCheckin, claimTaskReward,
-    openShopSheet, buyShopItem, openCommunityForm, createCommunity, serverSetCommunity,
+    openShopSheet, buyShopItem, openPointsCenter, pointsSwitchTab, pointsRefresh, renderPointsBody, openCommunityForm, createCommunity, serverSetCommunity,
     serverJoinOpen, openBotSheet, botSave, botPresetOpenClaw,
     renderMiniApps, loadMiniApps, openMiniApp, closeMiniApp, openMiniAppForm, submitMiniApp, deleteMiniApp,
     renderApiView, loadTokens, apiTokCreate, apiTokRevoke, apiCopyNewToken, apiHideNewToken,

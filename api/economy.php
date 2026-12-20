@@ -1,8 +1,8 @@
 <?php
 /**
- * ChatLite 金币经济 API
+ * ChatLite 积分经济 API
  * 动作：wallet / checkin / claim_task / shop / buy / game_access / app_spend
- * 金币不可充值，只能通过签到、任务、管理员发放获得。
+ * 积分不可充值，只能通过签到、任务、管理员发放获得。
  */
 require_once __DIR__ . '/../config.php';
 header('Content-Type: application/json; charset=utf-8');
@@ -42,7 +42,7 @@ function econ_tasks_state($uid, $wallet) {
 }
 function econ_shop_items() {
     return [
-        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：可创建社区、建群聊 40 金币 / 建服务器 150 金币', 'price' => 300, 'icon' => '👑'],
+        ['id' => 'vip7', 'name' => 'VIP 体验卡（7 天）', 'desc' => '7 天内享 VIP 身份：可创建社区、建群聊 40 积分 / 建服务器 150 积分', 'price' => 300, 'icon' => '👑'],
         ['id' => 'frame_xmas', 'name' => '圣诞限定装扮', 'desc' => '解锁圣诞树主页装扮标识', 'price' => 80, 'icon' => '🎄'],
     ];
 }
@@ -160,7 +160,7 @@ switch ($action) {
         if (!$item) econ_err('商品不存在');
         $d = chatlite_econ_raw();
         $w = ($d['wallets'][$uid] ?? chatlite_econ_default_wallet()) + chatlite_econ_default_wallet();
-        if (intval($w['coins']) < $item['price']) econ_err('金币不足，还差 ' . ($item['price'] - intval($w['coins'])) . ' 金币', 400, ['wallet' => econ_wallet_view($uid, $role)]);
+        if (intval($w['coins']) < $item['price']) econ_err('积分不足，还差 ' . ($item['price'] - intval($w['coins'])) . ' 积分', 400, ['wallet' => econ_wallet_view($uid, $role)]);
         if ($itemId === 'frame_xmas' && in_array('frame_xmas', $w['items'] ?? [], true)) econ_err('你已经拥有这个装扮了');
         $w['coins'] = intval($w['coins']) - $item['price'];
         $w['spent'] = intval($w['spent']) + $item['price'];
@@ -196,7 +196,7 @@ switch ($action) {
             break;
         }
         $cost = 10;
-        if (intval($w['coins']) < $cost) econ_err('金币不足，玩游戏需要 ' . $cost . ' 金币，去签到或做任务赚金币吧', 400, ['coins' => intval($w['coins']), 'need' => $cost]);
+        if (intval($w['coins']) < $cost) econ_err('积分不足，玩游戏需要 ' . $cost . ' 积分，去签到或做任务赚积分吧', 400, ['coins' => intval($w['coins']), 'need' => $cost]);
         $w['coins'] = intval($w['coins']) - $cost;
         $w['spent'] = intval($w['spent']) + $cost;
         $w['game_paid'][$today][$gid] = true;
@@ -212,14 +212,14 @@ switch ($action) {
         $appId = trim((string)($input['app'] ?? ''));
         $amount = intval($input['amount'] ?? 0);
         $reason = trim((string)($input['reason'] ?? '小程序消费'));
-        if ($amount < 1 || $amount > 100) econ_err('单次扣费需在 1~100 金币之间');
+        if ($amount < 1 || $amount > 100) econ_err('单次扣费需在 1~100 积分之间');
         if (mb_strlen($reason) > 40) $reason = mb_substr($reason, 0, 40);
         $apps = read_json('apps.json');
         $app = null;
         foreach ($apps as $a) if (($a['id'] ?? '') === $appId) { $app = $a; break; }
         if (!$app) econ_err('小程序不存在', 404);
         [$ok, $w] = chatlite_econ_spend($uid, $amount, '小程序「' . ($app['name'] ?? $appId) . '」：' . $reason);
-        if (!$ok) econ_err('金币不足', 400, ['coins' => intval($w['coins'])]);
+        if (!$ok) econ_err('积分不足', 400, ['coins' => intval($w['coins'])]);
         echo json_encode(['success' => true, 'spent' => $amount, 'coins' => intval($w['coins'])], JSON_UNESCAPED_UNICODE);
         break;
     }
