@@ -1410,22 +1410,36 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
-<!-- ============ 模态：发红包（QQ / 微信） ============ -->
+<!-- ============ 模态：发红包（QQ / 微信，使用金币余额） ============ -->
 <div class="modal-overlay" id="redPacketModal">
   <div class="modal-box" style="max-width:380px">
     <h3>🧧 发红包</h3>
     <div class="rp-form">
-      <label>总金额（元，0.01 ~ 200）</label>
-      <input id="rpTotal" type="number" min="0.01" max="200" step="0.01" value="1.00" inputmode="decimal">
+      <label>红包总金币（1 ~ 100000，从你的金币余额自动扣除）</label>
+      <input id="rpTotal" type="number" min="1" max="100000" step="1" value="100" inputmode="numeric">
       <label>红包个数（1 ~ 50）</label>
       <input id="rpCount" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
       <label>祝福语（选填）</label>
       <input id="rpBless" type="text" maxlength="40" placeholder="恭喜发财，大吉大利">
-      <div class="rp-note">拼手气红包 · 先到先得 · 纯娱乐虚拟金额</div>
+      <div class="rp-note" id="rpBalance">当前余额：🪙 加载中…</div>
+      <div class="rp-note">拼手气红包 · 每个至少 1 金币 · 发出时自动扣除你的金币，领取后进入对方金币余额</div>
     </div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('redPacketModal')">取消</button>
-      <button class="btn-confirm" onclick="sendRedPacket()">塞钱进红包</button>
+      <button class="btn-confirm" onclick="sendRedPacket()">下一步：确认发红包</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：确认扣除金币发红包 ============ -->
+<div class="modal-overlay" id="redPacketConfirmModal">
+  <div class="modal-box" style="max-width:380px">
+    <h3>🧧 确认发红包</h3>
+    <div id="rpConfirmBody" class="rp-note" style="line-height:1.95;font-size:13.5px;color:var(--text-primary)"></div>
+    <div class="rp-note" style="margin-top:10px">确认后会立即从你的金币余额扣除，不可撤销。</div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('redPacketConfirmModal')">再想想</button>
+      <button class="btn-confirm" onclick="confirmSendRedPacket()">确认扣除并发送</button>
     </div>
   </div>
 </div>
@@ -1721,7 +1735,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z9"></script>
+<script src="assets/js/chat.js?v=20261221z10"></script>
 <script src="assets/js/social.js?v=20261221z8"></script>
 <script src="assets/js/xmas.js?v=20261221d"></script>
 <script src="assets/js/server-workspace.js?v=20261221z"></script>

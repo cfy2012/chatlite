@@ -181,24 +181,35 @@ function handle_send() {
         $type = 'poke';
     }
 
-    // 红包（QQ / 微信）：校验金额、个数、祝福语
+    // 红包（QQ / 微信）：使用用户金币余额，发送时自动扣除
     $redpacket = null;
     if ($type === 'redpacket') {
-        $total = round((float)($input['rp_total'] ?? 0), 2);
+        $total = intval(round((float)($input['rp_total'] ?? 0)));
         $count = intval($input['rp_count'] ?? 0);
         $bless = trim((string)($input['rp_bless'] ?? ''));
-        if ($total < 0.01 || $total > 200) { echo json_encode(['error' => '红包金额需在 0.01 ~ 200 元之间']); return; }
+        if ($total < 1 || $total > 100000) { echo json_encode(['error' => '红包总金币需在 1 ~ 100000 之间']); return; }
         if ($count < 1 || $count > 50) { echo json_encode(['error' => '红包个数需在 1 ~ 50 个之间']); return; }
-        $totalCents = intval(round($total * 100));
-        if ($totalCents < $count) { echo json_encode(['error' => '红包金额不能少于个数（每个至少 0.01 元）']); return; }
+        if ($total < $count) { echo json_encode(['error' => '红包金币不能少于红包个数（每个至少 1 金币）']); return; }
         if ($bless === '') $bless = '恭喜发财，大吉大利';
         if (mb_strlen($bless) > 40) $bless = mb_substr($bless, 0, 40);
+        $wallet = chatlite_econ_wallet($u['id']);
+        $balance = intval($wallet['coins'] ?? 0);
+        if ($balance < $total) {
+            echo json_encode(['error' => '金币不足：当前余额 ' . $balance . ' 金币，发这个红包需要 ' . $total . ' 金币', 'code' => 'coin_not_enough', 'coins' => $balance], JSON_UNESCAPED_UNICODE);
+            return;
+        }
+        [$spentOk, $afterWallet] = chatlite_econ_spend($u['id'], $total, '发红包：' . $bless . '（' . $count . '个）');
+        if (!$spentOk) {
+            echo json_encode(['error' => '金币扣除失败，请检查余额后重试', 'coins' => intval($afterWallet['coins'] ?? 0)], JSON_UNESCAPED_UNICODE);
+            return;
+        }
         $msg = $bless;
         $redpacket = [
-            'total_cents' => $totalCents,
+            'total_coins' => $total,
             'count' => $count,
             'bless' => $bless,
-            'claims' => []
+            'claims' => [],
+            'sender_id' => $u['id']
         ];
     }
 
@@ -323,7 +334,9 @@ function handle_send() {
     if ($type === 'text' && !empty(trim($msg))) {
         $aiErr = chat_try_ai_reply($room, trim($msg));
     }
-    echo json_encode(['success' => true, 'msg' => $new_msg, 'ai_error' => $aiErr]);
+    $out = ['success' => true, 'msg' => $new_msg, 'ai_error' => $aiErr];
+    if ($redpacket) $out['coins'] = intval(chatlite_econ_wallet($user['id'])['coins'] ?? 0);
+    echo json_encode($out, JSON_UNESCAPED_UNICODE);
 }
 
 // 服务器 AI 机器人：消息以触发词开头时，调用服主配置的 OpenAI 兼容接口并回帖
@@ -485,7 +498,7 @@ function handle_react() {
     echo json_encode(['success' => true, 'id' => $msg_id, 'reactions' => $reactions]);
 }
 
-// 领红包（QQ / 微信拼手气红包；纯娱乐虚拟金额）
+// 领红包（QQ / 微信拼手气红包；新版使用金币余额，旧版虚拟金额红包保持兼容）
 function handle_redpacket_open() {
     $me = $_SESSION['user'];
     $uid = $me['id'];
@@ -504,49 +517,87 @@ function handle_redpacket_open() {
         if (($m['user_id'] ?? '') === $uid) { echo json_encode(['error' => '不能领取自己发的红包']); return; }
         $rp = &$m['redpacket'];
         if (!isset($rp['claims']) || !is_array($rp['claims'])) $rp['claims'] = [];
+        $isCoin = array_key_exists('total_coins', $rp);
         foreach ($rp['claims'] as $c) {
             if (($c['user_id'] ?? '') === $uid) {
+                $alreadyAmt = $isCoin ? intval($c['amount_coins'] ?? 0) : round(intval($c['amount_cents'] ?? 0) / 100, 2);
                 unset($rp);
-                echo json_encode(['error' => '你已经领过这个红包了', 'already' => true, 'amount' => ($c['amount'] ?? 0)]);
+                echo json_encode(['error' => '你已经领过这个红包了', 'already' => true, 'amount' => $alreadyAmt]);
                 return;
             }
         }
-        $totalCents = intval($rp['total_cents'] ?? 0);
         $totalCount = intval($rp['count'] ?? 0);
         $claimedCount = count($rp['claims']);
         if ($claimedCount >= $totalCount) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
-        $claimedCents = 0;
-        foreach ($rp['claims'] as $c) $claimedCents += intval($c['amount_cents'] ?? 0);
-        $remain = $totalCents - $claimedCents;
         $remainCount = $totalCount - $claimedCount;
-        if ($remain <= 0) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
-        if ($remainCount <= 1) {
-            $amt = $remain;
+        if ($isCoin) {
+            $totalCoins = intval($rp['total_coins'] ?? 0);
+            $claimedCoins = 0;
+            foreach ($rp['claims'] as $c) $claimedCoins += intval($c['amount_coins'] ?? 0);
+            $remain = $totalCoins - $claimedCoins;
+            if ($remain <= 0) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
+            if ($remainCount <= 1) {
+                $amt = $remain;
+            } else {
+                $max = $remain - ($remainCount - 1);
+                $avg2 = intdiv($remain, $remainCount) * 2;
+                $amt = random_int(1, max(1, min($max, max(1, $avg2))));
+                if ($amt > $max) $amt = $max;
+            }
+            $rp['claims'][] = [
+                'user_id' => $uid,
+                'name' => $me['name'] ?? '用户',
+                'amount_coins' => $amt,
+                'time' => date('Y-m-d H:i:s')
+            ];
+            $m['updated_at'] = time();
+            $maxAmt = 0;
+            foreach ($rp['claims'] as $c) $maxAmt = max($maxAmt, intval($c['amount_coins'] ?? 0));
+            $after = chatlite_econ_add($uid, $amt, '领取红包：' . ($rp['bless'] ?? '拼手气红包'));
+            $resp = [
+                'success' => true,
+                'amount' => $amt,
+                'amount_coins' => $amt,
+                'currency' => 'coins',
+                'is_best' => ($amt >= $maxAmt),
+                'claimed' => count($rp['claims']),
+                'count' => $totalCount,
+                'coins' => intval($after['coins'] ?? 0),
+                'redpacket' => $rp
+            ];
         } else {
-            $max = $remain - ($remainCount - 1);
-            $avg2 = intdiv($remain, $remainCount) * 2;
-            $amt = random_int(1, max(1, min($max, max(1, $avg2))));
-            if ($amt > $max) $amt = $max;
+            $totalCents = intval($rp['total_cents'] ?? 0);
+            $claimedCents = 0;
+            foreach ($rp['claims'] as $c) $claimedCents += intval($c['amount_cents'] ?? 0);
+            $remain = $totalCents - $claimedCents;
+            if ($remain <= 0) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
+            if ($remainCount <= 1) {
+                $amt = $remain;
+            } else {
+                $max = $remain - ($remainCount - 1);
+                $avg2 = intdiv($remain, $remainCount) * 2;
+                $amt = random_int(1, max(1, min($max, max(1, $avg2))));
+                if ($amt > $max) $amt = $max;
+            }
+            $rp['claims'][] = [
+                'user_id' => $uid,
+                'name' => $me['name'] ?? '用户',
+                'amount_cents' => $amt,
+                'time' => date('Y-m-d H:i:s')
+            ];
+            $m['updated_at'] = time();
+            $maxAmt = 0;
+            foreach ($rp['claims'] as $c) $maxAmt = max($maxAmt, intval($c['amount_cents'] ?? 0));
+            $resp = [
+                'success' => true,
+                'amount' => round($amt / 100, 2),
+                'currency' => 'yuan',
+                'is_best' => ($amt >= $maxAmt),
+                'claimed' => count($rp['claims']),
+                'count' => $totalCount,
+                'redpacket' => $rp
+            ];
         }
-        $rp['claims'][] = [
-            'user_id' => $uid,
-            'name' => $me['name'] ?? '用户',
-            'amount_cents' => $amt,
-            'time' => date('Y-m-d H:i:s')
-        ];
-        $m['updated_at'] = time();
-        $resp = [
-            'success' => true,
-            'amount' => round($amt / 100, 2),
-            'is_best' => false,
-            'claimed' => count($rp['claims']),
-            'count' => $totalCount,
-            'redpacket' => $rp
-        ];
-        // 标记手气王（当前领取中最大）
-        $maxAmt = 0;
-        foreach ($rp['claims'] as $c) $maxAmt = max($maxAmt, intval($c['amount_cents'] ?? 0));
-        $resp['is_best'] = ($amt >= $maxAmt);
         $found = true;
         unset($rp);
         break;
@@ -554,7 +605,7 @@ function handle_redpacket_open() {
     unset($m);
     if (!$found) { echo json_encode(['error' => '红包不存在']); return; }
     write_json('messages.json', $messages);
-    echo json_encode($resp);
+    echo json_encode($resp, JSON_UNESCAPED_UNICODE);
 }
 
 // 置顶 / 取消置顶消息

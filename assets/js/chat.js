@@ -1983,7 +1983,19 @@ function jumpToMessage(id) {
 }
 
 // ====== 红包（QQ / 微信） ======
+let rpWalletCoins = null;
 function rpYuan(cents) { return '¥' + (Number(cents || 0) / 100).toFixed(2); }
+function rpIsCoins(rp) { return !!(rp && Object.prototype.hasOwnProperty.call(rp, 'total_coins')); }
+function rpClaimText(rp, c) {
+  return rpIsCoins(rp)
+    ? '🪙 ' + (Number(c && c.amount_coins || 0)) + ' 金币'
+    : rpYuan(c && c.amount_cents);
+}
+function rpTotalText(rp) {
+  return rpIsCoins(rp)
+    ? '🪙 ' + (Number(rp && rp.total_coins || 0)) + ' 金币'
+    : rpYuan(rp && rp.total_cents);
+}
 function rpPreviewText(t) {
   return ({ image: '[图片]', voice: '[语音]', location: '[位置]', redpacket: '[红包]', poke: '[拍一拍]' }[t]) || '';
 }
@@ -1993,27 +2005,53 @@ function redpacketHtml(m) {
   const count = rp.count || 0;
   const done = count > 0 && claims.length >= count;
   const mine = claims.find(c => c.user_id === USER.id);
-  const status = done ? '已领完' : (mine ? '已领取 ' + rpYuan(mine.amount_cents) : '点击领取');
+  const status = done ? '已领完' : (mine ? '已领取 ' + rpClaimText(rp, mine) : '点击领取');
   return `<div class="rp-card${done ? ' done' : ''}${mine ? ' mine' : ''}" onclick="event.stopPropagation();openRedPacket('${escapeHtml(m.id)}')">
     <div class="rp-card-left"><span class="rp-ico">🧧</span></div>
     <div class="rp-card-body">
       <div class="rp-card-bless">${escapeHtml(rp.bless || m.content || '恭喜发财，大吉大利')}</div>
-      <div class="rp-card-sub">ChatLite 拼手气红包</div>
+      <div class="rp-card-sub">ChatLite 拼手气红包 · ${escapeHtml(rpTotalText(rp))}</div>
     </div>
     <div class="rp-card-status">${escapeHtml(status)}</div>
   </div>`;
 }
-function openRedPacketModal() {
+async function openRedPacketModal() {
+  rpWalletCoins = null;
   openModal('redPacketModal');
+  const balEl = $('rpBalance');
+  if (balEl) balEl.textContent = '当前余额：🪙 加载中…';
+  try {
+    const res = await fetch('api/economy.php?action=wallet', { cache: 'no-store' });
+    const d = await res.json();
+    rpWalletCoins = (typeof d.coins === 'number') ? d.coins : 0;
+    if (balEl) balEl.textContent = '当前余额：🪙 ' + rpWalletCoins + ' 金币';
+  } catch (e) {
+    if (balEl) balEl.textContent = '当前余额：🪙 —';
+  }
   setTimeout(() => { try { $('rpTotal').focus(); $('rpTotal').select(); } catch (e) {} }, 80);
 }
-async function sendRedPacket() {
-  const total = parseFloat($('rpTotal').value);
+function sendRedPacket() {
+  const total = parseInt($('rpTotal').value, 10);
+  const count = parseInt($('rpCount').value, 10);
+  const bless = ($('rpBless').value || '').trim() || '恭喜发财，大吉大利';
+  if (!(total >= 1 && total <= 100000)) { toast('红包总金币需在 1 ~ 100000 之间'); return; }
+  if (!(count >= 1 && count <= 50)) { toast('红包个数需在 1 ~ 50 个之间'); return; }
+  if (total < count) { toast('红包金币不能少于红包个数（每个至少 1 金币）'); return; }
+  if (rpWalletCoins !== null && total > rpWalletCoins) { toast('金币不足：当前余额 ' + rpWalletCoins + ' 金币'); return; }
+  const body = $('rpConfirmBody');
+  if (body) {
+    const after = rpWalletCoins !== null ? Math.max(0, rpWalletCoins - total) : null;
+    body.innerHTML = '<div>红包总金币：<b>🪙 ' + total + ' 金币</b></div>'
+      + '<div>红包个数：<b>' + count + ' 个</b>（拼手气，先到先得）</div>'
+      + '<div>祝福语：<b>' + escapeHtml(bless) + '</b></div>'
+      + (rpWalletCoins !== null ? '<div>当前余额：🪙 ' + rpWalletCoins + ' 金币 → 发送后：🪙 ' + after + ' 金币</div>' : '');
+  }
+  openModal('redPacketConfirmModal');
+}
+async function confirmSendRedPacket() {
+  const total = parseInt($('rpTotal').value, 10);
   const count = parseInt($('rpCount').value, 10);
   const bless = ($('rpBless').value || '').trim();
-  if (!(total >= 0.01 && total <= 200)) { toast('红包金额需在 0.01 ~ 200 元之间'); return; }
-  if (!(count >= 1 && count <= 50)) { toast('红包个数需在 1 ~ 50 个之间'); return; }
-  if (Math.round(total * 100) < count) { toast('金额不能少于红包个数'); return; }
   try {
     const res = await fetch(API + '?action=send', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2021,25 +2059,27 @@ async function sendRedPacket() {
     });
     const d = await res.json();
     if (d.error) { toast(d.error); return; }
+    closeModal('redPacketConfirmModal');
     closeModal('redPacketModal');
     $('rpBless').value = '';
-    toast('🧧 红包已发出');
+    rpWalletCoins = typeof d.coins === 'number' ? d.coins : rpWalletCoins;
+    toast('🧧 红包已发出，已扣除 ' + total + ' 金币');
     fetchMessages();
   } catch (e) { toast('发红包失败'); }
 }
 function showRedPacketDetails(rp, myAmount, isBest) {
   rp = rp || {}; const claims = rp.claims || []; const count = rp.count || 0;
-  const total = rpYuan(rp.total_cents || 0);
+  const coins = rpIsCoins(rp);
   let html = '';
   if (myAmount !== null && myAmount !== undefined) {
-    html += `<div class="rp-result-amount">${rpYuan(Math.round(myAmount * 100))}</div>
-      <div class="rp-result-tip">${isBest ? '🎉 手气最佳！' : '已存入零钱（虚拟）'}</div>`;
+    html += `<div class="rp-result-amount">${coins ? '🪙 ' + Number(myAmount) + ' 金币' : rpYuan(Math.round(myAmount * 100))}</div>
+      <div class="rp-result-tip">${isBest ? '🎉 手气最佳！' : (coins ? '已存入你的金币余额' : '已存入零钱（虚拟）')}</div>`;
   }
   html += `<div class="rp-result-bless">🧧 ${escapeHtml(rp.bless || '恭喜发财，大吉大利')}</div>
-    <div class="rp-result-meta">共 ${count} 个 · 总额 ${total} · 已领 ${claims.length}/${count}</div>`;
+    <div class="rp-result-meta">共 ${count} 个 · 总额 ${rpTotalText(rp)} · 已领 ${claims.length}/${count}</div>`;
   if (claims.length) {
     html += '<div class="rp-claim-list">' + claims.map(c =>
-      `<div class="rp-claim-row"><span>${escapeHtml(c.name || '用户')}</span><span>${rpYuan(c.amount_cents)}</span></div>`
+      `<div class="rp-claim-row"><span>${escapeHtml(c.name || '用户')}</span><span>${rpClaimText(rp, c)}</span></div>`
     ).join('') + '</div>';
   } else {
     html += '<div class="rp-claim-empty">还没有人领取</div>';
@@ -2056,7 +2096,8 @@ async function openRedPacket(id) {
     const claims = rp0.claims || [];
     const mine = claims.find(c => c.user_id === USER.id);
     if (m.user_id === USER.id || mine || claims.length >= (rp0.count || 0)) {
-      showRedPacketDetails(rp0, mine ? mine.amount_cents / 100 : null, false);
+      const mineAmt = mine ? (rpIsCoins(rp0) ? Number(mine.amount_coins || 0) : Number(mine.amount_cents || 0) / 100) : null;
+      showRedPacketDetails(rp0, mineAmt, false);
       return;
     }
   }

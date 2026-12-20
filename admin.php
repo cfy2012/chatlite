@@ -443,7 +443,7 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
       <div style="margin-top:14px;display:inline-flex;align-items:center;gap:8px;
                   background:var(--accent-light);color:var(--accent);
                   padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700">
-        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z6
+        🐦 v2026.12.21 <span style="opacity:.5">·</span> build 20261221z7
       </div>
       <div style="margin-top:18px;font-size:12.5px;color:var(--text-secondary);line-height:1.85;max-width:520px;margin-left:auto;margin-right:auto">
         ChatLite 是一款零数据库、轻量级的 PWA 即时通讯系统，<br>
@@ -521,7 +521,8 @@ body.page-gradient::before{content:"";position:fixed;inset:0;pointer-events:none
     <div class="panel-card">
       <h3>📜 版本历史</h3>
       <ul style="margin:0;padding-left:22px;line-height:1.95;font-size:13px;color:var(--text-primary)">
-        <li><b>v2026.12.21 build z6</b> · 调整权限边界：管理员可做所有非破坏性管理（积分/用户状态/房间公告/主服务器规则/活动/存储查看/导出等），仅修改角色、删除用户、清空/删除房间消息、删除节日文件、导入覆盖、清空全站数据保留给超级管理员</li>
+        <li><b>v2026.12.21 build z7</b> · 红包改为使用金币余额：发红包前展示当前余额并二次确认，确认后自动扣除对应金币；领取红包的金币自动存入领取人余额（旧版红包保持兼容显示）</li>
+    <li><b>v2026.12.21 build z6</b> · 调整权限边界：管理员可做所有非破坏性管理（积分/用户状态/房间公告/主服务器规则/活动/存储查看/导出等），仅修改角色、删除用户、清空/删除房间消息、删除节日文件、导入覆盖、清空全站数据保留给超级管理员</li>
     <li><b>v2026.12.21 build z5</b> · 管理员/超级管理员权限分层：管理员只能管理版主及以下用户的账号状态与积分（新增发放/扣除指定积分），改角色、删除用户和房间/活动/存储/导入导出等系统操作仅超级管理员可用；后台按身份只显示有权使用的标签页</li>
     <li><b>v2026.12.21 build z4</b> · 点小鸟/ChatLite 回主页（横幅 + 社区 + 服务器广场）；主页圣诞许愿树卡片（取消悬浮按钮和自动弹窗）；游戏中心增加限免横幅；新增「我的」管理页（我的服务器 / 我的群聊 / 社区）；群主可在群详情或「我的」里换群聊头像；侧栏重新分区美化，主题设置移出服务器页</li>
     <li><b>v2026.12.21 build z3</b> · 积分系统独立成「积分中心」整页：概览 / 每日任务 / 积分商店 / 收支明细四个标签页，不再和签到、商店弹层混在一起；左侧功能栏与最左导航栏均增加直接入口，统一文案为「积分」</li>
