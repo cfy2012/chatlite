@@ -1131,7 +1131,10 @@ function switchRoom(roomId) {
   doEnterRoom(roomId, el);
 }
 function doEnterRoom(roomId, el) {
+  // 从主页/积分中心等全屏视图点击群聊时，先收起视图回到聊天界面
+  if (typeof closeAppView === 'function') { try { closeAppView(); } catch (e) {} }
   currentRoom = roomId;
+  currentRoomData = null;
   try { if (typeof cancelReply === 'function') cancelReply(); } catch (e) {}
   try { pinnedMsgs = []; const pb = document.getElementById('pinnedBar'); if (pb) pb.hidden = true; } catch (e) {}
   try { updateRoomPrefUI(); } catch (e) {}
@@ -1466,12 +1469,13 @@ async function fetchMessages() {
         if (newOnes.length && !isRoomMuted(currentRoom)) {
           const m = newOnes[newOnes.length - 1];
           const hidden = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+          const roomLabel = (currentRoomData && currentRoomData.name) ? currentRoomData.name : ((document.getElementById('currentRoomName') || {}).textContent || currentRoom);
           if (window.notifyEnabled && hidden) {
-            showSystemNotify((m.name || '新消息') + ' 在 ' + (currentRoomData ? currentRoomData.name : currentRoom), m.type === 'image' ? '🖼️ 发送了一张图片' : (m.content || '').slice(0, 80));
+            showSystemNotify((m.name || '新消息') + ' 在 ' + roomLabel, m.type === 'image' ? '🖼️ 发送了一张图片' : (m.content || '').slice(0, 80));
           }
           // 写一条系统通知到侧栏通知中心
           addNotice(
-            (m.name || '新消息') + ' · ' + (currentRoomData ? currentRoomData.name : currentRoom),
+            (m.name || '新消息') + ' · ' + roomLabel,
             m.type === 'image' ? '[图片]' : (m.content || '').slice(0, 60),
             'message'
           );

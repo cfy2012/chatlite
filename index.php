@@ -1717,7 +1717,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z4"></script>
+<script src="assets/js/chat.js?v=20261221z5"></script>
 <script src="assets/js/social.js?v=20261221z5"></script>
 <script src="assets/js/server-workspace.js?v=20261221y"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
