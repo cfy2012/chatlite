@@ -2664,3 +2664,53 @@ body.view-open .main .chat-header{display:none!important}
   .xcs-tree-opt img.xtree{height:44px}
   .xcs-bg-thumb{height:38px}
 }
+/* ===== 圣诞树：挂在树上摇晃的礼物盒 + 纸张撑开弹窗 ===== */
+.xcs-tree-stage{position:relative;display:inline-block;line-height:0}
+.xcs-gift-layer{position:absolute;inset:0;pointer-events:none;z-index:3}
+.xcs-gift-slot{position:absolute;width:17%;transform:translateX(-50%);pointer-events:none;display:block}
+.xcs-gift-swing{position:relative;display:flex;flex-direction:column;align-items:center;transform-origin:50% 0;animation:xcsGiftSway 2.8s ease-in-out infinite;will-change:transform}
+@keyframes xcsGiftSway{0%,100%{transform:rotate(calc(var(--sway,5deg) * -1))}50%{transform:rotate(var(--sway,5deg))}}
+.xcs-gift-string{display:block;width:2px;height:15px;background:linear-gradient(180deg,rgba(255,255,255,.18),rgba(255,225,160,.92));border-radius:2px;box-shadow:0 0 5px rgba(255,220,150,.45)}
+.xcs-gift-box{pointer-events:auto;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer;line-height:0;margin-top:-1px;filter:drop-shadow(0 5px 6px rgba(0,0,0,.45));transition:transform .16s ease}
+.xcs-gift-box:hover{transform:scale(1.16) rotate(-5deg)}
+.xcs-gift-box:active{transform:scale(.94)}
+.xcs-gift-box img{display:block;width:100%;height:auto;pointer-events:none;user-select:none}
+.xcs-home-scene .xcs-gift-slot{width:20%}
+.xcs-home-scene .xcs-gift-string{height:4px;width:1px}
+.xcs-other-scene .xcs-gift-slot{width:18%}
+.xcs-other-scene .xcs-gift-string{height:7px;width:1.5px}
+.xcs-mine-scene .xcs-gift-slot{width:17%}
+.xcs-mine-scene .xcs-gift-string{height:14px}
+.xcs-detail-scene .xcs-gift-slot{width:16%}
+.xcs-detail-scene .xcs-gift-string{height:20px}
+.xcs-other-card:focus-visible{outline:2px solid #ffd166;outline-offset:2px}
+.xcs-gift-list{gap:6px}
+.xcs-orn-gift{width:38px;height:38px;padding:3px;border-radius:10px;background:rgba(255,255,255,.06)}
+.xcs-orn-gift img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.xcs-wish-gift{display:block;width:22px;height:22px;object-fit:contain;flex:0 0 auto;margin-top:1px;filter:drop-shadow(0 2px 3px rgba(0,0,0,.35))}
+.xcs-gift-overlay{position:fixed;inset:0;z-index:99985;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(circle at 50% 45%,rgba(10,14,30,.55),rgba(4,6,14,.78));-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.xcs-gift-overlay[hidden]{display:none}
+.xcs-paper{position:relative;width:min(340px,92vw);padding:34px 26px 22px;border-radius:4px 4px 6px 6px;color:#3a2a1c;box-shadow:0 26px 60px rgba(0,0,0,.55),inset 0 2px 0 rgba(255,255,255,.65);transform-origin:50% 100%;animation:xcsPaperUnfold .62s cubic-bezier(.18,.86,.25,1) both;background:repeating-linear-gradient(180deg,transparent 0,transparent 31px,rgba(150,110,70,.09) 31px,rgba(150,110,70,.09) 32px),linear-gradient(180deg,#fffdf6,#f8eed7)}
+.xcs-paper::before{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:linear-gradient(90deg,transparent,rgba(120,85,50,.2),transparent);box-shadow:0 1px 0 rgba(255,255,255,.65);pointer-events:none}
+.xcs-paper-tape{position:absolute;top:-9px;left:50%;width:64px;height:20px;transform:translateX(-50%) rotate(-2deg);background:linear-gradient(180deg,rgba(255,228,158,.94),rgba(240,190,100,.9));border-left:1px dashed rgba(255,255,255,.55);border-right:1px dashed rgba(255,255,255,.55);box-shadow:0 2px 5px rgba(0,0,0,.22)}
+.xcs-paper-x{position:absolute;top:8px;right:10px;width:26px;height:26px;border:0;border-radius:50%;background:rgba(120,80,40,.09);color:#7a5a3a;cursor:pointer;font-size:13px;line-height:1}
+.xcs-paper-kicker{position:relative;z-index:1;font-size:11px;letter-spacing:.08em;color:#a2642a;font-weight:700;margin-bottom:10px}
+.xcs-paper-head{position:relative;z-index:1;display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.xcs-paper-head img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(0 3px 4px rgba(0,0,0,.22))}
+.xcs-paper-head b{display:block;font-size:14.5px;color:#4a2f16}
+.xcs-paper-head span{display:block;font-size:11px;color:#9a7a5a;margin-top:2px}
+.xcs-paper-text{position:relative;z-index:1;font-size:15.5px;line-height:1.7;color:#3a2a1c;word-break:break-word;white-space:pre-wrap;min-height:54px;font-weight:600}
+.xcs-paper-line{position:relative;z-index:1;height:1px;background:linear-gradient(90deg,transparent,rgba(140,95,50,.25),transparent);margin:14px 0 12px}
+.xcs-paper-btn{position:relative;z-index:1;display:block;width:100%;padding:10px 12px;border:0;border-radius:10px;background:linear-gradient(135deg,#d6402f,#b3261c);color:#fff7e8;font-size:13.5px;font-weight:700;cursor:pointer;box-shadow:0 4px 12px rgba(160,30,20,.35);font-family:inherit}
+.xcs-paper-btn:hover{filter:brightness(1.07)}
+@keyframes xcsPaperUnfold{
+  0%{opacity:0;transform:perspective(1000px) rotateX(-84deg) scale(.55)}
+  50%{opacity:1;transform:perspective(1000px) rotateX(14deg) scale(1.035)}
+  76%{transform:perspective(1000px) rotateX(-5deg) scale(.995)}
+  100%{opacity:1;transform:perspective(1000px) rotateX(0) scale(1)}
+}
+@media (max-width:880px){
+  .xcs-paper{width:min(320px,90vw);padding:30px 20px 18px}
+  .xcs-paper-text{font-size:14.5px}
+  .xcs-detail-scene .xcs-gift-string{height:15px}
+}

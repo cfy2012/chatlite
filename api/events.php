@@ -32,7 +32,7 @@ function evt_festival_public($f, $with_html = true) {
 /* ===== 每人一棵圣诞树（背景 / 树样式 / 朋友挂祝福） ===== */
 function xmas_bg_ok($v) { return in_array($v, ['aurora', 'snow', 'cabin', 'galaxy'], true) ? $v : 'aurora'; }
 function xmas_tree_ok($v) { return in_array($v, ['classic', 'frost', 'gold', 'crystal'], true) ? $v : 'classic'; }
-function xmas_orn_ok($v) { return in_array($v, ['⭐', '🎁', '🔔', '❄️', '🍬', '🦌', '⛄', '❤️'], true) ? $v : '⭐'; }
+function xmas_orn_ok($v) { return in_array($v, ['gift-red', 'gift-blue', '⭐', '🎁', '🔔', '❄️', '🍬', '🦌', '⛄', '❤️'], true) ? $v : 'gift-red'; }
 function xmas_is_active() {
     foreach (chatlite_festivals_active(false) as $f) {
         if (($f['id'] ?? '') === 'christmas') return true;
@@ -114,7 +114,7 @@ switch ($action) {
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') evt_err('请使用 POST', 405);
         $target = trim((string)($input['target_uid'] ?? ''));
         $text = trim((string)($input['text'] ?? ''));
-        $ornament = xmas_orn_ok(trim((string)($input['ornament'] ?? '⭐')));
+        $ornament = xmas_orn_ok(trim((string)($input['ornament'] ?? 'gift-red')));
         if ($target === '') evt_err('没找到要挂祝福的圣诞树');
         if ($text === '' || mb_strlen($text) > 60) evt_err('祝福语需为 1~60 个字符');
         $trees = read_json('xmas_trees.json');
