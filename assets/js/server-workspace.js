@@ -64,6 +64,7 @@
       return '<button type="button" class="rail-btn rail-srv ' + colorOf(s.id) + (on ? ' active' : '') + '" data-srv-id="' + esc(s.id) + '" title="' + esc(s.name) + '" onclick="wsEnterServer(\'' + esc(s.id) + '\')">' +
         '<span class="rail-srv-letter">' + esc(initialOf(s.name)) + '</span></button>';
     }).join('');
+    if (typeof window.sbRailPruneNow === 'function') setTimeout(window.sbRailPruneNow, 0);
   }
 
   function wsSyncRail() {

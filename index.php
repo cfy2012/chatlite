@@ -1721,9 +1721,9 @@ const AUTH_API = 'api/auth.php';
 <script src="assets/js/pwd.js?v=20261213c"></script>
 <script src="assets/js/chat.js?v=20261221z7"></script>
 <script src="assets/js/social.js?v=20261221z5"></script>
-<script src="assets/js/server-workspace.js?v=20261221y"></script>
+<script src="assets/js/server-workspace.js?v=20261221z"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
-<script src="assets/js/sidebar.js?v=20261221z10"></script>
+<script src="assets/js/sidebar.js?v=20261221z11"></script>
 <script src="assets/js/season.js?v=20261221z2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>

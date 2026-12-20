@@ -56,7 +56,44 @@
 
   /* ---------- 最左图标栏：Discord 式新消息头像（插入 + 顺移 + 数字角标） ---------- */
   const sbRailItems = {};
+  const sbRailDismissed = {};
   function sbRailBox() { return document.getElementById('railInbox'); }
+  function sbRailCapacity() {
+    const rail = document.getElementById('rail');
+    const box = sbRailBox();
+    if (!rail || !box) return 6;
+    const cs = getComputedStyle(rail);
+    const gap = parseFloat(cs.rowGap || cs.gap || '8') || 8;
+    const pt = parseFloat(cs.paddingTop) || 0;
+    const pb = parseFloat(cs.paddingBottom) || 0;
+    let sum = pt + pb;
+    let count = 0;
+    Array.prototype.slice.call(rail.children).forEach(function (ch) {
+      if (ch === box) return;
+      if (getComputedStyle(ch).display === 'none') return;
+      let h = ch.getBoundingClientRect().height;
+      if (ch.classList.contains('rail-spacer')) h = 8;
+      sum += h;
+      count++;
+    });
+    const base = sum + Math.max(0, count - 1) * gap;
+    const step = window.matchMedia('(max-height:780px)').matches ? 50 : 56;
+    // 多一个 gap 是图标区自身占位；再留 14px，保证不会贴到下面的 GitHub 按钮
+    const fit = Math.floor((rail.clientHeight - base - gap - 14) / step);
+    return Math.max(0, Math.min(12, fit));
+  }
+  function sbRailDrop(wrap, animate) {
+    if (!wrap) return;
+    const b = wrap.querySelector('.rail-msg-btn');
+    const key = b && b.dataset.railMsgKey;
+    if (key && sbRailItems[key]) {
+      sbRailDismissed[key] = sbRailItems[key].opts && sbRailItems[key].opts.ts || 0;
+      delete sbRailItems[key];
+    }
+    wrap.classList.remove('show');
+    if (animate) setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 430);
+    else if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+  }
   function sbRailAvatarInner(o) {
     if (o.avatar) return '<img src="' + sbEsc(o.avatar) + '" alt="">';
     // 群聊用群名首字，私信用好友名首字，避免同一个人发言的不同群看起来一模一样
@@ -123,6 +160,7 @@
     let it = sbRailItems[key];
     if (!it || !it.el || !it.el.parentNode) it = sbRailCreate(key, o);
     if (!it) return null;
+    delete sbRailDismissed[key];
     it.opts = o;
     const tip = o.tip || o.title || '新消息';
     it.btn.dataset.tip = tip;
@@ -175,10 +213,12 @@
     (d.rooms || []).forEach(function (r) {
       const key = 'room:' + r.id;
       const unread = r.id === cur ? 0 : parseInt(r.unread || 0, 10);
+      const ts = sbTs(r);
       if (unread <= 0 && !sbRailItems[key]) return;
+      if (!sbRailItems[key] && sbRailDismissed[key] && sbRailDismissed[key] >= ts) return;
       const sender = (r.last && r.last.name) || '';
       items.push({
-        key: key, unread: unread, kind: 'room', roomId: r.id,
+        key: key, unread: unread, kind: 'room', roomId: r.id, ts: ts,
         title: r.name || '群聊', sender: sender, avatar: r.avatar_url || '',
         tip: sender ? sender + ' · ' + (r.name || '群聊') : (r.name || '群聊')
       });
@@ -186,10 +226,12 @@
     (d.friends || []).forEach(function (f) {
       const key = 'friend:' + f.id;
       const unread = f.dm_room === cur ? 0 : parseInt(f.unread || 0, 10);
+      const ts = sbTs(f);
       if (unread <= 0 && !sbRailItems[key]) return;
+      if (!sbRailItems[key] && sbRailDismissed[key] && sbRailDismissed[key] >= ts) return;
       const sender = (f.last && f.last.name) || f.name || '';
       items.push({
-        key: key, unread: unread, kind: 'friend', friendId: f.id, roomId: f.dm_room || '',
+        key: key, unread: unread, kind: 'friend', friendId: f.id, roomId: f.dm_room || '', ts: ts,
         title: f.name || '好友私聊', sender: sender,
         avatar: f.avatar ? sbAvatarSrc(f.avatar) : '',
         tip: f.name || '好友私聊'
@@ -200,16 +242,12 @@
       sbRailEnsure(o.key, o);
       sbRailBadge(o.key, o.unread, !!bumped[o.key] || !existed);
     });
-    // 最多保留 8 个会话图标，超出后从最旧的一个平滑收起
-    const wraps = Array.prototype.slice.call(box.children);
-    for (let i = 8; i < wraps.length; i++) {
-      const w = wraps[i];
-      const b = w.querySelector('.rail-msg-btn');
-      const key = b && b.dataset.railMsgKey;
-      w.classList.remove('show');
-      setTimeout(function () { if (w.parentNode) w.parentNode.removeChild(w); }, 420);
-      if (key) delete sbRailItems[key];
-    }
+    // 高度不够时从最旧的一条开始平滑收起，保证不会碰到下面的 GitHub 按钮
+    const cap = sbRailCapacity();
+    const active = Array.prototype.slice.call(box.children).filter(function (w) {
+      return w.classList.contains('show');
+    });
+    while (active.length > cap) sbRailDrop(active.pop(), true);
   }
 
   /* ---------- 手机端频道列表 ---------- */
@@ -679,6 +717,11 @@
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') sbRefresh();
     });
+    let sbRailResizeTimer = null;
+    window.addEventListener('resize', function () {
+      clearTimeout(sbRailResizeTimer);
+      sbRailResizeTimer = setTimeout(function () { sbRailSync(sbData, {}); }, 120);
+    });
     if (input) input.addEventListener('input', () => setTimeout(sbApplySearch, 0));
   }
 
@@ -695,6 +738,7 @@
   window.sbParentOptions = sbParentOptions;
   window.sbGetActiveParent = function () { return sbActiveParent; };
   window.sbGetData = function () { return sbData; };
+  window.sbRailPruneNow = function () { sbRailSync(sbData, {}); };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', sbInit);
   else sbInit();
