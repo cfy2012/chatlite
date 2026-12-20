@@ -77,7 +77,8 @@
       count++;
     });
     const base = sum + Math.max(0, count - 1) * gap;
-    const step = window.matchMedia('(max-height:780px)').matches ? 50 : 56;
+    const mobile = window.matchMedia('(max-width:880px)').matches;
+    const step = mobile ? 46 : (window.matchMedia('(max-height:780px)').matches ? 50 : 56);
     // 多一个 gap 是图标区自身占位；再留 14px，保证不会贴到下面的 GitHub 按钮
     const fit = Math.floor((rail.clientHeight - base - gap - 14) / step);
     return Math.max(0, Math.min(12, fit));

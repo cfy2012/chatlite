@@ -2413,3 +2413,16 @@ body.view-open .main .chat-header{display:none!important}
 .msg-row.grouped .msg-meta .msg-time{display:none}
 .msg-row.grouped .msg-meta .msg-react-btn{opacity:0}
 .msg-row.grouped:hover .msg-meta .msg-react-btn{opacity:1}
+/* 手机端 / 窄屏：图标栏新消息头像跟随 40px Dock 缩小，间距与移动端一致 */
+@media (max-width:880px){
+  .rail-msg-wrap.show{height:46px}
+  .rail-msg-btn{width:40px;height:40px;min-height:40px;border-radius:12px}
+  .rail-msg-btn:hover{border-radius:11px}
+  .rail-msg-av{border-radius:12px}
+  .rail-msg-btn:hover .rail-msg-av{border-radius:11px}
+  .rail-msg-initial{font-size:15px}
+  .rail-msg-badge{top:-3px;right:-5px;min-width:18px;height:18px;padding:0 4px;font-size:10px;border-width:1.5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .rail-msg-wrap,.rail-msg-badge,.rail-msg-btn,.rail-msg-av{transition-duration:.01ms!important;animation-duration:.01ms!important}
+}
