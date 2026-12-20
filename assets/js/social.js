@@ -1128,43 +1128,32 @@
   }
   function renderServers() {
     srvState.showCreate = false; srvState.sel = '';
-    setHead('主页', '<button class="vh-btn" onclick="openPointsCenter()">🪙 积分</button><button class="vh-btn primary" onclick="openAppView(\'mine\')">🏠 我的</button>');
+    setHead('主页', '<button class="vh-btn" onclick="openPointsCenter()" title="积分中心">🪙 <b id="srvCoinCount">—</b> 积分</button><button class="vh-btn primary" onclick="openAppView(\'mine\')">🏠 我的</button>');
     const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
     $v('viewBody').innerHTML = `
       <div class="view-inner home-hub" id="homeHub">
-        <section class="home-hero">
+        <section class="home-hero home-hero-slim">
           <div class="home-hero-main">
             ${avatarHtml(me, 'home-hero-av')}
             <div class="home-hero-txt">
               <div class="home-hello">${escS(USER.name)}，欢迎回来 <span class="srv-hero-status"><i></i>在线</span></div>
               <div class="home-hello-sub"><span class="srv-role-pill" id="srvRolePill">${escS(USER.roleName || '')}</span><span id="srvQuotaLine">加载中…</span></div>
             </div>
-            <div class="home-hero-actions">
-              <button class="srv-coin-pill" onclick="openPointsCenter()" title="打开积分中心"><span>🪙</span><b id="srvCoinCount">—</b><i>积分</i></button>
-              <button class="home-mine-btn" onclick="openAppView('mine')">🏠 我的</button>
-            </div>
           </div>
-          <div class="home-hero-stats">
-            <div><b id="srvStatTotal">0</b><span>全站服务器</span></div>
-            <div><b id="srvStatOwned">0</b><span>我创建的</span></div>
-            <div><b id="srvStatJoined">0</b><span>我加入的</span></div>
-            <div><b id="srvStatFriends">–</b><span>好友私信</span></div>
+          <div class="home-hero-stats home-hero-stats-slim">
+            <span><b id="srvStatTotal">0</b> 全站服务器</span>
+            <span><b id="srvStatOwned">0</b> 我创建的</span>
+            <span><b id="srvStatJoined">0</b> 我加入的</span>
+            <span><b id="srvStatFriends">–</b> 好友私信</span>
           </div>
         </section>
         <div id="srvEventBanner"></div>
         <div id="homeFestivalBox"></div>
         <section class="home-block">
           <div class="home-block-head">
-            <div><h3>🏛️ 社区</h3><p>VIP / 版主创建的圈子，社区里可以收多个服务器</p></div>
-            <button class="vh-btn" onclick="openAppView('community')">全部社区 →</button>
+            <div><h3>🖥️ 服务器广场</h3><p>挑一个服务器进去聊天，管理自己的服务器和群聊就点右上角「我的」</p></div>
           </div>
-          <div id="homeCommunities" class="home-com-grid"><div class="tiny-empty">社区加载中…</div></div>
-        </section>
-        <section class="home-block">
-          <div class="home-block-head">
-            <div><h3>🖥️ 服务器广场</h3><p>看看大家都有什么服务器，加入后就能进频道聊天</p></div>
-            <button class="vh-btn" onclick="openAppView('mine')">🏠 我的服务器 / 群聊</button>
-          </div>
+          <div id="homeCommunities" class="home-com-grid" hidden></div>
           <div id="srvRoot" class="home-srv-grid"><div class="tiny-empty">服务器加载中…</div></div>
         </section>
       </div>`;
@@ -1223,11 +1212,10 @@
     const box = $v('homeCommunities');
     if (!box) return;
     const coms = srvState.communities || [];
-    if (!coms.length) {
-      box.innerHTML = `<div class="home-empty-card"><span>🏛️</span><div><b>还没有社区</b><p>${srvState.canCreateCommunity ? '你可以创建第一个社区，把多个服务器收进同一个圈子里。' : 'VIP / 版主可以创建社区，一个社区可以包含多个服务器。'}</p></div>${srvState.canCreateCommunity ? '<button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button>' : ''}</div>`;
-      return;
-    }
-    box.innerHTML = coms.slice(0, 8).map(c => `<div class="home-com-card">
+    // 没有社区时主页不展示空社区入口；创建/管理统一收进「我的」
+    if (!coms.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false;
+    box.innerHTML = coms.slice(0, 6).map(c => `<div class="home-com-card">
       <div class="hcc-icon">🏛️</div>
       <div class="hcc-body"><b>${escS(c.name)} ${c.is_owner ? '<span class="srv-badge owner">创建者</span>' : ''}</b><span>${escS(c.desc || '这个社区还没有简介')}</span><i>🏠 ${c.server_count || 0} 个服务器</i></div>
     </div>`).join('');
@@ -1251,7 +1239,6 @@
             ${s.is_member
               ? (first ? `<button class="vh-btn primary srv-enter" onclick="serverEnterRoom('${escS(first.id)}')">进入</button>` : `<button class="vh-btn" onclick="openMineServer('${escS(s.id)}')">管理</button>`)
               : `<button class="vh-btn primary srv-enter" onclick="serverJoinOpen('${escS(s.id)}')">＋ 加入</button>`}
-            ${s.can_manage ? `<button class="vh-btn" onclick="openMineServer('${escS(s.id)}')">⚙</button>` : ''}
           </div>
         </div>
       </div>`;

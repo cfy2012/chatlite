@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221z10">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z11">
 </head>
 <body class="page-gradient">
 
@@ -1720,7 +1720,7 @@ const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
 <script src="assets/js/chat.js?v=20261221z7"></script>
-<script src="assets/js/social.js?v=20261221z5"></script>
+<script src="assets/js/social.js?v=20261221z6"></script>
 <script src="assets/js/server-workspace.js?v=20261221z"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
 <script src="assets/js/sidebar.js?v=20261221z12"></script>
