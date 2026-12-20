@@ -123,6 +123,46 @@ if ($action === 'avatar') {
     } else {
         echo json_encode(['error' => '文件保存失败']);
     }
+} elseif ($action === 'room_avatar') {
+    // 群聊头像上传（仅群主 / 管理员 / 超管）
+    $roomId = trim((string)($_POST['room'] ?? $_GET['room'] ?? ''));
+    $rooms = read_json('rooms.json');
+    $idx = -1; $room = null;
+    foreach ($rooms as $i => $r) { if (($r['id'] ?? '') === $roomId) { $idx = $i; $room = $r; break; } }
+    if (!$room) { echo json_encode(['error' => '群聊不存在']); exit; }
+    $uid = $_SESSION['user']['id'] ?? '';
+    $role = $_SESSION['user']['role'] ?? ROLE_USER;
+    if (($room['owner_id'] ?? '') !== $uid && $role > ROLE_ADMIN) {
+        echo json_encode(['error' => '只有群主或管理员可以更换群聊头像']); exit;
+    }
+    if (empty($_FILES['avatar'])) { echo json_encode(['error' => '请选择图片']); exit; }
+    $file = $_FILES['avatar'];
+    if ($file['error'] !== UPLOAD_ERR_OK) { echo json_encode(['error' => '上传失败，错误码：' . $file['error']]); exit; }
+    if ($file['size'] > 2 * 1024 * 1024) { echo json_encode(['error' => '群头像不能超过 2MB']); exit; }
+    $finfo = finfo_open(FILEINFO_MIME_TYPE);
+    $mime = $finfo ? finfo_file($finfo, $file['tmp_name']) : '';
+    $map = ['image/jpeg'=>'jpg','image/png'=>'png','image/x-png'=>'png','image/gif'=>'gif','image/webp'=>'webp','image/bmp'=>'bmp'];
+    if (isset($map[$mime])) $ext = $map[$mime];
+    else {
+        $origExt = strtolower(pathinfo($file['name'], PATHINFO_EXTENSION));
+        $okExt = ['jpg','jpeg','png','gif','webp','bmp'];
+        if (!in_array($origExt, $okExt)) { echo json_encode(['error' => '仅支持 JPG/PNG/GIF/WebP/BMP 图片']); exit; }
+        $ext = ($origExt === 'jpeg') ? 'jpg' : $origExt;
+    }
+    $imgInfo = @getimagesize($file['tmp_name']);
+    if (!$imgInfo) { echo json_encode(['error' => '文件不是有效的图片']); exit; }
+    $safeId = preg_replace('/[^a-zA-Z0-9_]/', '', $roomId);
+    $filename = 'room_' . $safeId . '_' . time() . '.' . $ext;
+    $dest = UPLOAD_DIR . '/' . $filename;
+    $old = (string)($room['avatar'] ?? '');
+    if ($old !== '' && strpos($old, 'room_') === 0 && strpos($old, '..') === false) {
+        $oldPath = UPLOAD_DIR . '/' . basename($old);
+        if (is_file($oldPath)) @unlink($oldPath);
+    }
+    if (!move_uploaded_file($file['tmp_name'], $dest)) { echo json_encode(['error' => '文件保存失败']); exit; }
+    $rooms[$idx]['avatar'] = $filename;
+    write_json('rooms.json', $rooms);
+    echo json_encode(['success' => true, 'avatar' => $filename, 'url' => 'uploads/avatars/' . $filename]);
 } elseif ($action === 'image') {
     // 聊天图片上传
     if (empty($_FILES['image'])) {

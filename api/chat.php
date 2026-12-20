@@ -1090,7 +1090,7 @@ function handle_room_info() {
     $canManage = $isOwner || $role <= ROLE_ADMIN;
     $msgCount = 0; foreach (read_json('messages.json') as $m) if (($m['room'] ?? '') === $room) $msgCount++;
     echo json_encode([
-        'room' => ['id' => $room, 'name' => $target['name'] ?? $room, 'desc' => $target['desc'] ?? '', 'owner_id' => $target['owner_id'] ?? '', 'owner_name' => $target['owner_name'] ?? '', 'server_id' => $target['server_id'] ?? '', 'parent_ids' => $parents, 'parents' => chatlite_room_parent_labels($target, $communities, $servers), 'created_at' => $target['created_at'] ?? '', 'msg_count' => $msgCount, 'locked' => !empty($target['password'])],
+        'room' => ['id' => $room, 'name' => $target['name'] ?? $room, 'desc' => $target['desc'] ?? '', 'avatar' => $target['avatar'] ?? '', 'owner_id' => $target['owner_id'] ?? '', 'owner_name' => $target['owner_name'] ?? '', 'server_id' => $target['server_id'] ?? '', 'parent_ids' => $parents, 'parents' => chatlite_room_parent_labels($target, $communities, $servers), 'created_at' => $target['created_at'] ?? '', 'msg_count' => $msgCount, 'locked' => !empty($target['password'])],
         'can_manage' => $canManage, 'is_owner' => $isOwner, 'options' => $options,
     ], JSON_UNESCAPED_UNICODE);
 }

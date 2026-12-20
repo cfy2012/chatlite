@@ -1151,6 +1151,7 @@ function doEnterRoom(roomId, el) {
   const srvId = el && el.dataset ? (el.dataset.serverId || '') : '';
   const srvName = el && el.dataset ? (el.dataset.serverName || '') : '';
   const isLobby = roomId === 'lobby';
+  const roomAv = el && el.dataset ? (el.dataset.avatar || '') : '';
   $('currentRoomName').textContent = name;
   if (srvId) {
     // 服务器频道：醒目标出所属服务器，和普通群聊区分
@@ -1161,7 +1162,11 @@ function doEnterRoom(roomId, el) {
     $('currentRoomSub').textContent = isLobby
       ? '群聊 · 公开大厅'
       : (el && el.dataset.locked === '1' ? '群聊 · 加密群' : '群聊 · 已加入');
-    $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+    if (roomAv) {
+      $('headerIcon').innerHTML = '<img class="header-room-av" src="uploads/avatars/' + encodeURIComponent(roomAv) + '" alt="">';
+    } else {
+      $('headerIcon').textContent = isLobby ? '🏠' : (el && el.dataset.locked === '1' ? '🔒' : '💬');
+    }
     document.body.classList.remove('in-server-channel');
   }
   // 通知服务器工作区：服务器频道保持工作区侧栏，普通群聊自动退出服务器模式
@@ -3123,6 +3128,10 @@ async function openRoomDetail() {
   } catch (e) {}
   window._roomInfoCache = roomInfo;
   if (roomInfo && roomInfo.room) currentRoomData = roomInfo.room;
+  const roomAvNow = (roomInfo && roomInfo.room && roomInfo.room.avatar) || (el && el.dataset ? (el.dataset.avatar || '') : '');
+  const avHtml = roomAvNow ? '<img src="uploads/avatars/' + encodeURIComponent(roomAvNow) + '" alt="">' : (id === 'lobby' ? '🏠' : (el.dataset.locked === '1' ? '🔒' : '💬'));
+  const dIcon = $('detailIcon'); if (dIcon) dIcon.innerHTML = avHtml;
+  const dPrev = $('detailAvatarPreview'); if (dPrev) dPrev.innerHTML = avHtml;
   const canManageRoom = !!(roomInfo && roomInfo.can_manage) || !!(USER && USER.isAdmin);
   const stats = $('detailStatsLine');
   if (stats) {
@@ -3243,6 +3252,47 @@ async function openRoomDetail() {
 
   openModal('roomDetailModal');
   try { updateRoomPrefUI(); } catch (e) {}
+}
+
+// 群主 / 管理员上传群聊头像（可从群详情或「我的」页面调用）
+async function uploadRoomAvatar(input, roomId) {
+  const rid = roomId || currentRoom;
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('请选择图片文件'); input.value = ''; return; }
+  if (file.size > 2 * 1024 * 1024) { toast('群头像不能超过 2MB'); input.value = ''; return; }
+  const fd = new FormData();
+  fd.append('room', rid);
+  fd.append('avatar', file);
+  try {
+    const r = await fetch('api/upload.php?action=room_avatar&room=' + encodeURIComponent(rid), { method: 'POST', body: fd, credentials: 'same-origin' });
+    const d = await r.json();
+    if (d.error) { toast(d.error); input.value = ''; return; }
+    const url = d.url || ('uploads/avatars/' + encodeURIComponent(d.avatar || ''));
+    document.querySelectorAll('[data-room="' + rid + '"]').forEach(function (item) {
+      item.dataset.avatar = d.avatar || '';
+      const h = item.querySelector('.room-hash');
+      if (h) h.innerHTML = '<img class="room-avatar-img" src="' + url + '" alt="">';
+    });
+    if (currentRoom === rid) {
+      const hi = $('headerIcon'); if (hi) hi.innerHTML = '<img class="header-room-av" src="' + url + '" alt="">';
+      const di = $('detailIcon'); if (di) di.innerHTML = '<img src="' + url + '" alt="">';
+      const pr = $('detailAvatarPreview'); if (pr) pr.innerHTML = '<img src="' + url + '" alt="">';
+      if (currentRoomData) currentRoomData.avatar = d.avatar || '';
+    }
+    toast('群聊头像已更新');
+    if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh(true);
+    if (typeof window.refreshMineIfOpen === 'function') { try { window.refreshMineIfOpen(); } catch (e) {} }
+  } catch (e) {
+    toast('头像上传失败');
+  } finally {
+    if (input) input.value = '';
+  }
+}
+function openRoomDetailById(id) {
+  if (!id) return;
+  currentRoom = id;
+  openRoomDetail();
 }
 
 // 删除当前房间（群主/管理员）

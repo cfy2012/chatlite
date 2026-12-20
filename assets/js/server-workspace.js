@@ -198,13 +198,11 @@
     var box = $('serverSidebar'); if (box) box.hidden = true;
     activeId = ''; activeServer = null; activeRoom = '';
     wsSyncRail();
-    if (typeof window.switchRoom === 'function') {
-      var cur = activeCurrentRoom();
-      var homeHas = null;
-      document.querySelectorAll('#roomListMobile .room-item').forEach(function (el) { if (el.dataset.room === cur) homeHas = el; });
-      if (!homeHas) window.switchRoom('lobby');
-      document.body.classList.remove('mobile-room-selected');
-    }
+    document.body.classList.remove('mobile-room-selected');
+    // 点小鸟 / ChatLite 一律回主页（全站发现页），不再停在某个群聊里
+    if (typeof window.openHome === 'function') { try { window.openHome(); return; } catch (e) {} }
+    if (typeof window.openAppView === 'function' && window.openAppView !== wsGoHome) { try { window.openAppView('servers'); return; } catch (e) {} }
+    if (typeof window.switchRoom === 'function') window.switchRoom('lobby');
   }
 
   // 进入任意房间时由 chat.js 回调：服务器频道保持 server-mode，普通群聊自动退出服务器模式
@@ -234,9 +232,8 @@
   }
 
   function wsQuickCreateServer() {
-    if (typeof window.openAppView === 'function') window.openAppView('servers');
+    if (typeof window.openAppView === 'function') window.openAppView('mine');
     setTimeout(function () {
-      try { if (typeof window.srvSwitchTab === 'function') window.srvSwitchTab('mine'); } catch (e) {}
       try { if (typeof window.srvOpenCreate === 'function') window.srvOpenCreate(); } catch (e) {}
     }, 160);
   }

@@ -172,7 +172,7 @@ body.cfx-lock{overflow:hidden}
 }
 </style>
 
-<div class="cfx-float" id="cfxFab" onclick="window.__cfxOpen && window.__cfxOpen()"><span>🎄</span>圣诞许愿树</div>
+<div class="cfx-float" id="cfxFab" style="display:none" onclick="window.__cfxOpen && window.__cfxOpen()"><span>🎄</span>圣诞许愿树</div>
 
 <div class="cfx-overlay" id="cfxOverlay" role="dialog" aria-modal="true" aria-label="圣诞许愿树">
   <div class="cfx-shell">
@@ -327,10 +327,7 @@ body.cfx-lock{overflow:hidden}
   renderOrns();
   render();
 
-  // 每天第一次打开自动展示大圣诞树；关闭后当天不再自动弹，可点右下角按钮随时再开
-  var closedToday = false;
-  try { closedToday = localStorage.getItem(todayKey()) === '1'; } catch (e) {}
-  if (!closedToday) setTimeout(function () { window.__cfxOpen(); }, 380);
+  // 圣诞树入口放在主页卡片里，不再自动弹窗 / 悬浮按钮挡页面
 
   // 全屏飘雪：只在开启圣诞文件时出现
   var oldSnow = document.getElementById('cflxSnow');

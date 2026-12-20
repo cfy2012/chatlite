@@ -7,7 +7,7 @@
   'use strict';
 
   const $v = id => document.getElementById(id);
-  const VIEWS = ['discover', 'moments', 'games', 'miniapps', 'community', 'contacts', 'me', 'favorites', 'servers', 'api', 'points'];
+  const VIEWS = ['discover', 'moments', 'games', 'miniapps', 'community', 'contacts', 'me', 'favorites', 'servers', 'mine', 'api', 'points'];
   const THEME_LIST = ['default', 'dark', 'warm', 'nature', 'ocean', 'sunset'];
   const state = {
     view: null,
@@ -114,6 +114,7 @@
   function openAppView(name) {
     // 「我」页面已升级为服务器中心：旧入口 / 书签统一落到服务器视图
     if (name === 'me') name = 'servers';
+    if (name === 'home') name = 'servers';
     if (!VIEWS.includes(name)) name = 'discover';
     if (typeof closeDrawer === 'function') { try { closeDrawer(); } catch (e) {} }
     state.view = name;
@@ -122,9 +123,9 @@
     layer.hidden = false;
     document.body.classList.add('view-open');
     // 手机端保留当前房间状态：关闭视图后可回到原聊天，左侧 Dock 始终可切换
-    const tabMap = { contacts: 'contacts', discover: 'discover', me: 'servers', servers: 'servers', points: '' };
+    const tabMap = { contacts: 'contacts', discover: 'discover', me: 'servers', servers: 'servers', mine: 'servers', points: '' };
     setTabActive(tabMap[name] !== undefined ? tabMap[name] : (name === 'favorites' ? 'servers' : 'discover'));
-    if (typeof window.setRailActive === 'function') window.setRailActive(name);
+    if (typeof window.setRailActive === 'function') window.setRailActive(name === 'mine' ? 'servers' : name);
     setUrlView(name);
     const body = $v('viewBody');
     body.scrollTop = 0;
@@ -138,6 +139,7 @@
     else if (name === 'me') renderMe();
     else if (name === 'favorites') renderFavorites();
     else if (name === 'servers') renderServers();
+    else if (name === 'mine') renderMineView();
     else if (name === 'api') renderApiView();
   }
 
@@ -463,6 +465,7 @@
           </div>
           <button class="vh-btn primary" onclick="openInviteModal()">邀请好友</button>
         </div>
+        <div id="gameEventBanner"></div>
         <div class="game-toolbar">
           <div class="game-search">
             <span>🔍</span>
@@ -492,11 +495,25 @@
       } catch (e) { state.freeGameEvent = null; }
       const addBtn = $v('gameAddBtn');
       if (addBtn) addBtn.style.display = '';
+      renderGameEventBanner();
       renderGameList();
     } catch (e) {
       const g = $v('gameGrid');
       if (g) g.innerHTML = showEmpty('📡', '游戏库加载失败');
     }
+  }
+
+  function renderGameEventBanner() {
+    const box = $v('gameEventBanner');
+    if (!box) return;
+    const ev = state.freeGameEvent;
+    if (!ev) { box.innerHTML = ''; return; }
+    const endTxt = ev.end ? ' · 至 ' + String(ev.end).slice(5, 16) : '';
+    box.innerHTML = `<div class="game-promo-banner">
+      <div class="gpb-ico">🎮</div>
+      <div class="gpb-txt"><b>${escS(ev.title || '游戏限免')}</b><span>${escS(ev.desc || '活动期间所有小游戏免费畅玩')}${escS(endTxt)}</span></div>
+      <button type="button" class="gpb-btn" onclick="filterGameList('')">畅玩全部 →</button>
+    </div>`;
   }
 
   function renderGameList() {
@@ -1105,29 +1122,29 @@
   const srvState = { list: [], plaza: [], communities: [], canCreateCommunity: false, events: [], wallet: null, sel: '', showCreate: false, tab: 'plaza', loading: false, bot: null };
   const apiState = { tokens: [], newToken: '' };
 
+  // ---------- 主页（全站发现：横幅 + 圣诞树 + 社区 + 服务器广场） ----------
+  function openHome() {
+    openAppView('servers');
+  }
   function renderServers() {
-    // 每次从 rail「发现服务器」进来都回到广场标签，避免停留在上次的创建/管理状态
-    if (!srvState.keepTab) { srvState.tab = 'plaza'; srvState.showCreate = false; srvState.sel = ''; }
-    srvState.keepTab = false;
-    setHead('服务器广场', '<button class="vh-btn" onclick="openPointsCenter()">🪙 积分中心</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建</button>');
-    const theme = localStorage.getItem('chat_theme') || 'default';
+    srvState.showCreate = false; srvState.sel = '';
+    setHead('主页', '<button class="vh-btn" onclick="openPointsCenter()">🪙 积分</button><button class="vh-btn primary" onclick="openAppView(\'mine\')">🏠 我的</button>');
     const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
     $v('viewBody').innerHTML = `
-      <div class="view-inner srv-hub">
-        <section class="srv-hero srv-wallet-hero">
-          <div class="srv-hero-main">
-            ${avatarHtml(me, 'srv-hero-av')}
-            <div class="srv-hero-meta">
-              <div class="srv-hero-name">${escS(USER.name)}<span class="srv-hero-status"><i></i>在线</span><span class="srv-role-pill" id="srvRolePill">${escS(srvState.wallet ? srvState.wallet.role_name : '')}</span></div>
-              <div class="srv-hero-id">ID: ${escS(USER.code)} · <span id="srvQuotaLine">服务器名额加载中…</span></div>
-              <div class="srv-hero-bio">发现页：看看大家建了哪些服务器。加入后从最左侧服务器图标进入，侧栏会切换成它的频道列表；好友私信和普通群聊在主页（左上角小鸟）。</div>
+      <div class="view-inner home-hub" id="homeHub">
+        <section class="home-hero">
+          <div class="home-hero-main">
+            ${avatarHtml(me, 'home-hero-av')}
+            <div class="home-hero-txt">
+              <div class="home-hello">${escS(USER.name)}，欢迎回来 <span class="srv-hero-status"><i></i>在线</span></div>
+              <div class="home-hello-sub"><span class="srv-role-pill" id="srvRolePill">${escS(USER.roleName || '')}</span><span id="srvQuotaLine">加载中…</span></div>
             </div>
-            <div class="srv-hero-actions">
+            <div class="home-hero-actions">
               <button class="srv-coin-pill" onclick="openPointsCenter()" title="打开积分中心"><span>🪙</span><b id="srvCoinCount">—</b><i>积分</i></button>
-              <button class="srv-hbtn" onclick="openDrawer('me')">✏️ 资料</button>
+              <button class="home-mine-btn" onclick="openAppView('mine')">🏠 我的</button>
             </div>
           </div>
-          <div class="srv-hero-stats">
+          <div class="home-hero-stats">
             <div><b id="srvStatTotal">0</b><span>全站服务器</span></div>
             <div><b id="srvStatOwned">0</b><span>我创建的</span></div>
             <div><b id="srvStatJoined">0</b><span>我加入的</span></div>
@@ -1135,49 +1152,44 @@
           </div>
         </section>
         <div id="srvEventBanner"></div>
-        <div class="srv-tabs" id="srvTabs">
-          <button class="srv-tab active" data-tab="plaza" onclick="srvSwitchTab('plaza')">🌐 服务器广场</button>
-          <button class="srv-tab" data-tab="mine" onclick="srvSwitchTab('mine')">🏠 我的服务器</button>
-          <button class="srv-tab" data-tab="communities" onclick="srvSwitchTab('communities')">🏛️ 社区</button>
-        </div>
-        <div id="srvRoot"><div class="tiny-empty">加载中…</div></div>
-        <div class="srv-quick">
-          <button class="srv-qbtn" onclick="serverOpenMessages()"><span>💬</span><b>好友私信</b><i>左侧栏直接聊</i></button>
-          <button class="srv-qbtn" onclick="openAppView('miniapps')"><span>🧩</span><b>小程序平台</b><i>大家写的小工具</i></button>
-          <button class="srv-qbtn" onclick="openAppView('games')"><span>🎮</span><b>游戏中心</b><i>积分入场 / 限免</i></button>
-          <button class="srv-qbtn" onclick="openAppView('api')"><span>🔌</span><b>开放 API</b><i>令牌与接入文档</i></button>
-        </div>
-        <section class="srv-prefs">
-          <div class="srv-pref-row">
-            <div class="srv-pref-title">🎨 主题</div>
-            <div class="theme-dots srv-theme-dots" id="srvThemeDots">
-              ${THEME_LIST.map(t => `<button class="theme-dot ${t === theme ? 'active' : ''}" data-theme="${t}" title="${t}" onclick="setThemeFromMe('${t}')"></button>`).join('')}
-            </div>
+        <div id="homeFestivalBox"></div>
+        <section class="home-block">
+          <div class="home-block-head">
+            <div><h3>🏛️ 社区</h3><p>VIP / 版主创建的圈子，社区里可以收多个服务器</p></div>
+            <button class="vh-btn" onclick="openAppView('community')">全部社区 →</button>
           </div>
-          <div class="srv-links">
-            <button onclick="openAppView('contacts')">👥 通讯录</button>
-            <button onclick="openAppView('favorites')">⭐ 我的收藏</button>
-            ${USER.isAdmin ? `<a href="admin.php" target="_blank">🛠️ 管理后台</a>` : ''}
-            <a href="${escS(window.GITHUB_URL || 'https://github.com/cfy2012')}" target="_blank" rel="noopener">🐙 GitHub</a>
-            <button class="danger" onclick="doLogout()">🚪 退出登录</button>
+          <div id="homeCommunities" class="home-com-grid"><div class="tiny-empty">社区加载中…</div></div>
+        </section>
+        <section class="home-block">
+          <div class="home-block-head">
+            <div><h3>🖥️ 服务器广场</h3><p>看看大家都有什么服务器，加入后就能进频道聊天</p></div>
+            <button class="vh-btn" onclick="openAppView('mine')">🏠 我的服务器 / 群聊</button>
           </div>
+          <div id="srvRoot" class="home-srv-grid"><div class="tiny-empty">服务器加载中…</div></div>
         </section>
       </div>`;
     loadSrvFriendsStat();
     loadEventsBanner();
-    Promise.all([loadEconomy(), loadCommunities(), loadMyServers(), loadPlaza()]).then(drawServers);
+    loadFestivalHome();
+    Promise.all([loadEconomy(), loadCommunities(), loadMyServers(), loadPlaza()]).then(drawHome);
   }
   function srvSwitchTab(tab) {
-    srvState.tab = tab;
-    document.querySelectorAll('.srv-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
-    if (tab === 'plaza') loadPlaza().then(drawServers);
-    else if (tab === 'mine') loadMyServers().then(drawServers);
-    else loadCommunities().then(drawServers);
+    // 兼容旧调用：广场 → 主页；我的/社区各自进入独立页面
+    if (tab === 'mine') { openAppView('mine'); return; }
+    if (tab === 'communities') { openAppView('community'); return; }
+    openAppView('servers');
   }
   function srvOpenCreate() {
-    if (srvState.tab !== 'mine') { srvState.tab = 'mine'; document.querySelectorAll('.srv-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mine')); }
     srvState.showCreate = true;
-    loadCommunities().then(drawServers);
+    if (state.view === 'mine') { drawMineServers(); return; }
+    openAppView('mine');
+  }
+  function openMineServer(id) {
+    srvState.sel = id;
+    openAppView('mine');
+  }
+  function refreshMineIfOpen() {
+    if (state.view === 'mine') loadMineRooms();
   }
   async function loadEventsBanner() {
     try { const d = await getJSON('api/events.php?action=active'); srvState.events = d.events || []; } catch (e) { srvState.events = []; }
@@ -1187,6 +1199,183 @@
     const xmas = srvState.events.find(e => e.type === 'christmas');
     if (!free && !xmas) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="srv-event-banner">${free ? `<span>🎮 <b>${escS(free.title)}</b>：${escS(free.desc || '')}（至 ${escS((free.end || '').slice(5, 16))}）</span>` : ''}${xmas ? `<span>🎄 <b>${escS(xmas.title)}</b>：${escS(xmas.desc || '')}</span>` : ''}</div>`;
+  }
+  async function loadFestivalHome() {
+    const box = $v('homeFestivalBox');
+    if (!box) return;
+    try {
+      const d = await getJSON('api/events.php?action=active');
+      const list = d.festivals || [];
+      if (!list.length) { box.innerHTML = ''; return; }
+      const f = list[0];
+      box.innerHTML = `<div class="home-festival-card">
+        <div class="hfc-tree">🎄</div>
+        <div class="hfc-txt"><b>${escS(f.title || '节日活动')}</b><span>${escS(f.desc || '节日限定特效已上线，来看看大家留下的祝福。')}</span></div>
+        <button type="button" class="hfc-btn" onclick="openFestivalFromHome()">去逛逛 →</button>
+      </div>`;
+    } catch (e) { box.innerHTML = ''; }
+  }
+  function openFestivalFromHome() {
+    if (typeof window.__cfxOpen === 'function') { try { window.__cfxOpen(); return; } catch (e) {} }
+    toastS('节日特效还在加载，稍等一秒再点');
+  }
+  function drawHomeCommunities() {
+    const box = $v('homeCommunities');
+    if (!box) return;
+    const coms = srvState.communities || [];
+    if (!coms.length) {
+      box.innerHTML = `<div class="home-empty-card"><span>🏛️</span><div><b>还没有社区</b><p>${srvState.canCreateCommunity ? '你可以创建第一个社区，把多个服务器收进同一个圈子里。' : 'VIP / 版主可以创建社区，一个社区可以包含多个服务器。'}</p></div>${srvState.canCreateCommunity ? '<button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button>' : ''}</div>`;
+      return;
+    }
+    box.innerHTML = coms.slice(0, 8).map(c => `<div class="home-com-card">
+      <div class="hcc-icon">🏛️</div>
+      <div class="hcc-body"><b>${escS(c.name)} ${c.is_owner ? '<span class="srv-badge owner">创建者</span>' : ''}</b><span>${escS(c.desc || '这个社区还没有简介')}</span><i>🏠 ${c.server_count || 0} 个服务器</i></div>
+    </div>`).join('');
+  }
+  function drawHome() {
+    const root = $v('srvRoot');
+    if (!root) return;
+    drawHomeCommunities();
+    const list = srvState.plaza || [];
+    const cards = list.map(s => {
+      const first = (s.channels || [])[0];
+      return `<div class="srv-card home-srv-card">
+        <div class="srv-head">
+          <div class="srv-icon">${escS((s.name || 'S').charAt(0).toUpperCase())}</div>
+          <div class="srv-meta">
+            <div class="srv-name">${escS(s.name)} ${s.community_name ? `<span class="srv-badge com">🏛️ ${escS(s.community_name)}</span>` : ''}${s.is_owner ? '<span class="srv-badge owner">我的</span>' : ''}</div>
+            <div class="srv-desc">${escS(s.desc || '没有简介')}</div>
+            <div class="srv-plaza-meta"><span># ${s.channels_count || 0} 频道</span><span>👥 ${s.members_count || 0} 人</span></div>
+          </div>
+          <div class="srv-head-btns">
+            ${s.is_member
+              ? (first ? `<button class="vh-btn primary srv-enter" onclick="serverEnterRoom('${escS(first.id)}')">进入</button>` : `<button class="vh-btn" onclick="openMineServer('${escS(s.id)}')">管理</button>`)
+              : `<button class="vh-btn primary srv-enter" onclick="serverJoinOpen('${escS(s.id)}')">＋ 加入</button>`}
+            ${s.can_manage ? `<button class="vh-btn" onclick="openMineServer('${escS(s.id)}')">⚙</button>` : ''}
+          </div>
+        </div>
+      </div>`;
+    }).join('');
+    root.innerHTML = cards || `<div class="home-empty-card"><span>🖥️</span><div><b>广场上还没有服务器</b><p>建一个自己的服务器，开几个频道，邀请朋友进来聊天。</p></div><button class="vh-btn primary" onclick="openAppView('mine');setTimeout(function(){try{srvOpenCreate();}catch(e){}},120)">＋ 新建服务器</button></div>`;
+  }
+
+  // ---------- 我的（管理我的服务器 / 群聊 / 社区） ----------
+  function renderMineView() {
+    setHead('我的', '<button class="vh-btn" onclick="openAppView(\'servers\')">← 回主页</button><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建服务器</button>');
+    const me = { id: USER.id, name: USER.name, avatar: USER.avatar };
+    $v('viewBody').innerHTML = `
+      <div class="view-inner mine-page" id="mineRoot">
+        <section class="mine-profile">
+          ${avatarHtml(me, 'mine-av')}
+          <div class="mine-profile-info">
+            <div class="mine-name">${escS(USER.name)} <span class="mine-role-pill">${escS(srvState.wallet ? srvState.wallet.role_name : (USER.roleName || '用户'))}</span></div>
+            <div class="mine-id">ID: ${escS(USER.code)} <span id="mineQuota">…</span></div>
+          </div>
+          <div class="mine-profile-btns">
+            <button class="vh-btn" onclick="openPointsCenter()">🪙 积分中心</button>
+            <button class="vh-btn" onclick="openDrawer('me')">✏️ 资料</button>
+            ${USER.isAdmin ? `<a class="vh-btn" href="admin.php" target="_blank">🛠️ 管理后台</a>` : ''}
+          </div>
+        </section>
+        <section class="mine-block">
+          <div class="home-block-head"><div><h3>🖥️ 我的服务器</h3><p>管理服务器资料、频道、成员、AI 机器人和所属社区</p></div><button class="vh-btn" onclick="srvOpenCreate()">＋ 新建</button></div>
+          <div id="mineServers"><div class="tiny-empty">加载中…</div></div>
+        </section>
+        <section class="mine-block">
+          <div class="home-block-head"><div><h3>💬 我的群聊</h3><p>群主可换群头像、改归属、清空消息或删除群聊</p></div><button class="vh-btn" onclick="openCreateRoomModal()">＋ 新建群聊</button></div>
+          <div id="mineRooms"><div class="tiny-empty">群聊加载中…</div></div>
+        </section>
+        <section class="mine-block" id="mineComWrap" hidden>
+          <div class="home-block-head"><div><h3>🏛️ 我管理的社区</h3><p>社区可以收纳多个服务器</p></div><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>
+          <div id="mineComs"></div>
+        </section>
+      </div>`;
+    Promise.all([loadEconomy(), loadCommunities(), loadMyServers()]).then(() => {
+      const w = srvState.wallet;
+      const q = $v('mineQuota');
+      if (q && w) q.textContent = '· 建群聊 ' + (w.room_cost ? w.room_cost + ' 积分' : '免费') + ' · 建服务器 ' + (w.server_cost ? w.server_cost + ' 积分' : '免费');
+      drawMineServers();
+      drawMineComs();
+    });
+    loadMineRooms();
+  }
+  async function loadMineRooms() {
+    try { const d = await getJSON('api/sidebar.php'); srvState.mineRooms = d.rooms || []; } catch (e) { srvState.mineRooms = []; }
+    drawMineRooms();
+  }
+  function drawMineRooms() {
+    const box = $v('mineRooms');
+    if (!box) return;
+    const list = (srvState.mineRooms || []).filter(r => r.id !== 'lobby' && (r.owner_id === USER.id || USER.isAdmin));
+    if (!list.length) {
+      box.innerHTML = '<div class="home-empty-card"><span>💬</span><div><b>你还没有自己的群聊</b><p>点「新建群聊」创建一个，建群会按你的身份扣积分。</p></div><button class="vh-btn primary" onclick="openCreateRoomModal()">＋ 新建群聊</button></div>';
+      return;
+    }
+    box.innerHTML = list.map(r => {
+      const avUrl = r.avatar_url || (r.avatar ? 'uploads/avatars/' + encodeURIComponent(r.avatar) : '');
+      const avHtml = avUrl ? `<img src="${escS(avUrl)}" alt="">` : (r.locked ? '🔒' : '💬');
+      const isOwner = r.owner_id === USER.id;
+      const parents = (r.parents || []).join(' · ') || '主服务器';
+      return `<div class="mine-room-row">
+        <div class="mine-room-av">${avHtml}</div>
+        <div class="mine-room-info">
+          <b>${escS(r.name)} ${isOwner ? '<span class="srv-badge owner">群主</span>' : '<span class="srv-badge">管理</span>'}${r.locked ? ' <span class="srv-badge">🔒</span>' : ''}</b>
+          <span>🧭 ${escS(parents)} · ${escS(r.desc || '群聊')}</span>
+        </div>
+        <div class="mine-room-btns">
+          <button class="vh-btn" onclick="enterRoomFromMine('${escS(r.id)}')">进入</button>
+          <label class="vh-btn mine-av-btn">换头像<input type="file" accept="image/*" style="display:none" onchange="uploadRoomAvatar(this,'${escS(r.id)}')"></label>
+          <button class="vh-btn primary" onclick="openRoomDetailById('${escS(r.id)}')">管理</button>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  function enterRoomFromMine(id) {
+    if (typeof closeAppView === 'function') closeAppView();
+    setTimeout(() => {
+      const el = document.querySelector('.room-item[data-room="' + id + '"]');
+      if (el && typeof window.switchRoom === 'function') { window.switchRoom(id); return; }
+      toastS('请先在左栏切换到它所属的圈子，再点这个群聊');
+    }, 80);
+  }
+  function drawMineComs() {
+    const wrap = $v('mineComWrap'), box = $v('mineComs');
+    if (!wrap || !box) return;
+    const coms = (srvState.communities || []).filter(c => c.can_manage);
+    if (!coms.length && !srvState.canCreateCommunity) { wrap.hidden = true; return; }
+    wrap.hidden = false;
+    box.innerHTML = coms.length ? coms.map(c => `<div class="mine-com-row">
+      <span class="mcr-icon">🏛️</span>
+      <div><b>${escS(c.name)}</b><i>${escS(c.desc || '还没有简介')} · ${c.server_count || 0} 个服务器</i></div>
+      ${c.is_owner ? '<span class="srv-badge owner">创建者</span>' : '<span class="srv-badge">管理员</span>'}
+    </div>`).join('') : '<div class="side-empty" style="padding:14px">你还没有可管理的社区</div>';
+  }
+  function drawMineServers() {
+    const root = $v('mineServers');
+    if (!root) return;
+    const w = srvState.wallet;
+    const list = srvState.list || [];
+    const manageableComs = (srvState.communities || []).filter(c => c.can_manage);
+    const comSelect = manageableComs.length ? `<select class="srv-input" id="srvNewCommunity"><option value="">不归属社区</option>${manageableComs.map(c => `<option value="${escS(c.id)}">🏛️ ${escS(c.name)}</option>`).join('')}</select>` : '';
+    const createBox = srvState.showCreate ? `
+      <div class="srv-card srv-form">
+        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 积分' : '管理员免费'} · 数量不限，自由创建</span>` : ''}</div>
+        <input class="srv-input" id="srvNewName" maxlength="30" placeholder="服务器名称（必填）">
+        <input class="srv-input" id="srvNewDesc" maxlength="120" placeholder="简介（可选）">
+        <input class="srv-input" id="srvNewChan" maxlength="20" placeholder="第一个频道名（默认：大厅）">
+        ${comSelect}
+        <div class="srv-row-btns"><button class="vh-btn primary" onclick="serverCreate()">创建</button><button class="vh-btn" onclick="serverToggleCreate()">取消</button></div>
+      </div>` : '';
+    const joinBox = `
+      <div class="srv-card srv-join">
+        <div class="srv-join-title">🔑 通过邀请码加入服务器</div>
+        <div class="srv-inline">
+          <input class="srv-input" id="srvJoinCode" maxlength="32" placeholder="输入服务器邀请码">
+          <button class="vh-btn primary" onclick="serverJoin()">加入</button>
+        </div>
+      </div>`;
+    const cards = list.map(srvCardMine).join('');
+    root.innerHTML = createBox + joinBox + (cards || '<div class="home-empty-card"><span>🖥️</span><div><b>你还没有服务器</b><p>点「＋ 新建」花积分创建一个（也可以去主页广场加入别人的）。</p></div><button class="vh-btn primary" onclick="srvOpenCreate()">＋ 新建服务器</button></div>');
   }
   async function loadEconomy() {
     try { srvState.wallet = await getJSON('api/economy.php?action=wallet'); } catch (e) { srvState.wallet = null; }
@@ -1467,10 +1656,8 @@
     else loadServers();
   }
   function serverSelect(id) {
-    srvState.tab = 'mine';
-    srvState.sel = (srvState.sel === id ? '' : id);
-    document.querySelectorAll('.srv-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === 'mine'));
-    drawServers();
+    if (state.view === 'mine') { srvState.sel = (srvState.sel === id ? '' : id); drawMineServers(); }
+    else { srvState.sel = id; openAppView('mine'); }
   }
   function serverCopyInvite(id) {
     const s = srvState.list.find(x => x.id === id);
@@ -1648,70 +1835,9 @@
     </div>`;
   }
   function drawServers() {
-    const root = $v('srvRoot');
-    if (!root) return;
-    const w = srvState.wallet;
-    if (srvState.tab === 'plaza') {
-      const list = srvState.plaza || [];
-      const cards = list.map(s => {
-        const first = (s.channels || [])[0];
-        return `<div class="srv-card plaza-card">
-          <div class="srv-head">
-            <div class="srv-icon">${escS((s.name || 'S').charAt(0).toUpperCase())}</div>
-            <div class="srv-meta">
-              <div class="srv-name">${escS(s.name)} ${s.community_name ? `<span class="srv-badge com">🏛️ ${escS(s.community_name)}</span>` : ''}${s.is_owner ? '<span class="srv-badge owner">我的</span>' : ''}</div>
-              <div class="srv-desc">${escS(s.desc || '没有简介')}</div>
-              <div class="srv-plaza-meta"><span># ${s.channels_count} 频道</span><span>👥 ${s.members_count} 人</span><span>🕒 ${escS((s.created_at || '').slice(0, 10))}</span></div>
-            </div>
-            <div class="srv-head-btns">
-              ${s.is_member
-                ? (first ? `<button class="vh-btn primary srv-enter" onclick="serverEnterRoom('${escS(first.id)}')">进入</button>` : `<button class="vh-btn" onclick="serverSelect('${escS(s.id)}')">管理</button>`)
-                : `<button class="vh-btn primary srv-enter" onclick="serverJoinOpen('${escS(s.id)}')">＋ 加入</button>`}
-              ${s.can_manage ? `<button class="vh-btn" onclick="serverSelect('${escS(s.id)}')">管理</button>` : ''}
-            </div>
-          </div>
-        </div>`;
-      }).join('');
-      root.innerHTML = `<div class="srv-tip">这里是全站服务器广场：看看有哪些服务器和频道，加入后就能进服务器频道一起聊天（不加入看不到私密频道）。</div>` + (cards || '<div class="site-empty"><span class="se-icon">🌐</span>还没有人建服务器，快去「我的服务器」抢第一个吧</div>');
-      return;
-    }
-    if (srvState.tab === 'communities') {
-      const coms = (srvState.communities || []);
-      const cards = coms.map(c => `<div class="srv-card com-card">
-        <div class="srv-head">
-          <div class="srv-icon">🏛️</div>
-          <div class="srv-meta"><div class="srv-name">${escS(c.name)} ${c.is_owner ? '<span class="srv-badge owner">👑 创建者</span>' : ''}</div>
-          <div class="srv-desc">${escS(c.desc || '这个社区还没有简介')} · 🏠 ${c.server_count} 个服务器</div></div>
-        </div>
-      </div>`).join('');
-      root.innerHTML = `${srvState.canCreateCommunity ? `<div class="srv-tip">VIP 和版主可以创建社区，社区下可以挂多个服务器：在「我的服务器 → 管理 → 所属社区」把服务器挂进来；普通用户建群聊 / 服务器需要花积分。</div><div class="srv-row-btns" style="margin-bottom:12px"><button class="vh-btn primary" onclick="openCommunityForm()">＋ 新建社区</button></div>` : `<div class="srv-tip">社区由 VIP / 版主创建，一个社区可以包含多个服务器。普通用户可以花积分创建群聊和服务器，也可以在商店升级 VIP。</div>`}${cards || '<div class="site-empty"><span class="se-icon">🏛️</span>还没有社区</div>'}`;
-      return;
-    }
-    // 我的服务器
-    const list = srvState.list || [];
-    const manageableComs = (srvState.communities || []).filter(c => c.can_manage);
-    const comSelect = manageableComs.length ? `<select class="srv-input" id="srvNewCommunity"><option value="">不归属社区</option>${manageableComs.map(c => `<option value="${escS(c.id)}">🏛️ ${escS(c.name)}</option>`).join('')}</select>` : '';
-    const createBox = srvState.showCreate ? `
-      <div class="srv-card srv-form">
-        <div class="srv-form-title">新建服务器 ${w ? `<span class="srv-form-cost">🪙 ${w.server_cost ? w.server_cost + ' 积分' : '管理员免费'} · 数量不限，自由创建</span>` : ''}</div>
-        <input class="srv-input" id="srvNewName" maxlength="30" placeholder="服务器名称（必填）">
-        <input class="srv-input" id="srvNewDesc" maxlength="120" placeholder="简介（可选）">
-        <input class="srv-input" id="srvNewChan" maxlength="20" placeholder="第一个频道名（默认：大厅）">
-        ${comSelect}
-        <div class="srv-row-btns"><button class="vh-btn primary" onclick="serverCreate()">创建</button><button class="vh-btn" onclick="serverToggleCreate()">取消</button></div>
-      </div>` : '';
-    const joinBox = `
-      <div class="srv-card srv-join">
-        <div class="srv-join-title">🔑 通过邀请码加入服务器</div>
-        <div class="srv-inline">
-          <input class="srv-input" id="srvJoinCode" maxlength="32" placeholder="输入服务器邀请码">
-          <button class="vh-btn primary" onclick="serverJoin()">加入</button>
-        </div>
-      </div>`;
-    const cards = list.map(srvCardMine).join('');
-    root.innerHTML = createBox + joinBox + (cards || '<div class="site-empty"><span class="se-icon">🖥️</span>你还没有服务器，点「＋ 新建」花积分创建一个（也可以直接去服务器广场加入别人的）</div>');
-  }
-  // ---------- 开放 API（令牌 + 文档） ----------
+    if (state.view === 'mine') { drawMineServers(); drawMineComs(); }
+    else if (state.view === 'servers') { drawHome(); }
+  }  // ---------- 开放 API（令牌 + 文档） ----------
   function renderApiView() {
     setHead('开放 API', '');
     $v('viewBody').innerHTML = '<div class="view-inner" id="apiRoot"><div class="tiny-empty">加载中…</div></div>';
@@ -1978,6 +2104,7 @@
     renderContacts, loadContacts, acceptFriendReq, rejectFriendReq,
     renderFavorites, loadFavorites, favOpenRoom, favDelete, favClearAll,
     renderServers, loadServers, serverToggleCreate, serverCreate, serverJoin, serverSelect,
+    openHome, openMineServer, refreshMineIfOpen, renderMineView, loadMineRooms, openFestivalFromHome,
     serverCopyInvite, serverUpdate, serverRegenInvite, serverAddChannel, serverDeleteChannel,
     serverAddMember, serverRemoveMember, serverDelete, serverLeave, serverEnterRoom,
     serverOpenMessages, loadSrvFriendsStat,

@@ -486,7 +486,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261221z4">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261221z6">
 </head>
 <body class="page-gradient">
 
@@ -560,10 +560,12 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="server-head" id="serverHead" onclick="toggleServerMenu(event)" title="ChatLite 菜单">
-      <div class="sh-logo"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite"></div>
-      <div class="sh-name">ChatLite</div>
-      <span class="sh-sub"><?php echo htmlspecialchars($roleName); ?></span>
-      <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+      <div class="sh-logo" onclick="event.stopPropagation();goHomeWorkspace()" title="回主页"><img class="js-theme-logo" src="assets/icons/bird-default.png?v=20261220s" alt="ChatLite"></div>
+      <div class="sh-name" onclick="event.stopPropagation();goHomeWorkspace()" title="回主页">ChatLite</div>
+      <span class="sh-sub">主页</span>
+      <button type="button" class="sh-chev-btn" onclick="event.stopPropagation();toggleServerMenu(event)" title="打开菜单" aria-label="打开菜单">
+        <svg class="sh-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
       <div class="server-menu" id="serverMenu" hidden onclick="event.stopPropagation()">
         <button type="button" onclick="serverMenuAction('invite')"><span>🔗</span>复制邀请链接</button>
         <button type="button" onclick="serverMenuAction('favorites')"><span>⭐</span>我的收藏</button>
@@ -694,10 +696,12 @@ input,textarea,select{font-family:inherit}
               $locked = !empty($r['password']);
               $active = ($r['id'] === 'lobby');
               $icon = $r['id'] === 'lobby' ? '🏠' : ($locked ? '🔒' : '💬');
+              $ravatar = (string)($r['avatar'] ?? '');
               $plabels = chatlite_room_parent_labels($r);
             ?>
             <div class="room-item rich <?php echo $active?'active':''; ?>"
                  data-room="<?php echo htmlspecialchars($r['id']); ?>"
+                 data-avatar="<?php echo htmlspecialchars($ravatar); ?>"
                  data-locked="<?php echo $locked?'1':'0'; ?>"
                  data-name="<?php echo htmlspecialchars($r['name']); ?>"
                  data-desc="<?php echo htmlspecialchars($r['desc'] ?? ''); ?>"
@@ -706,7 +710,7 @@ input,textarea,select{font-family:inherit}
                  onclick="switchRoom('<?php echo htmlspecialchars($r['id']); ?>')">
               <div class="room-body">
                 <div class="room-name-row">
-                  <span class="room-hash"><?php echo $icon; ?></span>
+                  <span class="room-hash"><?php if ($ravatar !== ''): ?><img class="room-avatar-img" src="uploads/avatars/<?php echo htmlspecialchars(rawurlencode($ravatar)); ?>" alt=""><?php else: echo $icon; endif; ?></span>
                   <span class="room-name"><?php echo htmlspecialchars($r['name']); ?></span>
                 </div>
                 <div class="room-parent-badge"><?php echo htmlspecialchars(implode(' · ', $plabels)); ?></div>
@@ -1346,6 +1350,12 @@ input,textarea,select{font-family:inherit}
     </div>
     <div class="room-manage-card" id="detailManageBox" style="display:none">
       <div class="section-title" style="margin-top:0">🛠️ 管理群聊</div>
+      <div class="rm-label">群聊头像</div>
+      <div class="rm-avatar-row">
+        <div class="rm-avatar-preview" id="detailAvatarPreview">💬</div>
+        <label class="btn-sm primary rm-avatar-btn">上传头像<input type="file" accept="image/*" style="display:none" onchange="uploadRoomAvatar(this)"></label>
+        <span class="rm-avatar-hint">仅群主 / 管理员可换，建议正方形图片，2MB 内</span>
+      </div>
       <div class="rm-label">归属父级（可多选）</div>
       <div class="parent-pick" id="detailParents"></div>
       <div class="rm-row">
@@ -1707,11 +1717,11 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261221z3"></script>
-<script src="assets/js/social.js?v=20261221z4"></script>
-<script src="assets/js/server-workspace.js?v=20261221x"></script>
+<script src="assets/js/chat.js?v=20261221z4"></script>
+<script src="assets/js/social.js?v=20261221z5"></script>
+<script src="assets/js/server-workspace.js?v=20261221y"></script>
 <script src="assets/js/discord.js?v=20261221x"></script>
-<script src="assets/js/sidebar.js?v=20261221z2"></script>
+<script src="assets/js/sidebar.js?v=20261221z4"></script>
 <script src="assets/js/season.js?v=20261221z2"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>

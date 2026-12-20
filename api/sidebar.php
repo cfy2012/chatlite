@@ -85,6 +85,8 @@ foreach ($rooms as $r) {
         'id' => $id,
         'name' => $r['name'] ?? $id,
         'desc' => $r['desc'] ?? '',
+        'avatar' => $r['avatar'] ?? '',
+        'avatar_url' => !empty($r['avatar']) ? 'uploads/avatars/' . rawurlencode($r['avatar']) : '',
         'locked' => !empty($r['password']),
         'owner_id' => $r['owner_id'] ?? '',
         'owner_name' => $r['owner_name'] ?? '',

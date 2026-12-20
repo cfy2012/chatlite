@@ -16,7 +16,7 @@
   function sbHasUnread(r, muted) { return parseInt(r.unread || 0, 10) > 0 && !muted; }
   function sbTs(o) { return parseInt((o && o.last && o.last.timestamp) || 0, 10); }
 
-  try { sbCats = JSON.parse(localStorage.getItem('cl_side_cats') || '{}'); } catch (e) { sbCats = {}; }
+  try { sbCats = JSON.parse(localStorage.getItem('cl_side_cats_v2') || '{}'); } catch (e) { sbCats = {}; }
 
   function sbEsc(s) {
     return String(s == null ? '' : s)
@@ -72,15 +72,17 @@
     const parentBadge = '<div class="room-parent-badge">' + parents.map(sbEsc).join(' · ') + '</div>';
     const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '') + ' ' + parents.join(' ') + (pref.pinned ? ' 置顶' : '') + (pref.muted ? ' 免打扰' : '');
     const hasUnread = sbHasUnread(r, pref.muted) && !active;
+    const avFile = r.avatar || '';
+    const avUrl = r.avatar_url || (avFile ? 'uploads/avatars/' + encodeURIComponent(avFile) : '');
     return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + (hasUnread ? ' has-unread' : '') + (sbIsNew(r.id) ? ' new-pop' : '') + '"' +
-      ' data-room="' + sbEsc(r.id) + '" data-locked="' + (locked ? '1' : '0') + '"' +
+      ' data-room="' + sbEsc(r.id) + '" data-avatar="' + sbEsc(avFile) + '" data-locked="' + (locked ? '1' : '0') + '"' +
       ' data-name="' + sbEsc(r.name) + '" data-desc="' + sbEsc(r.desc || '') + '"' +
       ' data-owner-name="' + sbEsc(r.owner_name || '') + '" data-owner-id="' + sbEsc(r.owner_id || '') + '"' +
       ' data-preview="' + sbEsc(searchText) + '"' +
       ' onclick="switchRoom(\'' + sbEsc(r.id) + '\')">' +
         '<div class="room-body">' +
           '<div class="room-name-row">' +
-            '<span class="room-hash">' + (r.id === 'lobby' ? '🏠' : (locked ? '🔒' : '💬')) + '</span>' +
+            '<span class="room-hash">' + (avUrl ? '<img class="room-avatar-img" src="' + sbEsc(avUrl) + '" alt="">' : (r.id === 'lobby' ? '🏠' : (locked ? '🔒' : '💬'))) + '</span>' +
             '<span class="room-name">' + sbEsc(r.name) + '</span>' +
             (pref.pinned ? '<span class="room-pref-ic" title="置顶聊天">📌</span>' : '') +
             (pref.muted ? '<span class="room-pref-ic" title="消息免打扰">🔕</span>' : '') +
@@ -313,7 +315,7 @@
   }
   function toggleSideCat(cat) {
     sbCats[cat] = !sbCats[cat];
-    try { localStorage.setItem('cl_side_cats', JSON.stringify(sbCats)); } catch (e) {}
+    try { localStorage.setItem('cl_side_cats_v2', JSON.stringify(sbCats)); } catch (e) {}
     sbApplyCats();
   }
   function toggleSideAppsMore() {
