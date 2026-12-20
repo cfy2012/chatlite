@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220n">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220o">
 </head>
 <body class="page-gradient">
 
@@ -647,7 +647,7 @@ input,textarea,select{font-family:inherit}
 
       <div class="side-tools">
         <button type="button" onclick="sidebarCopyInvite()"><span>🔗</span>复制邀请</button>
-        <a href="favorites.html?v=20260822k" target="_blank" rel="noopener"><span>⭐</span>我的收藏</a>
+        <button type="button" onclick="openAppView('favorites')"><span>⭐</span>我的收藏</button>
         <button type="button" onclick="switchRoom('lobby')"><span>🏠</span>回到大厅</button>
         <button type="button" onclick="sidebarOpenRoomSettings()"><span>⚙️</span>房间设置</button>
       </div>
@@ -1587,10 +1587,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220r"></script>
-<script src="assets/js/social.js?v=20261220c"></script>
+<script src="assets/js/chat.js?v=20261220s"></script>
+<script src="assets/js/social.js?v=20261220d"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
-<script src="assets/js/sidebar.js?v=20261220e"></script>
+<script src="assets/js/sidebar.js?v=20261220f"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

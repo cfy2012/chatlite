@@ -241,7 +241,13 @@
   function sidebarOpenRoomSettings() {
     const rid = sbCurrentRoom();
     const target = rid.indexOf('dm_') === 0 ? 'lobby' : rid;
-    window.open('room_settings.php?room=' + encodeURIComponent(target), '_blank', 'noopener');
+    try { if (document.body.classList.contains('view-open') && typeof window.closeAppView === 'function') window.closeAppView(); } catch (e) {}
+    if (target !== rid && typeof window.switchRoom === 'function') {
+      window.switchRoom(target);
+      setTimeout(function () { try { if (typeof window.openRoomDetail === 'function') window.openRoomDetail(); } catch (e) {} }, 500);
+    } else if (typeof window.openRoomDetail === 'function') {
+      window.openRoomDetail();
+    }
   }
   function sidebarOnRoomEnter(roomId) {
     if (!roomId) return;

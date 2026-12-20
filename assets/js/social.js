@@ -7,7 +7,7 @@
   'use strict';
 
   const $v = id => document.getElementById(id);
-  const VIEWS = ['discover', 'moments', 'games', 'community', 'contacts', 'me'];
+  const VIEWS = ['discover', 'moments', 'games', 'community', 'contacts', 'me', 'favorites'];
   const THEME_LIST = ['default', 'dark', 'warm', 'nature', 'ocean', 'sunset'];
   const state = {
     view: null,
@@ -23,6 +23,11 @@
     friends: [],
     applies: [],
     composeImgs: [],
+    favs: [],
+    favPage: 1,
+    favTotal: 0,
+    favHasMore: false,
+    favLoading: false,
   };
 
   function escS(s) {
@@ -115,7 +120,7 @@
     layer.hidden = false;
     document.body.classList.add('view-open');
     // 手机端保留当前房间状态：关闭视图后可回到原聊天，左侧 Dock 始终可切换
-    setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : 'discover');
+    setTabActive(['contacts', 'discover', 'me'].includes(name) ? name : (name === 'favorites' ? 'me' : 'discover'));
     if (typeof window.setRailActive === 'function') window.setRailActive(name);
     setUrlView(name);
     const body = $v('viewBody');
@@ -126,6 +131,7 @@
     else if (name === 'community') renderCommunity();
     else if (name === 'contacts') renderContacts();
     else if (name === 'me') renderMe();
+    else if (name === 'favorites') renderFavorites();
   }
 
   function closeAppView() {
@@ -179,12 +185,12 @@
         </div>
         <div class="section-label">快捷入口</div>
         <div class="me-list">
-          <a class="me-row" href="favorites.html" target="_blank" style="text-decoration:none">
+          <button class="me-row" onclick="openAppView('favorites')">
             <span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span>
-          </a>
-          <a class="me-row" href="room_settings.php?room=lobby" target="_blank" style="text-decoration:none">
-            <span class="mr-icon">⚙️</span><span class="mr-label">大厅设置</span><span class="mr-arrow">›</span>
-          </a>
+          </button>
+          <button class="me-row" onclick="openRoomDetail()">
+            <span class="mr-icon">⚙️</span><span class="mr-label">当前房间设置</span><span class="mr-arrow">›</span>
+          </button>
           <a class="me-row" href="${escS(window.GITHUB_URL || 'https://github.com/cfy2012')}" target="_blank" rel="noopener" style="text-decoration:none">
             <span class="mr-icon">🐙</span><span class="mr-label">GitHub 开源主页</span><span class="mr-val">Star / Fork</span><span class="mr-arrow">›</span>
           </a>
@@ -849,6 +855,130 @@
   }
 
   // ---------- 我 ----------
+  // ---------- 我的收藏（应用内视图，不再跳独立页） ----------
+  function favTime(s) {
+    const t = new Date(String(s || '').replace(/-/g, '/'));
+    if (isNaN(t)) return '';
+    const now = new Date();
+    const sameDay = t.toDateString() === now.toDateString();
+    const hm = pad2(t.getHours()) + ':' + pad2(t.getMinutes());
+    if (sameDay) return hm;
+    return (t.getMonth() + 1) + '-' + t.getDate() + ' ' + hm;
+  }
+  function favTypeLabel(type) {
+    return ({ text: '文字', image: '图片', voice: '语音', file: '文件', location: '位置', emoji: '表情' })[type] || (type || '文字');
+  }
+  function favBodyHtml(f) {
+    const type = f.type || 'text';
+    const meta = f.meta || {};
+    if (type === 'image') {
+      const url = meta.url || f.content || '';
+      if (!url) return escS(f.content || '[图片]');
+      return `<img src="${escS(url)}" alt="图片" onerror="this.style.display='none'" onclick="openViewLightbox('${escS(url)}')">`;
+    }
+    if (type === 'voice') {
+      const url = meta.url || f.content || '';
+      const dur = meta.duration ? `（${meta.duration}″）` : '';
+      if (!url) return '🎤 语音 ' + escS(dur);
+      return `<div class="fav-voice-tip">🎤 语音 ${escS(dur)}</div><audio controls preload="none" src="${escS(url)}"></audio>`;
+    }
+    if (type === 'file') {
+      const url = meta.url || f.content || '';
+      const name = meta.name || f.content || 'file';
+      const size = meta.size ? ` · ${escS(meta.size)}` : '';
+      if (!url) return escS(name) + size;
+      return `<a class="fav-file-link" href="${escS(url)}" target="_blank" rel="noopener">📎 ${escS(name)}<span>${size}</span></a>`;
+    }
+    return escS(f.content || '');
+  }
+  function favCardHtml(f) {
+    const type = f.type || 'text';
+    const room = f.room === 'lobby' ? '大厅' : (f.room || '未知');
+    return `<div class="fav-card">
+      <div class="fav-head">
+        <span class="fav-tag ${escS(type)}">${escS(favTypeLabel(type))}</span>
+        <span class="fav-sender">${escS(f.sender_name || '匿名')}</span>
+        <span class="fav-room">@ ${escS(room)}</span>
+        <span class="fav-time">${escS(favTime(f.created_at))}</span>
+      </div>
+      <div class="fav-body">${favBodyHtml(f)}</div>
+      <div class="fav-acts">
+        <button type="button" onclick="favOpenRoom('${escS(f.room || 'lobby')}')">↗ 打开所在房间</button>
+        <button type="button" class="del" onclick="favDelete('${escS(f.id)}')">🗑 取消收藏</button>
+      </div>
+    </div>`;
+  }
+  function renderFavorites() {
+    setHead('我的收藏', '<button class="vh-btn" onclick="loadFavorites(true)">🔄 刷新</button>');
+    const body = $v('viewBody');
+    body.innerHTML = `<div class="view-inner">
+      <div class="fav-toolbar">
+        <div class="fav-total" id="favTotalText">加载中…</div>
+        <button type="button" class="vh-btn danger" onclick="favClearAll()">🗑 清空</button>
+      </div>
+      <div class="fav-list" id="favListView"></div>
+      <div class="fav-more-wrap" id="favMoreWrap"></div>
+    </div>`;
+    loadFavorites(true);
+  }
+  async function loadFavorites(reset) {
+    if (state.favLoading) return;
+    if (reset) { state.favPage = 1; state.favs = []; }
+    state.favLoading = true;
+    const list = $v('favListView');
+    const total = $v('favTotalText');
+    const more = $v('favMoreWrap');
+    if (reset && list) list.innerHTML = showEmpty('⏳', '正在加载收藏…');
+    try {
+      const d = await getJSON('api/favorites.php?action=list&page=' + state.favPage + '&size=20');
+      if (!d || d.error) { if (list) list.innerHTML = showEmpty('⚠️', (d && d.error) || '加载失败'); return; }
+      const items = d.items || [];
+      state.favTotal = d.total || 0;
+      state.favs = reset ? items : state.favs.concat(items);
+      state.favHasMore = items.length >= 20;
+      if (total) total.textContent = '共 ' + state.favTotal + ' 条收藏';
+      if (list) {
+        if (!state.favs.length) {
+          list.innerHTML = showEmpty('⭐', '还没有收藏<br><span style="font-size:11.5px;color:#6d6f78">聊天中长按/右键消息选「收藏」即可出现在这里</span>');
+        } else {
+          list.innerHTML = state.favs.map(favCardHtml).join('');
+        }
+      }
+      if (more) {
+        more.innerHTML = state.favHasMore
+          ? '<button type="button" class="fav-load-more" onclick="loadFavorites(false)">加载更多</button>'
+          : '';
+      }
+      if (state.favHasMore) state.favPage++;
+    } catch (e) {
+      if (list) list.innerHTML = showEmpty('⚠️', '加载收藏失败');
+    } finally {
+      state.favLoading = false;
+    }
+  }
+  function favOpenRoom(room) {
+    closeAppView();
+    try { if (typeof window.switchRoom === 'function') window.switchRoom(room || 'lobby'); } catch (e) {}
+  }
+  async function favDelete(id) {
+    try {
+      const d = await postJSON('api/favorites.php?action=delete', { id });
+      if (d.error) { toastS(d.error); return; }
+      toastS('已取消收藏');
+      loadFavorites(true);
+    } catch (e) { toastS('操作失败'); }
+  }
+  async function favClearAll() {
+    if (!state.favTotal) { toastS('还没有收藏'); return; }
+    if (!window.confirm('确定清空全部 ' + state.favTotal + ' 条收藏？不可恢复。')) return;
+    try {
+      const d = await postJSON('api/favorites.php?action=clear', {});
+      if (d.error) { toastS(d.error); return; }
+      toastS('已清空 ' + (d.cleared || 0) + ' 条');
+      loadFavorites(true);
+    } catch (e) { toastS('操作失败'); }
+  }
+
   function renderMe() {
     setHead('我', '');
     const theme = localStorage.getItem('chat_theme') || 'default';
@@ -866,7 +996,7 @@
         <div class="me-list">
           <button class="me-row" onclick="openDrawer('me')"><span class="mr-icon">✏️</span><span class="mr-label">编辑资料 / 修改密码</span><span class="mr-arrow">›</span></button>
           <button class="me-row" onclick="openAppView('community')"><span class="mr-icon">🚀</span><span class="mr-label">我的站点</span><span class="mr-val" id="mySiteCount">—</span><span class="mr-arrow">›</span></button>
-          <a class="me-row" href="favorites.html" target="_blank" style="text-decoration:none"><span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span></a>
+          <button class="me-row" onclick="openAppView('favorites')"><span class="mr-icon">⭐</span><span class="mr-label">我的收藏</span><span class="mr-arrow">›</span></button>
         </div>
         <div class="section-label">主题</div>
         <div class="me-list">
@@ -970,6 +1100,7 @@
     setGameCat, filterGameList, openGameForm, openGameDocs, submitGame, deleteGameById,
     renderCommunity, openSiteForm, submitSite, starSite, deleteSite,
     renderContacts, loadContacts, acceptFriendReq, rejectFriendReq,
+    renderFavorites, loadFavorites, favOpenRoom, favDelete, favClearAll,
     openComposer, appComposeUpload, removeComposeImg, publishMoment,
     toggleMomentLike, toggleMomentComment, sendMomentComment, deleteMomentById, loadMoreMoments,
     setThemeFromMe, openSheet, closeSheet, openViewLightbox, closeViewLightbox,

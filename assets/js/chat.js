@@ -1728,10 +1728,22 @@ function renderBubble(m) {
   }
   if (m.type === 'file') return fileHtml(m);
   if (m.type === 'location') {
-    const [lat, lng] = String(m.content || '').split(',');
-    const amap = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent('ChatLite 位置')}`;
-    const gmap = `https://www.google.com/maps?q=${lat},${lng}`;
-    return `<span class="loc-wrap">📍 位置 <a href="${amap}" target="_blank" rel="noopener">高德地图</a> · <a href="${gmap}" target="_blank" rel="noopener">Google</a><br><small>${lat}, ${lng}</small></span>`;
+    const parts = String(m.content || '').split(',');
+    const lat = (parts[0] || '').trim();
+    const lng = (parts[1] || '').trim();
+    const coord = lat + ', ' + lng;
+    const amap = `https://uri.amap.com/marker?position=${encodeURIComponent(lng)},${encodeURIComponent(lat)}&name=${encodeURIComponent('ChatLite 位置')}&src=chatlite&coordinate=gaode&callnative=0`;
+    const gmap = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + ',' + lng)}`;
+    const bmap = `https://www.bing.com/maps?cp=${encodeURIComponent(lat)}~${encodeURIComponent(lng)}&lvl=16&style=r`;
+    return `<div class="loc-card" onclick="event.stopPropagation()">
+      <div class="loc-head"><span class="loc-pin">📍</span><div class="loc-info"><div class="loc-title">共享位置</div><div class="loc-coord">${escapeHtml(coord)}</div></div></div>
+      <div class="loc-actions">
+        <a href="${amap}" target="_blank" rel="noopener">高德地图</a>
+        <a href="${gmap}" target="_blank" rel="noopener">Google 地图</a>
+        <a href="${bmap}" target="_blank" rel="noopener">必应地图</a>
+        <button type="button" onclick="copyText('${escapeHtml(coord)}')">复制坐标</button>
+      </div>
+    </div>`;
   }
   // 默认文本（也兼容历史无 type 的消息）
   return escapeHtml(m.content || '');
@@ -3532,6 +3544,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (params.get('new') === '1') openCreateRoomModal();
     const roomParam = params.get('room');
     if (roomParam) setTimeout(() => switchRoom(roomParam), 300);
+    if (params.get('detail') === '1') {
+      setTimeout(() => { try { openRoomDetail(); } catch (e) {} }, roomParam ? 1200 : 700);
+    }
     const joinRoom = params.get('join');
     if (joinRoom) {
       const joinPwd = params.get('pwd') || '';
