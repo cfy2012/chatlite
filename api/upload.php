@@ -13,7 +13,7 @@ require_login();
 $action = $_GET['action'] ?? '';
 
 // 上传图片/语音前，顺手清理一次过期文件（6 小时自动删除）
-if ($action === 'image' || $action === 'voice') {
+if ($action === 'image' || $action === 'voice' || $action === 'file') {
     $expire = 6 * 3600;
     $sweep = function ($dir) use ($expire) {
         if (!is_dir($dir)) return;
@@ -28,6 +28,18 @@ if ($action === 'image' || $action === 'voice') {
     };
     $sweep(CHAT_IMG_DIR);
     $sweep(CHAT_VOICE_DIR);
+    $fileDir = __DIR__ . '/../uploads/files';
+    if (is_dir($fileDir)) {
+        $dh = opendir($fileDir);
+        if ($dh) {
+            while (($f = readdir($dh)) !== false) {
+                if ($f === '.' || $f === '..' || $f === '.htaccess') continue;
+                $p = $fileDir . '/' . $f;
+                if (is_file($p) && filemtime($p) < (time() - 24 * 3600)) @unlink($p);
+            }
+            closedir($dh);
+        }
+    }
 }
 
 if ($action === 'avatar') {
@@ -181,6 +193,37 @@ if ($action === 'avatar') {
         echo json_encode(['success' => true, 'url' => 'uploads/voice/' . $filename, 'duration' => intval($_POST['duration'] ?? 0)]);
     } else {
         echo json_encode(['error' => '保存失败']);
+    }
+} elseif ($action === 'file') {
+    // 通用文件上传（文档 / 压缩包 / 音频等），单文件上限 20MB
+    if (empty($_FILES['file'])) {
+        echo json_encode(['error' => '请选择文件']);
+        exit;
+    }
+    $file = $_FILES['file'];
+    $max_size = 20 * 1024 * 1024;
+    if ($file['error'] !== UPLOAD_ERR_OK) { echo json_encode(['error' => '上传失败，错误码：' . $file['error']]); exit; }
+    if ($file['size'] > $max_size) { echo json_encode(['error' => '文件不能超过 20MB']); exit; }
+    $origName = (string)($file['name'] ?? 'file');
+    $origName = preg_replace('/[\x00-\x1F<>:"\/\\\\]/u', '_', $origName);
+    if (mb_strlen($origName) > 100) $origName = mb_substr($origName, 0, 100);
+    $ext = strtolower(pathinfo($origName, PATHINFO_EXTENSION));
+    $ext = preg_replace('/[^a-z0-9]/', '', $ext);
+    if (strlen($ext) > 8) $ext = substr($ext, 0, 8);
+    $blocked = ['php','phtml','phar','php3','php4','php5','php7','php8','pht','cgi','pl','py','sh','bat','cmd','exe','msi','com','vbs','js','mjs','html','htm','svg','htaccess','htpasswd'];
+    if ($ext !== '' && in_array($ext, $blocked, true)) {
+        echo json_encode(['error' => '出于安全考虑，不允许上传该类型文件']);
+        exit;
+    }
+    $user_id = $_SESSION['user']['id'];
+    $fileDir = __DIR__ . '/../uploads/files';
+    if (!is_dir($fileDir)) @mkdir($fileDir, 0755, true);
+    $filename = $user_id . '_' . time() . '_' . substr(md5(uniqid('', true)), 0, 8) . ($ext !== '' ? '.' . $ext : '');
+    $dest = $fileDir . '/' . $filename;
+    if (move_uploaded_file($file['tmp_name'], $dest)) {
+        echo json_encode(['success' => true, 'url' => 'uploads/files/' . $filename, 'name' => $origName, 'size' => intval($file['size'])]);
+    } else {
+        echo json_encode(['error' => '保存失败，请检查 uploads 目录写权限']);
     }
 } else {
     echo json_encode(['error' => '未知操作']);

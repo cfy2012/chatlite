@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220k">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220l">
 </head>
 <body class="page-gradient">
 
@@ -780,9 +780,10 @@ input,textarea,select{font-family:inherit}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </button>
             <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadImage(this)">
-            <button class="icon-btn" title="附件">
+            <button class="icon-btn" title="发送文件" onclick="document.getElementById('fileUpload').click()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
             </button>
+            <input type="file" id="fileUpload" style="display:none" onchange="uploadFile(this)">
             <button class="icon-btn" id="voiceBtn" title="按住说话" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></svg>
             </button>
@@ -791,6 +792,7 @@ input,textarea,select{font-family:inherit}
             </button>
             <button class="icon-btn" id="redpacketBtn" title="发红包" onclick="openRedPacketModal()">🧧</button>
             <button class="icon-btn" id="pollBtn" title="发起群投票" onclick="openPollModal()">📊</button>
+            <button class="icon-btn" id="solitaireBtn" title="发起群接龙" onclick="openSolitaireModal()">📋</button>
             <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
             </button>
@@ -1233,6 +1235,7 @@ input,textarea,select{font-family:inherit}
     <div class="room-pref-row">
       <button type="button" class="room-pref-btn" id="prefPinBtn" onclick="toggleRoomPin()">📌 置顶聊天</button>
       <button type="button" class="room-pref-btn" id="prefMuteBtn" onclick="toggleMute()">🔕 消息免打扰</button>
+      <button type="button" class="room-pref-btn" id="prefCheckinBtn" onclick="openCheckinModal()">📅 群签到</button>
     </div>
     <div class="section-title" style="margin-top:14px">群公告</div>
     <div id="detailNotice" style="padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px">还没有群公告</div>
@@ -1316,6 +1319,40 @@ input,textarea,select{font-family:inherit}
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('pollModal')">取消</button>
       <button class="btn-confirm" onclick="sendPoll()">发布投票</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：发起群接龙（微信） ============ -->
+<div class="modal-overlay" id="solitaireModal">
+  <div class="modal-box" style="max-width:420px">
+    <h3>📋 发起群接龙</h3>
+    <div class="rp-form">
+      <label>接龙标题</label>
+      <input id="solTitle" type="text" maxlength="100" placeholder="例如：周末聚餐报名">
+      <label>首条内容（可选，自己作为第 1 位）</label>
+      <input id="solContent" type="text" maxlength="200" placeholder="例如：张三 2 人参加">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('solitaireModal')">取消</button>
+      <button class="btn-confirm" onclick="sendSolitaire()">发布接龙</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：每日群签到（QQ） ============ -->
+<div class="modal-overlay" id="checkinModal">
+  <div class="modal-box" style="max-width:400px">
+    <h3>📅 每日群签到</h3>
+    <div class="checkin-head">
+      <div class="checkin-room" id="checkinRoomName">—</div>
+      <div class="checkin-streak" id="checkinMyStreak">点击下方按钮完成今日签到</div>
+    </div>
+    <button type="button" class="checkin-btn" id="checkinBtn" onclick="doCheckin()">✅ 立即签到</button>
+    <div class="section-title" style="margin-top:14px">今日已签到</div>
+    <div class="checkin-list" id="checkinList"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('checkinModal')">关闭</button>
     </div>
   </div>
 </div>
@@ -1481,7 +1518,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220o"></script>
+<script src="assets/js/chat.js?v=20261220p"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220e"></script>

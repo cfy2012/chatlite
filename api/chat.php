@@ -37,6 +37,8 @@ switch ($action) {
     case 'pinned':     handle_pinned(); break;       // 当前房间置顶消息列表
     case 'edit':       handle_edit(); break;         // 编辑自己的文本消息
     case 'poll_vote':  handle_poll_vote(); break;    // 群投票
+    case 'solitaire_join': handle_solitaire_join(); break; // 群接龙
+    case 'checkin':    handle_checkin(); break;      // 每日群签到
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -193,6 +195,31 @@ function handle_send() {
         $poll = ['question' => $question, 'options' => $opts, 'multi' => $multi];
     }
 
+    // 文件消息（QQ / 微信 / WhatsApp / Discord 文件传输）：只接受 uploads/files/ 下的文件
+    $fileMeta = null;
+    if ($type === 'file') {
+        $url = trim((string)($input['msg'] ?? ''));
+        if (!preg_match('#^uploads/files/[A-Za-z0-9_\-.]+$#', $url)) { echo json_encode(['error' => '文件地址无效']); return; }
+        $fname = trim((string)($input['file_name'] ?? 'file'));
+        $fname = preg_replace('/[\x00-\x1F<>:"\/\\\\]/u', '_', $fname);
+        if (mb_strlen($fname) > 100) $fname = mb_substr($fname, 0, 100);
+        if ($fname === '') $fname = 'file';
+        $msg = $url;
+        $fileMeta = ['file_name' => $fname, 'file_size' => max(0, intval($input['file_size'] ?? 0))];
+    }
+
+    // 群接龙（微信）：标题 + 接龙条目列表
+    $solitaire = null;
+    if ($type === 'solitaire') {
+        $stitle = trim((string)($input['sol_title'] ?? ''));
+        if ($stitle === '' || mb_strlen($stitle) > 100) { echo json_encode(['error' => '接龙标题需为 1~100 字']); return; }
+        $first = trim((string)($input['sol_content'] ?? ''));
+        if (mb_strlen($first) > 200) $first = mb_substr($first, 0, 200);
+        $msg = $stitle;
+        $solitaire = ['title' => $stitle, 'items' => []];
+        if ($first !== '') $solitaire['items'][] = ['uid' => $u['id'], 'name' => $u['name'], 'text' => $first, 'ts' => time()];
+    }
+
     if (empty($msg) && $type === 'text') {
         echo json_encode(['error' => '消息不能为空']);
         return;
@@ -239,6 +266,8 @@ function handle_send() {
     if ($replyTo) $new_msg['reply_to'] = $replyTo;
     if ($redpacket) $new_msg['redpacket'] = $redpacket;
     if ($poll) $new_msg['poll'] = $poll;
+    if ($fileMeta) { $new_msg['file_name'] = $fileMeta['file_name']; $new_msg['file_size'] = $fileMeta['file_size']; }
+    if ($solitaire) $new_msg['solitaire'] = $solitaire;
     if ($pokeTarget) {
         $new_msg['target_id'] = $pokeTarget['id'] ?? '';
         $new_msg['target_name'] = $pokeTarget['name'] ?? '对方';
@@ -532,6 +561,96 @@ function handle_poll_vote() {
     if (!$found) { echo json_encode(['error' => '投票不存在']); return; }
     write_json('messages.json', $messages);
     echo json_encode(['success' => true, 'id' => $msg_id, 'poll' => $pollOut]);
+}
+
+// 群接龙：加入 / 更新自己的条目（每人一条，可修改）
+function handle_solitaire_join() {
+    $me = $_SESSION['user'];
+    $uid = $me['id'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    $text = trim((string)($input['text'] ?? ''));
+    if ($msg_id === '') { echo json_encode(['error' => '缺少接龙ID']); return; }
+    if ($text === '') $text = '我参加';
+    if (mb_strlen($text) > 200) $text = mb_substr($text, 0, 200);
+    $messages = read_json('messages.json');
+    $found = false; $solOut = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (($m['type'] ?? '') !== 'solitaire' || empty($m['solitaire']) || !is_array($m['solitaire'])) { unset($m); echo json_encode(['error' => '这不是接龙']); return; }
+        if (!empty($m['recalled'])) { unset($m); echo json_encode(['error' => '接龙已撤回']); return; }
+        $s = &$m['solitaire'];
+        $items = $s['items'] ?? [];
+        $idx = -1;
+        foreach ($items as $i => $it) { if (($it['uid'] ?? '') === $uid) { $idx = $i; break; } }
+        if ($idx >= 0) {
+            $items[$idx]['text'] = $text;
+            $items[$idx]['ts'] = time();
+        } else {
+            if (count($items) >= 100) { unset($s); unset($m); echo json_encode(['error' => '接龙人数已达上限']); return; }
+            $items[] = ['uid' => $uid, 'name' => $me['name'], 'text' => $text, 'ts' => time()];
+        }
+        $s['items'] = array_values($items);
+        $m['updated_at'] = time();
+        $found = true; $solOut = $s;
+        unset($s); unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '接龙不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'solitaire' => $solOut]);
+}
+
+// 每日群签到：连续天数 + 今日成员列表，并写入一条系统消息
+function handle_checkin() {
+    $me = $_SESSION['user'];
+    $uid = $me['id'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim((string)($input['room'] ?? 'lobby'));
+    if ($room === '') $room = 'lobby';
+    $today = date('Y-m-d');
+    $yesterday = date('Y-m-d', strtotime('-1 day'));
+    $all = read_json('checkins.json');
+    if (!isset($all[$room]) || !is_array($all[$room])) $all[$room] = [];
+    $rec = $all[$room][$uid] ?? null;
+    if ($rec && ($rec['last_date'] ?? '') === $today) {
+        // 已签到：返回现有统计
+        $todayList = [];
+        foreach ($all[$room] as $k => $r) {
+            if (($r['last_date'] ?? '') === $today) $todayList[] = ['uid' => $k, 'name' => $r['name'] ?? '', 'streak' => intval($r['streak'] ?? 1)];
+        }
+        usort($todayList, fn($a, $b) => $b['streak'] - $a['streak']);
+        echo json_encode(['success' => true, 'already' => true, 'streak' => intval($rec['streak'] ?? 1), 'total' => intval($rec['total'] ?? 1), 'today' => $todayList, 'date' => $today]);
+        return;
+    }
+    $streak = ($rec && ($rec['last_date'] ?? '') === $yesterday) ? (intval($rec['streak'] ?? 0) + 1) : 1;
+    $total = intval($rec['total'] ?? 0) + 1;
+    $all[$room][$uid] = ['name' => $me['name'], 'last_date' => $today, 'streak' => $streak, 'total' => $total];
+    write_json('checkins.json', $all);
+    // 写一条系统消息展示在群里
+    $messages = read_json('messages.json');
+    $sys = [
+        'id' => 'm_' . uniqid(),
+        'user_id' => $uid,
+        'name' => $me['name'] ?? '用户',
+        'avatar' => $me['avatar'] ?? '',
+        'role' => $me['role'] ?? 4,
+        'room' => $room,
+        'type' => 'system',
+        'content' => '📅 ' . ($me['name'] ?? '用户') . ' 完成了群签到，已连续签到 ' . $streak . ' 天（累计 ' . $total . ' 天）',
+        'duration' => 0,
+        'time' => date('Y-m-d H:i:s'),
+        'timestamp' => time()
+    ];
+    $messages[] = $sys;
+    write_json('messages.json', $messages);
+    $todayList = [];
+    foreach ($all[$room] as $k => $r) {
+        if (($r['last_date'] ?? '') === $today) $todayList[] = ['uid' => $k, 'name' => $r['name'] ?? '', 'streak' => intval($r['streak'] ?? 1)];
+    }
+    usort($todayList, fn($a, $b) => $b['streak'] - $a['streak']);
+    echo json_encode(['success' => true, 'already' => false, 'streak' => $streak, 'total' => $total, 'today' => $todayList, 'date' => $today]);
 }
 
 function handle_history() {

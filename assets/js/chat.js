@@ -1717,6 +1717,7 @@ function renderBubble(m) {
   if (m.type === 'voice') {
     return renderVoiceBubble(m.content || '', m.duration || 0);
   }
+  if (m.type === 'file') return fileHtml(m);
   if (m.type === 'location') {
     const [lat, lng] = String(m.content || '').split(',');
     const amap = `https://uri.amap.com/marker?position=${lng},${lat}&name=${encodeURIComponent('ChatLite 位置')}`;
@@ -1739,6 +1740,8 @@ function renderBubbleWithMention(m) {
   let html;
   if (m.type === 'redpacket') return redpacketHtml(m);
   if (m.type === 'poll') return pollHtml(m);
+  if (m.type === 'solitaire') return solitaireHtml(m);
+  if (m.type === 'file') return renderBubble(m);
   if (m.type === 'image') return renderBubble(m);
   if (m.type === 'voice') return renderBubble(m);
   if (m.type === 'location') return renderBubble(m);
@@ -2036,7 +2039,7 @@ function updateMessageDynamic(um) {
   if (!row) return;
   const oldPinned = !!(row._msg && row._msg.pinned);
   row._msg = um;
-  if (um.type === 'redpacket' || um.type === 'poll' || um.type === 'text') {
+  if (um.type === 'redpacket' || um.type === 'poll' || um.type === 'trend' || um.type === 'solitaire' || um.type === 'text') {
     const b = row.querySelector('.msg-bubble');
     if (b) b.innerHTML = renderBubbleWithMention(um);
     const meta = row.querySelector('.msg-meta');
@@ -3824,4 +3827,168 @@ function renderOnlineGame(g) {
       fetchOnlineGame();
     } catch (e) {}
   };
+}
+
+// ====== build g: 文件传输 / 群接龙 / 每日群签到 ======
+function formatFileSize(n) {
+  n = parseInt(n || 0, 10);
+  if (!n || n < 0) return '';
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1024 / 1024).toFixed(2) + ' MB';
+}
+function fileIconByName(name) {
+  const ext = String(name || '').split('.').pop().toLowerCase();
+  if (['pdf'].includes(ext)) return '📕';
+  if (['doc', 'docx'].includes(ext)) return '📘';
+  if (['xls', 'xlsx', 'csv'].includes(ext)) return '📗';
+  if (['ppt', 'pptx'].includes(ext)) return '📙';
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return '🗜️';
+  if (['mp3', 'wav', 'm4a', 'ogg', 'flac'].includes(ext)) return '🎵';
+  if (['mp4', 'mov', 'mkv', 'avi', 'webm'].includes(ext)) return '🎬';
+  if (['txt', 'md', 'log'].includes(ext)) return '📄';
+  if (['apk', 'exe', 'msi'].includes(ext)) return '📦';
+  return '📎';
+}
+function fileHtml(m) {
+  const url = escapeHtml(m.content || '');
+  const name = m.file_name || decodeURIComponent((m.content || '').split('/').pop() || '文件');
+  const size = formatFileSize(m.file_size);
+  return `<div class="file-card" onclick="event.stopPropagation()">
+    <div class="file-ico">${fileIconByName(name)}</div>
+    <div class="file-info">
+      <div class="file-name" title="${escapeHtml(name)}">${escapeHtml(name)}</div>
+      <div class="file-sub">${size || '文件'}</div>
+    </div>
+    <a class="file-dl" href="${url}" target="_blank" rel="noopener" download="${escapeHtml(name)}" title="下载文件">⬇</a>
+  </div>`;
+}
+async function uploadFile(input) {
+  const f = input && input.files && input.files[0];
+  if (!f) return;
+  if (f.size > 20 * 1024 * 1024) { toast('文件不能超过 20MB'); input.value = ''; return; }
+  const fd = new FormData();
+  fd.append('file', f);
+  toast('正在上传 ' + f.name + ' …');
+  try {
+    const res = await fetch('api/upload.php?action=file', { method: 'POST', body: fd });
+    const d = await res.json();
+    if (d.error) { toast(d.error); input.value = ''; return; }
+    const r2 = await fetch(API + '?action=send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'file', msg: d.url, file_name: d.name, file_size: d.size, room: currentRoom })
+    });
+    const d2 = await r2.json();
+    if (d2.error) { toast(d2.error); input.value = ''; return; }
+    input.value = '';
+    toast('📎 文件已发送');
+    fetchMessages();
+  } catch (e) { toast('文件上传失败'); input.value = ''; }
+}
+
+function solitaireHtml(m) {
+  const s = m.solitaire || {};
+  const items = s.items || [];
+  const rows = items.length
+    ? items.map((it, i) => `<div class="sol-row"><span class="sol-num">${i + 1}.</span><span class="sol-txt">${escapeHtml(it.name || '')}：${escapeHtml(it.text || '')}</span></div>`).join('')
+    : '<div class="sol-empty">还没有人接龙，来做第一个吧</div>';
+  const mine = items.some(it => it.uid === USER.id);
+  return `<div class="sol-card" onclick="event.stopPropagation()">
+    <div class="sol-head"><span class="sol-ic">📋</span><span class="sol-title">${escapeHtml(s.title || m.content || '群接龙')}</span></div>
+    <div class="sol-list">${rows}</div>
+    <div class="sol-foot">
+      <span class="sol-count">已接龙 ${items.length} 人</span>
+      <button type="button" class="sol-join-btn" onclick="joinSolitaire('${escapeHtml(m.id)}')">${mine ? '✏️ 修改我的接龙' : '✍️ 我要接龙'}</button>
+    </div>
+  </div>`;
+}
+function openSolitaireModal() {
+  openModal('solitaireModal');
+  setTimeout(() => { try { $('solTitle').focus(); } catch (e) {} }, 80);
+}
+async function sendSolitaire() {
+  const title = ($('solTitle').value || '').trim();
+  const first = ($('solContent').value || '').trim();
+  if (!title) { toast('请填写接龙标题'); return; }
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'solitaire', room: currentRoom, sol_title: title, sol_content: first })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    closeModal('solitaireModal');
+    $('solTitle').value = ''; $('solContent').value = '';
+    toast('📋 接龙已发布');
+    fetchMessages();
+  } catch (e) { toast('发布接龙失败'); }
+}
+async function joinSolitaire(id) {
+  const row = document.getElementById('m_' + id);
+  const cur = row && row._msg && row._msg.solitaire;
+  const myItem = cur && (cur.items || []).find(it => it.uid === USER.id);
+  const text = prompt('填写接龙内容（例如：张三 2 人参加）', myItem ? (myItem.text || '') : ((USER.name || '') + ' 参加'));
+  if (text === null) return;
+  const t = String(text).trim();
+  if (!t) { toast('接龙内容不能为空'); return; }
+  try {
+    const res = await fetch(API + '?action=solitaire_join', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, text: t })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    if (row && row._msg) {
+      row._msg.solitaire = d.solitaire;
+      const b = row.querySelector('.msg-bubble');
+      if (b) b.innerHTML = solitaireHtml(row._msg);
+    }
+    toast('📋 接龙成功');
+  } catch (e) { toast('接龙失败'); }
+}
+
+function renderCheckinList(list) {
+  const box = document.getElementById('checkinList');
+  if (!box) return;
+  if (!list || !list.length) { box.innerHTML = '<div class="checkin-empty">今天还没有人签到</div>'; return; }
+  box.innerHTML = list.map((u, i) => `<div class="checkin-item"><span class="checkin-rank">${i === 0 ? '👑' : (i + 1)}</span><span class="checkin-name">${escapeHtml(u.name || '')}</span><span class="checkin-days">🔥 连续 ${parseInt(u.streak || 1, 10)} 天</span></div>`).join('');
+}
+function openCheckinModal() {
+  const n = document.getElementById('checkinRoomName');
+  if (n) n.textContent = (currentRoomData && currentRoomData.name) ? currentRoomData.name : currentRoom;
+  const st = document.getElementById('checkinMyStreak'); if (st) st.textContent = '点击下方按钮完成今日签到';
+  const l = document.getElementById('checkinList'); if (l) l.innerHTML = '<div class="checkin-empty">今日签到记录将在这里显示</div>';
+  const btn = document.getElementById('checkinBtn');
+  if (btn) { btn.disabled = false; btn.textContent = '✅ 立即签到'; }
+  openModal('checkinModal');
+}
+async function doCheckin() {
+  const btn = document.getElementById('checkinBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '签到中…'; }
+  try {
+    const res = await fetch(API + '?action=checkin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: currentRoom })
+    });
+    const d = await res.json();
+    if (d.error) {
+      toast(d.error);
+      if (btn) { btn.disabled = false; btn.textContent = '✅ 立即签到'; }
+      return;
+    }
+    renderCheckinList(d.today || []);
+    if (d.already) {
+      document.getElementById('checkinMyStreak').textContent = '今天已经签过啦 · 已连续签到 ' + d.streak + ' 天 · 累计 ' + d.total + ' 天';
+      if (btn) { btn.disabled = true; btn.textContent = '今日已签到 ✓'; }
+      toast('今天已经签到过了');
+    } else {
+      document.getElementById('checkinMyStreak').textContent = '🎉 签到成功！已连续签到 ' + d.streak + ' 天 · 累计 ' + d.total + ' 天';
+      if (btn) { btn.disabled = true; btn.textContent = '今日已签到 ✓'; }
+      toast('📅 签到成功，已连续 ' + d.streak + ' 天');
+      fetchMessages();
+    }
+  } catch (e) {
+    toast('签到失败');
+    if (btn) { btn.disabled = false; btn.textContent = '✅ 立即签到'; }
+  }
 }
