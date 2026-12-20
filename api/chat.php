@@ -35,6 +35,8 @@ switch ($action) {
     case 'redpacket_open': handle_redpacket_open(); break; // 领红包（QQ / 微信）
     case 'pin':        handle_pin(); break;          // 置顶 / 取消置顶消息
     case 'pinned':     handle_pinned(); break;       // 当前房间置顶消息列表
+    case 'edit':       handle_edit(); break;         // 编辑自己的文本消息
+    case 'poll_vote':  handle_poll_vote(); break;    // 群投票
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -170,6 +172,27 @@ function handle_send() {
         ];
     }
 
+    // 群投票（QQ / 微信群投票）：选项 2~6 个，支持单选/多选
+    $poll = null;
+    if ($type === 'poll') {
+        $question = trim((string)($input['poll_question'] ?? ''));
+        $rawOpts = $input['poll_options'] ?? [];
+        $multi = !empty($input['poll_multi']);
+        if ($question === '' || mb_strlen($question) > 80) { echo json_encode(['error' => '投票问题需为 1~80 字']); return; }
+        if (!is_array($rawOpts)) $rawOpts = [];
+        $opts = [];
+        foreach ($rawOpts as $o) {
+            $t = trim((string)$o);
+            if ($t === '') continue;
+            if (mb_strlen($t) > 40) $t = mb_substr($t, 0, 40);
+            $opts[] = ['text' => $t, 'voters' => []];
+            if (count($opts) >= 6) break;
+        }
+        if (count($opts) < 2) { echo json_encode(['error' => '至少填写 2 个选项']); return; }
+        $msg = $question;
+        $poll = ['question' => $question, 'options' => $opts, 'multi' => $multi];
+    }
+
     if (empty($msg) && $type === 'text') {
         echo json_encode(['error' => '消息不能为空']);
         return;
@@ -215,6 +238,7 @@ function handle_send() {
     ];
     if ($replyTo) $new_msg['reply_to'] = $replyTo;
     if ($redpacket) $new_msg['redpacket'] = $redpacket;
+    if ($poll) $new_msg['poll'] = $poll;
     if ($pokeTarget) {
         $new_msg['target_id'] = $pokeTarget['id'] ?? '';
         $new_msg['target_name'] = $pokeTarget['name'] ?? '对方';
@@ -432,6 +456,82 @@ function handle_pinned() {
     }
     usort($out, function ($a, $b) { return ($b['timestamp'] ?? 0) - ($a['timestamp'] ?? 0); });
     echo json_encode(['pinned' => $out]);
+}
+
+// 编辑自己的文本消息（24 小时内）
+function handle_edit() {
+    $me = $_SESSION['user'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    $content = trim((string)($input['content'] ?? ''));
+    if ($msg_id === '') { echo json_encode(['error' => '缺少消息ID']); return; }
+    if ($content === '' || mb_strlen($content) > 2000) { echo json_encode(['error' => '消息内容需为 1~2000 字']); return; }
+    $messages = read_json('messages.json');
+    $found = false;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (($m['user_id'] ?? '') !== $me['id']) { unset($m); echo json_encode(['error' => '只能编辑自己的消息']); return; }
+        if (!empty($m['recalled'])) { unset($m); echo json_encode(['error' => '消息已撤回']); return; }
+        if (($m['type'] ?? 'text') !== 'text') { unset($m); echo json_encode(['error' => '仅文本消息可编辑']); return; }
+        if (time() - intval($m['timestamp'] ?? 0) > 86400) { unset($m); echo json_encode(['error' => '超过 24 小时的消息不能编辑']); return; }
+        $m['content'] = $content;
+        $m['edited_at'] = time();
+        $m['updated_at'] = time();
+        $found = true;
+        unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '消息不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'content' => $content, 'edited_at' => time()]);
+}
+
+// 群投票：单选替换 / 多选切换
+function handle_poll_vote() {
+    $me = $_SESSION['user'];
+    $uid = $me['id'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    $idx = intval($input['option'] ?? -1);
+    if ($msg_id === '') { echo json_encode(['error' => '缺少投票ID']); return; }
+    $messages = read_json('messages.json');
+    $found = false;
+    $pollOut = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (($m['type'] ?? '') !== 'poll' || empty($m['poll']) || !is_array($m['poll'])) { unset($m); echo json_encode(['error' => '这不是投票']); return; }
+        if (!empty($m['recalled'])) { unset($m); echo json_encode(['error' => '投票已撤回']); return; }
+        $p = &$m['poll'];
+        $opts = $p['options'] ?? [];
+        if ($idx < 0 || $idx >= count($opts)) { unset($p); unset($m); echo json_encode(['error' => '选项不存在']); return; }
+        $multi = !empty($p['multi']);
+        if (!$multi) {
+            foreach ($opts as &$o) {
+                $vs = $o['voters'] ?? [];
+                $o['voters'] = array_values(array_filter($vs, fn($v) => $v !== $uid));
+            }
+            unset($o);
+        }
+        $cur = $opts[$idx]['voters'] ?? [];
+        $has = in_array($uid, $cur, true);
+        if ($has) {
+            $opts[$idx]['voters'] = array_values(array_filter($cur, fn($v) => $v !== $uid));
+        } else {
+            $cur[] = $uid;
+            $opts[$idx]['voters'] = array_values(array_unique($cur));
+        }
+        $p['options'] = $opts;
+        $m['updated_at'] = time();
+        $found = true;
+        $pollOut = $p;
+        unset($p); unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '投票不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'poll' => $pollOut]);
 }
 
 function handle_history() {

@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220j">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220k">
 </head>
 <body class="page-gradient">
 
@@ -730,7 +730,7 @@ input,textarea,select{font-family:inherit}
         <button class="icon-btn" title="游戏中心" onclick="openAppView('games')">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h4m-2-2v4M15 11h.01M18 13h.01"/></svg>
         </button>
-        <button class="icon-btn" title="通知" onclick="toggleMute()">
+        <button class="icon-btn" id="muteBtn" title="消息免打扰" onclick="toggleMute()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         </button>
         <button class="icon-btn" title="导出聊天记录" onclick="openExportModal()">
@@ -790,6 +790,7 @@ input,textarea,select{font-family:inherit}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
             </button>
             <button class="icon-btn" id="redpacketBtn" title="发红包" onclick="openRedPacketModal()">🧧</button>
+            <button class="icon-btn" id="pollBtn" title="发起群投票" onclick="openPollModal()">📊</button>
             <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
             </button>
@@ -1228,6 +1229,11 @@ input,textarea,select{font-family:inherit}
       <div class="gi-row"><span class="gi-label">👑 群主</span><span class="gi-val" id="detailOwnerAll">—</span></div>
       <div id="groupInfoHint" style="font-size:11px;color:var(--text-secondary);margin-top:6px"></div>
     </div>
+    <!-- 微信式：置顶聊天 / 消息免打扰（本机偏好） -->
+    <div class="room-pref-row">
+      <button type="button" class="room-pref-btn" id="prefPinBtn" onclick="toggleRoomPin()">📌 置顶聊天</button>
+      <button type="button" class="room-pref-btn" id="prefMuteBtn" onclick="toggleMute()">🔕 消息免打扰</button>
+    </div>
     <div class="section-title" style="margin-top:14px">群公告</div>
     <div id="detailNotice" style="padding:10px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--text-secondary);line-height:1.6;margin-bottom:10px">还没有群公告</div>
     <div id="detailNoticeEdit" style="display:none;margin-bottom:14px">
@@ -1279,6 +1285,37 @@ input,textarea,select{font-family:inherit}
     <div id="rpResultBody"></div>
     <div class="btn-row">
       <button class="btn-cancel" onclick="closeModal('redPacketOpenModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：编辑消息 ============ -->
+<div class="modal-overlay" id="editMsgModal">
+  <div class="modal-box" style="max-width:420px">
+    <h3>✏️ 编辑消息</h3>
+    <textarea id="editMsgInput" maxlength="2000" style="width:100%;min-height:90px;box-sizing:border-box;padding:10px 12px;font-family:inherit;resize:vertical"></textarea>
+    <div class="rp-note">仅可编辑自己 24 小时内的文本消息，保存后消息会显示“已编辑”。</div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('editMsgModal')">取消</button>
+      <button class="btn-confirm" onclick="saveEditMessage()">保存修改</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：发起群投票（QQ / 微信） ============ -->
+<div class="modal-overlay" id="pollModal">
+  <div class="modal-box" style="max-width:420px">
+    <h3>📊 发起群投票</h3>
+    <div class="rp-form">
+      <label>投票问题</label>
+      <input id="pollQuestion" type="text" maxlength="80" placeholder="例如：周末几点开黑？">
+      <label>选项（每行一个，2 ~ 6 个）</label>
+      <textarea id="pollOptions" maxlength="300" placeholder="晚上 7 点&#10;晚上 8 点&#10;晚上 9 点" style="width:100%;min-height:96px;box-sizing:border-box;padding:9px 10px;font-family:inherit;resize:vertical"></textarea>
+      <label class="poll-multi-label"><input id="pollMulti" type="checkbox" style="width:auto"> 允许多选</label>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('pollModal')">取消</button>
+      <button class="btn-confirm" onclick="sendPoll()">发布投票</button>
     </div>
   </div>
 </div>
@@ -1444,10 +1481,10 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220n"></script>
+<script src="assets/js/chat.js?v=20261220o"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
-<script src="assets/js/sidebar.js?v=20261220d"></script>
+<script src="assets/js/sidebar.js?v=20261220e"></script>
 <script src="assets/js/pwa.js?v=20260822e"></script>
 <script>
 // PWA：监听安装可用事件

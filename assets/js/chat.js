@@ -1092,6 +1092,7 @@ function doEnterRoom(roomId, el) {
   currentRoom = roomId;
   try { if (typeof cancelReply === 'function') cancelReply(); } catch (e) {}
   try { pinnedMsgs = []; const pb = document.getElementById('pinnedBar'); if (pb) pb.hidden = true; } catch (e) {}
+  try { updateRoomPrefUI(); } catch (e) {}
   // 切换房间时立即按该房间的背景/模糊重载
   loadRoomBg(roomId);
   document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
@@ -1377,7 +1378,7 @@ async function fetchMessages() {
       // 若正看着本房间则不弹桌面，避免打扰，仍写通知中心）
       try {
         const newOnes = data.messages.filter(m => m.user_id !== USER.id);
-        if (newOnes.length) {
+        if (newOnes.length && !isRoomMuted(currentRoom)) {
           const m = newOnes[newOnes.length - 1];
           const hidden = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
           if (window.notifyEnabled && hidden) {
@@ -1635,6 +1636,7 @@ function appendMessages(msgs, fromCache) {
           <span class="msg-name">${escapeHtml(m.name||'匿名')}</span>
           ${badge}
           <span class="msg-time">${formatTime(m.time)}</span>
+          ${m.edited_at ? '<span class="msg-edited">已编辑</span>' : ''}
           ${recallBtn}
           <button type="button" class="msg-react-btn" title="添加表情回应" onclick="openReactionPicker('${escapeHtml(m.id)}', this, event)">😀+</button>
         </div>
@@ -1736,6 +1738,7 @@ function renderVoiceBubble(url, duration) {
 function renderBubbleWithMention(m) {
   let html;
   if (m.type === 'redpacket') return redpacketHtml(m);
+  if (m.type === 'poll') return pollHtml(m);
   if (m.type === 'image') return renderBubble(m);
   if (m.type === 'voice') return renderBubble(m);
   if (m.type === 'location') return renderBubble(m);
@@ -2033,9 +2036,15 @@ function updateMessageDynamic(um) {
   if (!row) return;
   const oldPinned = !!(row._msg && row._msg.pinned);
   row._msg = um;
-  if (um.type === 'redpacket') {
+  if (um.type === 'redpacket' || um.type === 'poll' || um.type === 'text') {
     const b = row.querySelector('.msg-bubble');
-    if (b) b.innerHTML = redpacketHtml(um);
+    if (b) b.innerHTML = renderBubbleWithMention(um);
+    const meta = row.querySelector('.msg-meta');
+    if (meta && um.edited_at && !meta.querySelector('.msg-edited')) {
+      const s = document.createElement('span'); s.className = 'msg-edited'; s.textContent = '已编辑';
+      const t = meta.querySelector('.msg-time');
+      if (t) t.insertAdjacentElement('afterend', s); else meta.appendChild(s);
+    }
   }
   row.classList.toggle('pinned-msg', !!um.pinned);
   if (!!um.pinned !== oldPinned) loadPinnedMessages(currentRoom);
@@ -2061,6 +2070,7 @@ function showMessageMenu(ev, m) {
   if (m.type !== 'system')               items.push({ key: 'reply',    icon: '↩',  label: '引用回复' });
   if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'pin', icon: '📌', label: m.pinned ? '取消置顶' : '置顶消息' });
   if (m.type !== 'system' && m.type !== 'poke' && m.user_id !== USER.id) items.push({ key: 'poke', icon: '👋', label: '拍一拍 TA' });
+  if (isSelf && m.type === 'text' && !(Math.floor(Date.now() / 1000) - (m.timestamp || 0) > 86400)) items.push({ key: 'edit', icon: '✏️', label: '编辑消息' });
   if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
   if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
   items.push({ key: 'forward',  icon: '↗',  label: '转发到…' });
@@ -2098,6 +2108,7 @@ function showMessageMenu(ev, m) {
     if (k === 'reply')    replyToMessage(m.id);
     else if (k === 'pin') toggleMessagePin(m);
     else if (k === 'poke') pokeFromMessage(m);
+    else if (k === 'edit') openEditMessage(m);
     else if (k === 'copy')     copyMessage(m);
     else if (k === 'fav') favoriteMessage(m);
     else if (k === 'forward') forwardMessage(m);
@@ -2705,13 +2716,28 @@ async function stopVoice() {
   mediaRecorder.stop();
 }
 
-// 渲染语音消息气泡（在 renderBubble 里扩展）
+// 渲染语音消息气泡（WhatsApp 风格：波形 + 倍速）
 function renderVoiceBubble(url, duration) {
-  const dur = duration ? ' · ' + duration + 's' : '';
-  return '<div style="display:flex;align-items:center;gap:8px;min-width:180px">' +
-    '<span style="font-size:16px">🎤</span>' +
-    '<audio controls preload="metadata" style="height:36px;max-width:220px" src="' + escapeHtml(url) + '"></audio>' +
-    '<span style="font-size:11px;opacity:.8;white-space:nowrap">' + dur + '</span></div>';
+  const dur = parseInt(duration, 10);
+  const label = (!isNaN(dur) && dur > 0) ? (dur + '″') : '';
+  const bars = '<span class="voice-wave">' + Array.from({ length: 14 }).map((_, i) => '<i style="height:' + (6 + ((i * 7) % 14)) + 'px"></i>').join('') + '</span>';
+  return '<div class="voice-player">' +
+    '<span class="voice-ico">🎤</span>' + bars +
+    '<audio controls preload="metadata" src="' + escapeHtml(url) + '"></audio>' +
+    '<span class="voice-dur">' + label + '</span>' +
+    '<button type="button" class="voice-speed-btn" data-rate="1" onclick="cycleVoiceSpeed(this)" title="切换播放倍速">1×</button>' +
+    '</div>';
+}
+function cycleVoiceSpeed(btn) {
+  const box = btn.closest('.voice-player');
+  const audio = box && box.querySelector('audio');
+  if (!audio) return;
+  const rates = [1, 1.5, 2];
+  let cur = parseFloat(btn.dataset.rate || '1');
+  let next = rates[(rates.indexOf(cur) + 1) % rates.length];
+  audio.playbackRate = next;
+  btn.dataset.rate = String(next);
+  btn.textContent = next + '×';
 }
 async function uploadImage(input) {
   const file = input.files[0];
@@ -3072,6 +3098,7 @@ async function openRoomDetail() {
   }
 
   openModal('roomDetailModal');
+  try { updateRoomPrefUI(); } catch (e) {}
 }
 
 // 删除当前房间（群主/管理员）
@@ -3165,8 +3192,152 @@ function openMessageSearch() {
       toast('找到 ' + data.messages.length + ' 条匹配');
     }).catch(() => toast('搜索失败'));
 }
-function togglePin() { toast('已置顶（演示）'); }
-function toggleMute() { toast('已切换免打扰（演示）'); }
+// ====== 群投票（QQ / 微信） ======
+function pollHtml(m) {
+  const p = m.poll || {};
+  const opts = p.options || [];
+  let total = 0;
+  opts.forEach(o => { total += (o.voters || []).length; });
+  const rows = opts.map((o, i) => {
+    const voters = o.voters || [];
+    const mine = voters.includes(USER.id);
+    const pct = total > 0 ? Math.round(voters.length * 100 / total) : 0;
+    return `<button type="button" class="poll-opt${mine ? ' mine' : ''}" onclick="event.stopPropagation();votePoll('${escapeHtml(m.id)}',${i})" title="${voters.length} 票">
+      <span class="poll-bar" style="width:${pct}%"></span>
+      <span class="poll-opt-txt">${mine ? '✓ ' : ''}${escapeHtml(o.text || '')}</span>
+      <span class="poll-opt-cnt">${voters.length} · ${pct}%</span>
+    </button>`;
+  }).join('');
+  return `<div class="poll-card" onclick="event.stopPropagation()">
+    <div class="poll-head"><span class="poll-ic">📊</span><span class="poll-q">${escapeHtml(p.question || m.content || '群投票')}</span></div>
+    <div class="poll-opts">${rows}</div>
+    <div class="poll-foot">${total} 人参与 · ${p.multi ? '可多选' : '单选'} · 点击选项投票</div>
+  </div>`;
+}
+function openPollModal() {
+  openModal('pollModal');
+  setTimeout(() => { try { $('pollQuestion').focus(); } catch (e) {} }, 80);
+}
+async function sendPoll() {
+  const q = ($('pollQuestion').value || '').trim();
+  const lines = ($('pollOptions').value || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  const multi = !!$('pollMulti').checked;
+  if (!q) { toast('请填写投票问题'); return; }
+  if (lines.length < 2) { toast('至少填写 2 个选项'); return; }
+  if (lines.length > 6) { toast('最多 6 个选项'); return; }
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'poll', room: currentRoom, poll_question: q, poll_options: lines, poll_multi: multi })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    closeModal('pollModal');
+    $('pollQuestion').value = ''; $('pollOptions').value = ''; $('pollMulti').checked = false;
+    toast('📊 投票已发布');
+    fetchMessages();
+  } catch (e) { toast('发布投票失败'); }
+}
+async function votePoll(id, idx) {
+  try {
+    const res = await fetch(API + '?action=poll_vote', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, option: idx })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    const row = document.getElementById('m_' + id);
+    if (row && row._msg) {
+      row._msg.poll = d.poll;
+      const b = row.querySelector('.msg-bubble');
+      if (b) b.innerHTML = pollHtml(row._msg);
+    }
+  } catch (e) { toast('投票失败'); }
+}
+
+// ====== 编辑消息（WhatsApp / QQ / 微信） ======
+let _editingMsg = null;
+function openEditMessage(m) {
+  if (!m) return;
+  _editingMsg = m;
+  $('editMsgInput').value = m.content || '';
+  closeMessageMenu();
+  openModal('editMsgModal');
+  setTimeout(() => { try { $('editMsgInput').focus(); } catch (e) {} }, 80);
+}
+async function saveEditMessage() {
+  if (!_editingMsg) return;
+  const content = ($('editMsgInput').value || '').trim();
+  if (!content) { toast('内容不能为空'); return; }
+  try {
+    const res = await fetch(API + '?action=edit', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: _editingMsg.id, content })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    const row = document.getElementById('m_' + _editingMsg.id);
+    if (row && row._msg) {
+      row._msg.content = content;
+      row._msg.edited_at = d.edited_at || Math.floor(Date.now() / 1000);
+      row._msg.updated_at = row._msg.edited_at;
+      updateMessageDynamic(row._msg);
+    }
+    closeModal('editMsgModal');
+    _editingMsg = null;
+    toast('已保存修改');
+  } catch (e) { toast('编辑失败'); }
+}
+
+// ====== 微信式：置顶聊天 / 消息免打扰（本机偏好） ======
+const ROOM_PREFS_KEY = 'cl_room_prefs';
+function getRoomPrefs() {
+  try { const p = JSON.parse(localStorage.getItem(ROOM_PREFS_KEY) || '{}'); return p && typeof p === 'object' ? p : {}; } catch (e) { return {}; }
+}
+function getRoomPref(room) { return getRoomPrefs()[room] || {}; }
+function isRoomMuted(room) { return !!getRoomPref(room).muted; }
+function setRoomPref(room, key, val) {
+  if (!room) return;
+  const all = getRoomPrefs();
+  all[room] = all[room] || {};
+  all[room][key] = !!val;
+  try { localStorage.setItem(ROOM_PREFS_KEY, JSON.stringify(all)); } catch (e) {}
+  updateRoomPrefUI();
+  if (typeof window.sidebarRefresh === 'function') window.sidebarRefresh();
+}
+function updateRoomPrefUI() {
+  const room = currentRoom;
+  const muted = isRoomMuted(room);
+  const pinned = !!getRoomPref(room).pinned;
+  const mb = document.getElementById('muteBtn');
+  if (mb) {
+    mb.classList.toggle('active', muted);
+    mb.title = muted ? '消息免打扰已开启（点击关闭）' : '消息免打扰';
+  }
+  const pb = document.getElementById('prefPinBtn');
+  if (pb) {
+    pb.classList.toggle('active', pinned);
+    pb.textContent = pinned ? '📌 已置顶（点击取消）' : '📌 置顶聊天';
+  }
+  const mub = document.getElementById('prefMuteBtn');
+  if (mub) {
+    mub.classList.toggle('active', muted);
+    mub.textContent = muted ? '🔕 免打扰中（点击关闭）' : '🔕 消息免打扰';
+  }
+}
+function toggleMute() {
+  if (!currentRoom) return;
+  const next = !isRoomMuted(currentRoom);
+  setRoomPref(currentRoom, 'muted', next);
+  toast(next ? '🔕 已开启消息免打扰，本机不再弹出提醒' : '🔔 已关闭消息免打扰');
+}
+function toggleRoomPin() {
+  if (!currentRoom) return;
+  const next = !getRoomPref(currentRoom).pinned;
+  setRoomPref(currentRoom, 'pinned', next);
+  toast(next ? '📌 已置顶聊天，将排在房间列表最前' : '已取消置顶聊天');
+}
+function togglePin() { openPinnedModal(); }
 
 // ====== 导出聊天记录 / 账号全量备份 ======
 function openExportModal() { openModal('exportModal'); }

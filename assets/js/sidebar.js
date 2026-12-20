@@ -48,14 +48,21 @@
   }
 
   /* ---------- 手机端频道列表 ---------- */
+  function sbRoomPref(id) {
+    try {
+      const all = JSON.parse(localStorage.getItem('cl_room_prefs') || '{}');
+      return (all && all[id]) || {};
+    } catch (e) { return {}; }
+  }
   function sbRoomItem(r) {
     const active = sbCurrentRoom() === r.id;
     const locked = !!r.locked;
+    const pref = sbRoomPref(r.id);
     const last = r.last;
     const preview = last ? sbPreviewOf(last) : (r.desc ? r.desc : '还没有消息，来说第一句');
-    const right = (r.unread > 0 && !active) ? sbBadge(r.unread) : '<span class="room-time">' + sbEsc(last ? sbTime(last.timestamp) : '') + '</span>';
-    const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '');
-    return '<div class="room-item rich' + (active ? ' active' : '') + '"' +
+    const right = (r.unread > 0 && !active && !pref.muted) ? sbBadge(r.unread) : '<span class="room-time">' + sbEsc(last ? sbTime(last.timestamp) : '') + '</span>';
+    const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '') + (pref.pinned ? ' 置顶' : '') + (pref.muted ? ' 免打扰' : '');
+    return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + '"' +
       ' data-room="' + sbEsc(r.id) + '" data-locked="' + (locked ? '1' : '0') + '"' +
       ' data-name="' + sbEsc(r.name) + '" data-desc="' + sbEsc(r.desc || '') + '"' +
       ' data-owner-name="' + sbEsc(r.owner_name || '') + '" data-owner-id="' + sbEsc(r.owner_id || '') + '"' +
@@ -65,6 +72,8 @@
           '<div class="room-name-row">' +
             '<span class="room-hash">' + (locked ? '🔒' : '#') + '</span>' +
             '<span class="room-name">' + sbEsc(r.name) + '</span>' +
+            (pref.pinned ? '<span class="room-pref-ic" title="置顶聊天">📌</span>' : '') +
+            (pref.muted ? '<span class="room-pref-ic" title="消息免打扰">🔕</span>' : '') +
             right +
           '</div>' +
           '<div class="room-preview">' + sbEsc(preview) + '</div>' +
@@ -73,7 +82,11 @@
   }
 
   function sbRenderRooms() {
-    const rooms = sbData.rooms || [];
+    const rooms = (sbData.rooms || []).slice().sort(function (a, b) {
+      const pa = sbRoomPref(a.id).pinned ? 1 : 0;
+      const pb = sbRoomPref(b.id).pinned ? 1 : 0;
+      return pb - pa;
+    });
     const list = document.getElementById('roomListMobile');
     if (list) {
       list.innerHTML = rooms.length
