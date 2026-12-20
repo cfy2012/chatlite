@@ -740,3 +740,70 @@ body.view-open .drawer{display:none !important}
 @media (hover:none){
   .msg-hover-actions{display:none}
 }
+
+/* ---------- 红包（QQ / 微信） ---------- */
+.msg-bubble .rp-card{
+  display:flex;align-items:center;gap:10px;width:290px;max-width:100%;min-height:76px;
+  padding:10px 12px;border-radius:10px;cursor:pointer;user-select:none;
+  background:linear-gradient(135deg,#e5532f 0%,#c63a1d 60%,#a82c14 100%);
+  box-shadow:0 4px 14px rgba(0,0,0,.32);transition:transform .12s,filter .12s;
+  color:#fff;
+}
+.msg-bubble .rp-card:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.msg-bubble .rp-card:active{transform:scale(.985)}
+.msg-bubble .rp-card.done{filter:saturate(.55) brightness(.82);cursor:default}
+.rp-card-left{width:42px;height:46px;border-radius:8px;background:rgba(255,255,255,.16);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.rp-ico{font-size:26px;line-height:1}
+.rp-card-body{flex:1;min-width:0}
+.rp-card-bless{font-size:14px;font-weight:700;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rp-card-sub{font-size:11px;color:rgba(255,255,255,.78);margin-top:3px}
+.rp-card-status{
+  flex-shrink:0;font-size:11px;font-weight:700;color:#ffdf9e;background:rgba(0,0,0,.18);
+  padding:4px 8px;border-radius:999px;max-width:96px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.rp-card.done .rp-card-status{color:#fff;background:rgba(0,0,0,.28)}
+.rp-form label{display:block;font-size:12px;color:#949ba4;margin:10px 0 4px}
+.rp-form input{width:100%;box-sizing:border-box;padding:9px 10px}
+.rp-note{font-size:11px;color:#6d6f78;margin-top:10px}
+.rp-result-amount{font-size:34px;font-weight:800;color:#f0b232;text-align:center;margin:10px 0 2px}
+.rp-result-tip{text-align:center;font-size:12px;color:#949ba4;margin-bottom:10px}
+.rp-result-bless{text-align:center;font-size:14px;font-weight:600;color:#f2f3f5;margin:8px 0 4px}
+.rp-result-meta{text-align:center;font-size:12px;color:#949ba4;margin-bottom:10px}
+.rp-claim-list{max-height:220px;overflow-y:auto;background:#1e1f22;border-radius:8px;padding:4px 10px}
+.rp-claim-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;color:#dbdee1;border-bottom:1px solid rgba(255,255,255,.05)}
+.rp-claim-row:last-child{border-bottom:none}
+.rp-claim-row span:last-child{color:#f0b232;font-weight:700}
+.rp-claim-empty{text-align:center;font-size:12px;color:#6d6f78;padding:12px 0}
+
+/* ---------- 拍一拍 / 戳一戳 ---------- */
+.poke-msg{
+  align-self:center;margin:6px auto;padding:4px 12px;border-radius:999px;
+  background:rgba(88,101,242,.14);border:1px solid rgba(88,101,242,.22);
+  font-size:12.5px;color:#b5bac1;animation:pokePop .45s ease;
+}
+.poke-msg b{color:#c9cdfb;font-weight:600}
+.poke-hand{display:inline-block;animation:pokeWave .6s ease}
+@keyframes pokePop{0%{opacity:0;transform:scale(.86)}60%{transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes pokeWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-18deg)}75%{transform:rotate(16deg)}}
+
+/* ---------- 置顶消息 ---------- */
+.pinned-bar{
+  display:flex;align-items:center;gap:8px;padding:6px 16px;flex-shrink:0;cursor:pointer;
+  background:#2b2d31;border-bottom:1px solid rgba(0,0,0,.25);
+  font-size:12.5px;color:#dbdee1;transition:background .12s;
+}
+.pinned-bar[hidden]{display:none}
+.pinned-bar:hover{background:#313338}
+.pin-ic{font-size:13px;flex-shrink:0}
+.pin-txt{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#b5bac1}
+.pin-count{flex-shrink:0;font-size:11px;font-weight:700;color:#c9cdfb;background:rgba(88,101,242,.18);padding:2px 7px;border-radius:999px}
+.msg-row.pinned-msg{box-shadow:inset 2px 0 0 rgba(88,101,242,.75)}
+.pinned-list{display:flex;flex-direction:column;gap:8px;max-height:360px;overflow-y:auto;margin:10px 0}
+.pinned-item{background:#1e1f22;border:1px solid rgba(255,255,255,.06);border-radius:8px;padding:10px 12px;cursor:pointer;transition:background .12s,border-color .12s}
+.pinned-item:hover{background:#232428;border-color:rgba(88,101,242,.5)}
+.pinned-item-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#949ba4;margin-bottom:4px}
+.pinned-item-head b{color:#f2f3f5}
+.pinned-item-body{font-size:13.5px;color:#dbdee1;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.pinned-item-go{font-size:11px;color:#5865f2;margin-top:5px;font-weight:600}
+.pinned-empty{text-align:center;color:#949ba4;font-size:13px;padding:24px 8px;line-height:1.8}
+.pinned-empty span{font-size:11.5px;color:#6d6f78}

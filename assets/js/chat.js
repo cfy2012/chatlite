@@ -1091,6 +1091,7 @@ function switchRoom(roomId) {
 function doEnterRoom(roomId, el) {
   currentRoom = roomId;
   try { if (typeof cancelReply === 'function') cancelReply(); } catch (e) {}
+  try { pinnedMsgs = []; const pb = document.getElementById('pinnedBar'); if (pb) pb.hidden = true; } catch (e) {}
   // 切换房间时立即按该房间的背景/模糊重载
   loadRoomBg(roomId);
   document.querySelectorAll('.room-item').forEach(x => x.classList.remove('active'));
@@ -1121,6 +1122,7 @@ function doEnterRoom(roomId, el) {
     setTimeout(() => { messagesEl.scrollTop = messagesEl.scrollHeight; }, 30);
   }
   fetchMessages();
+  loadPinnedMessages(roomId);
   // 移动端点房间后由 CSS( body.mobile-room-selected .sidebar{display:none} )自动收起侧栏
   // 注意：不要用 inline style.display 隐藏，否则返回时无法被 class 恢复
 }
@@ -1400,6 +1402,7 @@ async function fetchMessages() {
         if (!um || !um.id) return;
         if (um.recalled) return;
         updateMessageReactions(um.id, um.reactions || {});
+        updateMessageDynamic(um);
       });
     }
   } catch (e) { console.warn('fetch error', e); }
@@ -1545,6 +1548,15 @@ function appendMessages(msgs, fromCache) {
       messagesEl.appendChild(row);
       return;
     }
+    // 拍一拍 / 戳一戳（微信 / QQ）
+    if (m.type === 'poke') {
+      const pk = document.createElement('div');
+      pk.className = 'poke-msg';
+      pk.id = 'm_' + m.id;
+      pk.innerHTML = `<span class="poke-hand">👋</span> <b>${escapeHtml(m.name || '有人')}</b> 拍了拍 <b>${escapeHtml(m.target_name || m.content || '对方')}</b>`;
+      messagesEl.appendChild(pk);
+      return;
+    }
     // 日期分隔线（Discord 风格）
     const day = String(m.time || '').slice(0, 10);
     if (day && messagesEl.dataset.lastDay !== day) {
@@ -1560,6 +1572,7 @@ function appendMessages(msgs, fromCache) {
     row.id = 'm_' + m.id;
     row.dataset.reactions = JSON.stringify(m.reactions || {});
     row._msg = m;
+    if (m.pinned) row.classList.add('pinned-msg');
 
     // 撤回显示
     if (m.recalled) {
@@ -1722,6 +1735,7 @@ function renderVoiceBubble(url, duration) {
 // 解析消息文本中的 @昵称 并高亮；同时支持 @all / @所有人
 function renderBubbleWithMention(m) {
   let html;
+  if (m.type === 'redpacket') return redpacketHtml(m);
   if (m.type === 'image') return renderBubble(m);
   if (m.type === 'voice') return renderBubble(m);
   if (m.type === 'location') return renderBubble(m);
@@ -1833,6 +1847,200 @@ function jumpToMessage(id) {
   setTimeout(() => el.classList.remove('flash'), 1400);
 }
 
+// ====== 红包（QQ / 微信） ======
+function rpYuan(cents) { return '¥' + (Number(cents || 0) / 100).toFixed(2); }
+function rpPreviewText(t) {
+  return ({ image: '[图片]', voice: '[语音]', location: '[位置]', redpacket: '[红包]', poke: '[拍一拍]' }[t]) || '';
+}
+function redpacketHtml(m) {
+  const rp = m.redpacket || {};
+  const claims = rp.claims || [];
+  const count = rp.count || 0;
+  const done = count > 0 && claims.length >= count;
+  const mine = claims.find(c => c.user_id === USER.id);
+  const status = done ? '已领完' : (mine ? '已领取 ' + rpYuan(mine.amount_cents) : '点击领取');
+  return `<div class="rp-card${done ? ' done' : ''}${mine ? ' mine' : ''}" onclick="event.stopPropagation();openRedPacket('${escapeHtml(m.id)}')">
+    <div class="rp-card-left"><span class="rp-ico">🧧</span></div>
+    <div class="rp-card-body">
+      <div class="rp-card-bless">${escapeHtml(rp.bless || m.content || '恭喜发财，大吉大利')}</div>
+      <div class="rp-card-sub">ChatLite 拼手气红包</div>
+    </div>
+    <div class="rp-card-status">${escapeHtml(status)}</div>
+  </div>`;
+}
+function openRedPacketModal() {
+  openModal('redPacketModal');
+  setTimeout(() => { try { $('rpTotal').focus(); $('rpTotal').select(); } catch (e) {} }, 80);
+}
+async function sendRedPacket() {
+  const total = parseFloat($('rpTotal').value);
+  const count = parseInt($('rpCount').value, 10);
+  const bless = ($('rpBless').value || '').trim();
+  if (!(total >= 0.01 && total <= 200)) { toast('红包金额需在 0.01 ~ 200 元之间'); return; }
+  if (!(count >= 1 && count <= 50)) { toast('红包个数需在 1 ~ 50 个之间'); return; }
+  if (Math.round(total * 100) < count) { toast('金额不能少于红包个数'); return; }
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'redpacket', room: currentRoom, rp_total: total, rp_count: count, rp_bless: bless })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    closeModal('redPacketModal');
+    $('rpBless').value = '';
+    toast('🧧 红包已发出');
+    fetchMessages();
+  } catch (e) { toast('发红包失败'); }
+}
+function showRedPacketDetails(rp, myAmount, isBest) {
+  rp = rp || {}; const claims = rp.claims || []; const count = rp.count || 0;
+  const total = rpYuan(rp.total_cents || 0);
+  let html = '';
+  if (myAmount !== null && myAmount !== undefined) {
+    html += `<div class="rp-result-amount">${rpYuan(Math.round(myAmount * 100))}</div>
+      <div class="rp-result-tip">${isBest ? '🎉 手气最佳！' : '已存入零钱（虚拟）'}</div>`;
+  }
+  html += `<div class="rp-result-bless">🧧 ${escapeHtml(rp.bless || '恭喜发财，大吉大利')}</div>
+    <div class="rp-result-meta">共 ${count} 个 · 总额 ${total} · 已领 ${claims.length}/${count}</div>`;
+  if (claims.length) {
+    html += '<div class="rp-claim-list">' + claims.map(c =>
+      `<div class="rp-claim-row"><span>${escapeHtml(c.name || '用户')}</span><span>${rpYuan(c.amount_cents)}</span></div>`
+    ).join('') + '</div>';
+  } else {
+    html += '<div class="rp-claim-empty">还没有人领取</div>';
+  }
+  $('rpResultTitle').textContent = myAmount !== null && myAmount !== undefined ? '🧧 领取成功' : '🧧 红包详情';
+  $('rpResultBody').innerHTML = html;
+  openModal('redPacketOpenModal');
+}
+async function openRedPacket(id) {
+  const row = document.getElementById('m_' + id);
+  const m = row && row._msg;
+  const rp0 = m && m.redpacket;
+  if (rp0) {
+    const claims = rp0.claims || [];
+    const mine = claims.find(c => c.user_id === USER.id);
+    if (m.user_id === USER.id || mine || claims.length >= (rp0.count || 0)) {
+      showRedPacketDetails(rp0, mine ? mine.amount_cents / 100 : null, false);
+      return;
+    }
+  }
+  try {
+    const res = await fetch(API + '?action=redpacket_open', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const d = await res.json();
+    if (d.error) {
+      if (d.already) { toast('你已经领过这个红包了'); fetchMessages(); return; }
+      toast(d.error);
+      fetchMessages();
+      return;
+    }
+    if (row && row._msg) {
+      row._msg.redpacket = d.redpacket;
+      const b = row.querySelector('.msg-bubble');
+      if (b) b.innerHTML = redpacketHtml(row._msg);
+    }
+    showRedPacketDetails(d.redpacket, d.amount, d.is_best);
+  } catch (e) { toast('领取红包失败'); }
+}
+
+// ====== 拍一拍 / 戳一戳（微信 / QQ） ======
+async function pokeFromMessage(m) {
+  if (!m || !m.user_id || m.user_id === USER.id) { toast('不能拍自己'); return; }
+  try {
+    const res = await fetch(API + '?action=send', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ type: 'poke', room: currentRoom, target_id: m.user_id })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    toast('👋 你拍了拍 ' + (m.name || 'TA'));
+    fetchMessages();
+  } catch (e) { toast('拍一拍失败'); }
+}
+
+// ====== 置顶消息（WhatsApp / 微信 / QQ） ======
+let pinnedMsgs = [];
+async function loadPinnedMessages(room) {
+  if (!room || room !== currentRoom) return;
+  try {
+    const res = await fetch(API + '?action=pinned&room=' + encodeURIComponent(room), { cache: 'no-store' });
+    const d = await res.json();
+    if (room !== currentRoom) return;
+    pinnedMsgs = d.pinned || [];
+    renderPinnedBar();
+  } catch (e) {}
+}
+function renderPinnedBar() {
+  const bar = $('pinnedBar');
+  if (!bar) return;
+  if (!pinnedMsgs.length) { bar.hidden = true; return; }
+  const top = pinnedMsgs[0];
+  const preview = top.content || rpPreviewText(top.type) || '[消息]';
+  $('pinnedPreview').textContent = (top.name || '匿名') + '：' + String(preview).replace(/\s+/g, ' ').slice(0, 60);
+  $('pinnedCount').textContent = pinnedMsgs.length + ' 条';
+  bar.hidden = false;
+}
+function renderPinnedList() {
+  const wrap = $('pinnedList');
+  if (!wrap) return;
+  if (!pinnedMsgs.length) {
+    wrap.innerHTML = '<div class="pinned-empty">当前频道还没有置顶消息<br><span>右键或长按消息 → 置顶消息</span></div>';
+    return;
+  }
+  wrap.innerHTML = pinnedMsgs.map(p => {
+    const txt = p.content || rpPreviewText(p.type) || '[消息]';
+    return `<div class="pinned-item" onclick="jumpToMessageFromPinned('${escapeHtml(p.id)}')">
+      <div class="pinned-item-head"><b>${escapeHtml(p.name || '匿名')}</b><span>${escapeHtml(formatTime(p.time))}</span></div>
+      <div class="pinned-item-body">${escapeHtml(String(txt).slice(0, 140))}</div>
+      <div class="pinned-item-go">点击跳转到原消息 ›</div>
+    </div>`;
+  }).join('');
+}
+async function openPinnedModal() {
+  await loadPinnedMessages(currentRoom);
+  renderPinnedList();
+  openModal('pinnedModal');
+}
+function jumpToMessageFromPinned(id) {
+  closeModal('pinnedModal');
+  jumpToMessage(id);
+}
+async function toggleMessagePin(m) {
+  if (!m || !m.id) return;
+  try {
+    const res = await fetch(API + '?action=pin', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: m.id, room: currentRoom })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    m.pinned = !!d.pinned;
+    const row = document.getElementById('m_' + m.id);
+    if (row) {
+      if (row._msg) row._msg.pinned = m.pinned;
+      row.classList.toggle('pinned-msg', m.pinned);
+    }
+    toast(m.pinned ? '📌 已置顶' : '已取消置顶');
+    loadPinnedMessages(currentRoom);
+  } catch (e) { toast('置顶操作失败'); }
+}
+function updateMessageDynamic(um) {
+  if (!um || !um.id) return;
+  const row = document.getElementById('m_' + um.id);
+  if (!row) return;
+  const oldPinned = !!(row._msg && row._msg.pinned);
+  row._msg = um;
+  if (um.type === 'redpacket') {
+    const b = row.querySelector('.msg-bubble');
+    if (b) b.innerHTML = redpacketHtml(um);
+  }
+  row.classList.toggle('pinned-msg', !!um.pinned);
+  if (!!um.pinned !== oldPinned) loadPinnedMessages(currentRoom);
+}
+
 let _msgMenuOutside = (e) => {
   const old = document.getElementById('msgMenu');
   if (!old) return;
@@ -1851,6 +2059,8 @@ function showMessageMenu(ev, m) {
   const y = (ev && ev.clientY) || 200;
   const items = [];
   if (m.type !== 'system')               items.push({ key: 'reply',    icon: '↩',  label: '引用回复' });
+  if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'pin', icon: '📌', label: m.pinned ? '取消置顶' : '置顶消息' });
+  if (m.type !== 'system' && m.type !== 'poke' && m.user_id !== USER.id) items.push({ key: 'poke', icon: '👋', label: '拍一拍 TA' });
   if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
   if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
   items.push({ key: 'forward',  icon: '↗',  label: '转发到…' });
@@ -1886,6 +2096,8 @@ function showMessageMenu(ev, m) {
     const k = item.getAttribute('data-key');
     closeMessageMenu();
     if (k === 'reply')    replyToMessage(m.id);
+    else if (k === 'pin') toggleMessagePin(m);
+    else if (k === 'poke') pokeFromMessage(m);
     else if (k === 'copy')     copyMessage(m);
     else if (k === 'fav') favoriteMessage(m);
     else if (k === 'forward') forwardMessage(m);

@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220i">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220j">
 </head>
 <body class="page-gradient">
 
@@ -715,7 +715,7 @@ input,textarea,select{font-family:inherit}
         <button class="icon-btn" title="搜索消息" onclick="openMessageSearch()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/></svg>
         </button>
-        <button class="icon-btn" title="固定" onclick="togglePin()">
+        <button class="icon-btn" title="置顶消息" onclick="openPinnedModal()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 17v5M9 10.76V6.41a1 1 0 0 1 .7-.95 1 1 0 0 0 .7-.95V4M14 4v.51a1 1 0 0 0 .7.95 1 1 0 0 1 .7.95v4.35M15 12c-.83 1.33-2 2.6-3 4-1 1.5-1 4 0 5 1.5 1 5 1 5-1V12"/></svg>
         </button>
         <button class="icon-btn" title="主题" onclick="cycleTheme()">
@@ -751,6 +751,9 @@ input,textarea,select{font-family:inherit}
     </div>
 
     <div class="chat-bg-layer" id="chatBgLayer"></div>
+    <div class="pinned-bar" id="pinnedBar" hidden onclick="openPinnedModal()">
+      <span class="pin-ic">📌</span><span class="pin-txt" id="pinnedPreview"></span><span class="pin-count" id="pinnedCount"></span>
+    </div>
     <div class="typing-indicator" id="typingIndicator" style="display:none"></div>
     <div class="messages" id="messages">
       <div class="empty-state">
@@ -786,6 +789,7 @@ input,textarea,select{font-family:inherit}
             <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
             </button>
+            <button class="icon-btn" id="redpacketBtn" title="发红包" onclick="openRedPacketModal()">🧧</button>
             <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
             </button>
@@ -1248,6 +1252,48 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
+<!-- ============ 模态：发红包（QQ / 微信） ============ -->
+<div class="modal-overlay" id="redPacketModal">
+  <div class="modal-box" style="max-width:380px">
+    <h3>🧧 发红包</h3>
+    <div class="rp-form">
+      <label>总金额（元，0.01 ~ 200）</label>
+      <input id="rpTotal" type="number" min="0.01" max="200" step="0.01" value="1.00" inputmode="decimal">
+      <label>红包个数（1 ~ 50）</label>
+      <input id="rpCount" type="number" min="1" max="50" step="1" value="5" inputmode="numeric">
+      <label>祝福语（选填）</label>
+      <input id="rpBless" type="text" maxlength="40" placeholder="恭喜发财，大吉大利">
+      <div class="rp-note">拼手气红包 · 先到先得 · 纯娱乐虚拟金额</div>
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('redPacketModal')">取消</button>
+      <button class="btn-confirm" onclick="sendRedPacket()">塞钱进红包</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：红包领取结果 / 详情 ============ -->
+<div class="modal-overlay" id="redPacketOpenModal">
+  <div class="modal-box" style="max-width:400px">
+    <h3 id="rpResultTitle">🧧 红包详情</h3>
+    <div id="rpResultBody"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('redPacketOpenModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ 模态：置顶消息 ============ -->
+<div class="modal-overlay" id="pinnedModal">
+  <div class="modal-box" style="max-width:480px">
+    <h3>📌 置顶消息</h3>
+    <div id="pinnedList" class="pinned-list"></div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('pinnedModal')">关闭</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ 模态：导出聊天记录 ============ -->
 <div class="modal-overlay" id="exportModal">
   <div class="modal-box">
@@ -1398,7 +1444,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220m"></script>
+<script src="assets/js/chat.js?v=20261220n"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220d"></script>

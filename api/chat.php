@@ -32,6 +32,9 @@ switch ($action) {
     case 'search_global': handle_search_global(); break; // 全局搜索消息
     case 'forward':    handle_forward(); break;      // 转发图片/语音/文件到其它房间
     case 'react':      handle_react(); break;        // 表情回应（Discord 风格）
+    case 'redpacket_open': handle_redpacket_open(); break; // 领红包（QQ / 微信）
+    case 'pin':        handle_pin(); break;          // 置顶 / 取消置顶消息
+    case 'pinned':     handle_pinned(); break;       // 当前房间置顶消息列表
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -130,6 +133,43 @@ function handle_send() {
         }
     }
 
+    // 拍一拍 / 戳一戳（微信 / QQ）：校验目标用户
+    $pokeTarget = null;
+    if ($type === 'poke') {
+        $tid = trim((string)($input['target_id'] ?? ''));
+        if ($tid === '' || $tid === ($u['id'] ?? '')) {
+            echo json_encode(['error' => '不能拍自己，请选择对方的消息']);
+            return;
+        }
+        foreach (read_json('users.json') as $tu) {
+            if (($tu['id'] ?? '') === $tid) { $pokeTarget = $tu; break; }
+        }
+        if (!$pokeTarget) { echo json_encode(['error' => '对方不存在']); return; }
+        $msg = $pokeTarget['name'] ?? '对方';
+        $type = 'poke';
+    }
+
+    // 红包（QQ / 微信）：校验金额、个数、祝福语
+    $redpacket = null;
+    if ($type === 'redpacket') {
+        $total = round((float)($input['rp_total'] ?? 0), 2);
+        $count = intval($input['rp_count'] ?? 0);
+        $bless = trim((string)($input['rp_bless'] ?? ''));
+        if ($total < 0.01 || $total > 200) { echo json_encode(['error' => '红包金额需在 0.01 ~ 200 元之间']); return; }
+        if ($count < 1 || $count > 50) { echo json_encode(['error' => '红包个数需在 1 ~ 50 个之间']); return; }
+        $totalCents = intval(round($total * 100));
+        if ($totalCents < $count) { echo json_encode(['error' => '红包金额不能少于个数（每个至少 0.01 元）']); return; }
+        if ($bless === '') $bless = '恭喜发财，大吉大利';
+        if (mb_strlen($bless) > 40) $bless = mb_substr($bless, 0, 40);
+        $msg = $bless;
+        $redpacket = [
+            'total_cents' => $totalCents,
+            'count' => $count,
+            'bless' => $bless,
+            'claims' => []
+        ];
+    }
+
     if (empty($msg) && $type === 'text') {
         echo json_encode(['error' => '消息不能为空']);
         return;
@@ -174,6 +214,11 @@ function handle_send() {
         'timestamp' => time()
     ];
     if ($replyTo) $new_msg['reply_to'] = $replyTo;
+    if ($redpacket) $new_msg['redpacket'] = $redpacket;
+    if ($pokeTarget) {
+        $new_msg['target_id'] = $pokeTarget['id'] ?? '';
+        $new_msg['target_name'] = $pokeTarget['name'] ?? '对方';
+    }
 
     $messages[] = $new_msg;
 
@@ -269,6 +314,124 @@ function handle_react() {
     if (!$found) { echo json_encode(['error' => '消息不存在']); return; }
     write_json('messages.json', $messages);
     echo json_encode(['success' => true, 'id' => $msg_id, 'reactions' => $reactions]);
+}
+
+// 领红包（QQ / 微信拼手气红包；纯娱乐虚拟金额）
+function handle_redpacket_open() {
+    $me = $_SESSION['user'];
+    $uid = $me['id'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    if ($msg_id === '') { echo json_encode(['error' => '缺少红包ID']); return; }
+    $messages = read_json('messages.json');
+    $found = false;
+    $resp = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (($m['type'] ?? '') !== 'redpacket' || empty($m['redpacket']) || !is_array($m['redpacket'])) {
+            echo json_encode(['error' => '这不是红包']); return;
+        }
+        if (!empty($m['recalled'])) { echo json_encode(['error' => '红包消息已撤回']); return; }
+        if (($m['user_id'] ?? '') === $uid) { echo json_encode(['error' => '不能领取自己发的红包']); return; }
+        $rp = &$m['redpacket'];
+        if (!isset($rp['claims']) || !is_array($rp['claims'])) $rp['claims'] = [];
+        foreach ($rp['claims'] as $c) {
+            if (($c['user_id'] ?? '') === $uid) {
+                unset($rp);
+                echo json_encode(['error' => '你已经领过这个红包了', 'already' => true, 'amount' => ($c['amount'] ?? 0)]);
+                return;
+            }
+        }
+        $totalCents = intval($rp['total_cents'] ?? 0);
+        $totalCount = intval($rp['count'] ?? 0);
+        $claimedCount = count($rp['claims']);
+        if ($claimedCount >= $totalCount) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
+        $claimedCents = 0;
+        foreach ($rp['claims'] as $c) $claimedCents += intval($c['amount_cents'] ?? 0);
+        $remain = $totalCents - $claimedCents;
+        $remainCount = $totalCount - $claimedCount;
+        if ($remain <= 0) { unset($rp); echo json_encode(['error' => '红包已被领完']); return; }
+        if ($remainCount <= 1) {
+            $amt = $remain;
+        } else {
+            $max = $remain - ($remainCount - 1);
+            $avg2 = intdiv($remain, $remainCount) * 2;
+            $amt = random_int(1, max(1, min($max, max(1, $avg2))));
+            if ($amt > $max) $amt = $max;
+        }
+        $rp['claims'][] = [
+            'user_id' => $uid,
+            'name' => $me['name'] ?? '用户',
+            'amount_cents' => $amt,
+            'time' => date('Y-m-d H:i:s')
+        ];
+        $m['updated_at'] = time();
+        $resp = [
+            'success' => true,
+            'amount' => round($amt / 100, 2),
+            'is_best' => false,
+            'claimed' => count($rp['claims']),
+            'count' => $totalCount,
+            'redpacket' => $rp
+        ];
+        // 标记手气王（当前领取中最大）
+        $maxAmt = 0;
+        foreach ($rp['claims'] as $c) $maxAmt = max($maxAmt, intval($c['amount_cents'] ?? 0));
+        $resp['is_best'] = ($amt >= $maxAmt);
+        $found = true;
+        unset($rp);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '红包不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode($resp);
+}
+
+// 置顶 / 取消置顶消息
+function handle_pin() {
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    if ($msg_id === '') { echo json_encode(['error' => '缺少消息ID']); return; }
+    $messages = read_json('messages.json');
+    $found = false;
+    $pinned = false;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (!empty($m['recalled']) || ($m['type'] ?? '') === 'system') {
+            unset($m); echo json_encode(['error' => '该消息不能置顶']); return;
+        }
+        $pinned = empty($m['pinned']);
+        if ($pinned) $m['pinned'] = true; else unset($m['pinned']);
+        $m['updated_at'] = time();
+        $found = true;
+        unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '消息不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'pinned' => $pinned]);
+}
+
+// 当前房间置顶消息列表
+function handle_pinned() {
+    $room = $_GET['room'] ?? 'lobby';
+    $out = [];
+    foreach (read_json('messages.json') as $m) {
+        if (($m['room'] ?? '') !== $room || empty($m['pinned']) || !empty($m['recalled'])) continue;
+        $out[] = [
+            'id' => $m['id'] ?? '',
+            'user_id' => $m['user_id'] ?? '',
+            'name' => $m['name'] ?? '匿名',
+            'type' => $m['type'] ?? 'text',
+            'content' => mb_substr((string)($m['content'] ?? ''), 0, 200),
+            'time' => $m['time'] ?? '',
+            'timestamp' => $m['timestamp'] ?? 0
+        ];
+    }
+    usort($out, function ($a, $b) { return ($b['timestamp'] ?? 0) - ($a['timestamp'] ?? 0); });
+    echo json_encode(['pinned' => $out]);
 }
 
 function handle_history() {
