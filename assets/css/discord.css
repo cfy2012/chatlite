@@ -952,3 +952,24 @@ body.view-open .drawer{display:none !important}
   .loc-card{min-width:200px;max-width:100%}
   .fav-card{padding:10px 12px}
 }
+
+/* ===== build k: 手机端输入工具栏收进「⋯」面板 + 去掉 GitHub 悬浮球遮挡 ===== */
+.composer{position:relative}
+.composer-secondary{display:contents}
+.composer-more-btn{display:none}
+@media(max-width:880px){
+  .composer .input-toolbar{overflow:visible;gap:4px}
+  .composer-secondary{
+    display:none;position:absolute;right:0;bottom:calc(100% + 8px);
+    width:196px;padding:8px;background:#1e1f22;
+    border:1px solid rgba(255,255,255,.12);border-radius:12px;
+    box-shadow:0 12px 34px rgba(0,0,0,.55);
+    grid-template-columns:repeat(4,1fr);gap:4px;z-index:80;
+  }
+  .composer-secondary.open{display:grid}
+  .composer-secondary .icon-btn{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important}
+  .composer-secondary .icon-btn svg{width:20px;height:20px}
+  .composer .composer-more-btn{display:inline-flex;font-size:21px;font-weight:700;line-height:1}
+  .composer .composer-more-btn.active{background:rgba(88,101,242,.3)!important;color:#fff!important}
+  .github-cat{display:none!important}
+}

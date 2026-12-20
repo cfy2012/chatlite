@@ -4271,3 +4271,29 @@ async function openRoomFiles() {
 document.addEventListener('DOMContentLoaded', () => {
   try { updateKeywordUI(); } catch (e) {}
 });
+
+// ====== build k: 手机端「⋯」更多功能面板 ======
+function closeComposerMore() {
+  const p = document.getElementById('composerSecondary');
+  const b = document.getElementById('composerMoreBtn');
+  if (p) p.classList.remove('open');
+  if (b) b.classList.remove('active');
+}
+function toggleComposerMore(ev) {
+  if (ev) ev.stopPropagation();
+  const p = document.getElementById('composerSecondary');
+  const b = document.getElementById('composerMoreBtn');
+  if (!p) return;
+  const open = !p.classList.contains('open');
+  p.classList.toggle('open', open);
+  if (b) b.classList.toggle('active', open);
+}
+document.addEventListener('click', (e) => {
+  const p = document.getElementById('composerSecondary');
+  if (!p || !p.classList.contains('open')) return;
+  const b = document.getElementById('composerMoreBtn');
+  if (b && b.contains(e.target)) return;
+  if (p.contains(e.target)) { setTimeout(closeComposerMore, 0); return; }
+  closeComposerMore();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeComposerMore(); });

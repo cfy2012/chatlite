@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220o">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220p">
 </head>
 <body class="page-gradient">
 
@@ -780,25 +780,29 @@ input,textarea,select{font-family:inherit}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
             </button>
             <input type="file" id="imgUpload" accept="image/*" style="display:none" onchange="uploadImage(this)">
-            <button class="icon-btn" title="发送文件" onclick="document.getElementById('fileUpload').click()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-            </button>
-            <input type="file" id="fileUpload" style="display:none" onchange="uploadFile(this)">
             <button class="icon-btn" id="voiceBtn" title="按住说话" onmousedown="startVoice()" onmouseup="stopVoice()" ontouchstart="startVoice()" ontouchend="stopVoice()">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6"/></svg>
             </button>
-            <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
-            </button>
-            <button class="icon-btn" id="redpacketBtn" title="发红包" onclick="openRedPacketModal()">🧧</button>
-            <button class="icon-btn" id="pollBtn" title="发起群投票" onclick="openPollModal()">📊</button>
-            <button class="icon-btn" id="solitaireBtn" title="发起群接龙" onclick="openSolitaireModal()">📋</button>
-            <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
-            </button>
-            <button class="icon-btn" id="searchBtn" title="搜索聊天记录" onclick="openSearchModal()">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-            </button>
+            <!-- 手机端：其余功能收进「⋯」面板，避免工具栏被截断 -->
+            <div class="composer-secondary" id="composerSecondary">
+              <button class="icon-btn" title="发送文件" onclick="document.getElementById('fileUpload').click()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+              </button>
+              <input type="file" id="fileUpload" style="display:none" onchange="uploadFile(this)">
+              <button class="icon-btn" id="locBtn" title="发送位置" onclick="sendLocation()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-5.1-7-11a7 7 0 0 1 14 0c0 5.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+              </button>
+              <button class="icon-btn" id="redpacketBtn" title="发红包" onclick="openRedPacketModal()">🧧</button>
+              <button class="icon-btn" id="pollBtn" title="发起群投票" onclick="openPollModal()">📊</button>
+              <button class="icon-btn" id="solitaireBtn" title="发起群接龙" onclick="openSolitaireModal()">📋</button>
+              <button class="icon-btn" id="mentionBtn" title="@ 提醒某人" onclick="openMentionPicker()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.92 7.94"/></svg>
+              </button>
+              <button class="icon-btn" id="searchBtn" title="搜索聊天记录" onclick="openSearchModal()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              </button>
+            </div>
+            <button class="icon-btn composer-more-btn" id="composerMoreBtn" title="更多功能" onclick="toggleComposerMore(event)">⋯</button>
           </div>
           <button class="send-btn" id="sendBtn" onclick="sendMessage()" title="发送">
             <svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z"/></svg>
@@ -1587,7 +1591,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220s"></script>
+<script src="assets/js/chat.js?v=20261220t"></script>
 <script src="assets/js/social.js?v=20261220d"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220f"></script>
