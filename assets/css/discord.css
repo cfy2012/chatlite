@@ -1023,3 +1023,12 @@ body.view-open .drawer{display:none !important}
   }
   .chat-header .room-actions .head-more-btn.active{background:rgba(88,101,242,.3)!important;color:#fff!important}
 }
+
+/* ===== build o: Discord 式侧栏新消息自动置顶 + 弹出高亮 ===== */
+.room-item.rich.has-unread .room-name{color:#fff;font-weight:700}
+.room-item.rich.has-unread .room-preview{color:#dbdee1}
+.room-item.rich.new-pop{animation:sbPopIn .5s cubic-bezier(.2,.8,.3,1);box-shadow:inset 2px 0 0 #fff,0 0 0 1px rgba(88,101,242,.35)}
+@keyframes sbPopIn{
+  0%{opacity:.25;transform:translateY(-8px) scale(.98);background:rgba(88,101,242,.36)}
+  100%{opacity:1;transform:none;background:transparent}
+}

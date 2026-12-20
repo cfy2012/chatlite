@@ -8,6 +8,11 @@
   let sbData = { rooms: [], friends: [], online_count: 0 };
   let sbCats = {};
   let sbLoading = false;
+  let sbSig = '';
+  let sbNewAt = {};
+  function sbIsNew(id) { return sbNewAt[id] && (Date.now() - sbNewAt[id] < 5000); }
+  function sbHasUnread(r, muted) { return parseInt(r.unread || 0, 10) > 0 && !muted; }
+  function sbTs(o) { return parseInt((o && o.last && o.last.timestamp) || 0, 10); }
 
   try { sbCats = JSON.parse(localStorage.getItem('cl_side_cats') || '{}'); } catch (e) { sbCats = {}; }
 
@@ -62,7 +67,8 @@
     const preview = last ? sbPreviewOf(last) : (r.desc ? r.desc : '还没有消息，来说第一句');
     const right = (r.unread > 0 && !active && !pref.muted) ? sbBadge(r.unread) : '<span class="room-time">' + sbEsc(last ? sbTime(last.timestamp) : '') + '</span>';
     const searchText = (r.name || '') + ' ' + (preview || '') + ' ' + (r.desc || '') + (pref.pinned ? ' 置顶' : '') + (pref.muted ? ' 免打扰' : '');
-    return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + '"' +
+    const hasUnread = sbHasUnread(r, pref.muted) && !active;
+    return '<div class="room-item rich' + (active ? ' active' : '') + (pref.pinned ? ' is-pinned' : '') + (pref.muted ? ' is-muted' : '') + (hasUnread ? ' has-unread' : '') + (sbIsNew(r.id) ? ' new-pop' : '') + '"' +
       ' data-room="' + sbEsc(r.id) + '" data-locked="' + (locked ? '1' : '0') + '"' +
       ' data-name="' + sbEsc(r.name) + '" data-desc="' + sbEsc(r.desc || '') + '"' +
       ' data-owner-name="' + sbEsc(r.owner_name || '') + '" data-owner-id="' + sbEsc(r.owner_id || '') + '"' +
@@ -82,10 +88,17 @@
   }
 
   function sbRenderRooms() {
+    // Discord 式排序：置顶 > 有新消息的浮到最上面 > 最近消息时间倒序
     const rooms = (sbData.rooms || []).slice().sort(function (a, b) {
       const pa = sbRoomPref(a.id).pinned ? 1 : 0;
       const pb = sbRoomPref(b.id).pinned ? 1 : 0;
-      return pb - pa;
+      if (pb !== pa) return pb - pa;
+      const ua = sbHasUnread(a, sbRoomPref(a.id).muted) ? 1 : 0;
+      const ub = sbHasUnread(b, sbRoomPref(b.id).muted) ? 1 : 0;
+      if (ub !== ua) return ub - ua;
+      const ta = sbTs(a), tb = sbTs(b);
+      if (ta !== tb) return tb - ta;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
     });
     const list = document.getElementById('roomListMobile');
     if (list) {
@@ -109,7 +122,8 @@
       ? sbBadge(f.unread)
       : '<span class="room-time">' + sbEsc(last ? sbTime(last.timestamp) : '') + '</span>';
     const searchText = (f.name || '') + ' ' + (f.code || '') + ' ' + (preview || '');
-    return '<div class="room-item rich side-friend' + (active ? ' active' : '') + '"' +
+    const fUnread = parseInt(f.unread || 0, 10) > 0 && !active;
+    return '<div class="room-item rich side-friend' + (active ? ' active' : '') + (fUnread ? ' has-unread' : '') + (sbIsNew(f.dm_room) ? ' new-pop' : '') + '"' +
       ' data-friend-id="' + sbEsc(f.id) + '" data-dm-room="' + sbEsc(f.dm_room) + '" data-name="' + sbEsc(f.name) + '"' +
       ' data-search="' + sbEsc(searchText) + '"' +
       ' onclick="sidebarOpenDM(\'' + sbEsc(f.id) + '\')">' +
@@ -127,7 +141,16 @@
 
   function sbRenderFriends() {
     const wrap = document.getElementById('sideFriendsList');
-    const friends = sbData.friends || [];
+    // Discord 式私信排序：有新消息的浮到最上面，其次按最近聊天时间倒序
+    const friends = (sbData.friends || []).slice().sort(function (a, b) {
+      const ua = parseInt(a.unread || 0, 10) > 0 ? 1 : 0;
+      const ub = parseInt(b.unread || 0, 10) > 0 ? 1 : 0;
+      if (ub !== ua) return ub - ua;
+      const ta = sbTs(a), tb = sbTs(b);
+      if (ta !== tb) return tb - ta;
+      if (a.online !== b.online) return a.online ? -1 : 1;
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh');
+    });
     const fc = document.getElementById('friendCatCount');
     if (fc) fc.textContent = friends.length;
     const ft = document.getElementById('friendTabCount');
@@ -275,8 +298,23 @@
       const r = await fetch('api/sidebar.php', { cache: 'no-store', credentials: 'same-origin' });
       const d = await r.json();
       if (d && d.rooms) {
+        const sig = JSON.stringify(d);
+        if (sig === sbSig && manual !== true) return;
+        // 检测哪些房间/私信刚来了新消息 -> 高亮并自动浮到最上面
+        if (sbData && sbData.rooms && sig !== sbSig) {
+          const oldR = {}; (sbData.rooms || []).forEach(x => { oldR[x.id] = sbTs(x); });
+          (d.rooms || []).forEach(x => {
+            if (x.id !== sbCurrentRoom() && sbTs(x) > (oldR[x.id] || 0)) sbNewAt[x.id] = Date.now();
+          });
+          const oldF = {}; (sbData.friends || []).forEach(x => { oldF[x.dm_room] = sbTs(x); });
+          (d.friends || []).forEach(x => {
+            if (x.dm_room !== sbCurrentRoom() && sbTs(x) > (oldF[x.dm_room] || 0)) sbNewAt[x.dm_room] = Date.now();
+          });
+        }
+        sbSig = sig;
         sbData = d;
         sbRenderAll();
+        setTimeout(() => { if (Object.keys(sbNewAt).length) { sbNewAt = {}; sbRenderAll(); } }, 5200);
         if (manual === true) sbToast('侧栏已刷新');
       } else if (manual === true) {
         sbToast('刷新失败：' + ((d && d.error) || '返回异常'));
@@ -295,7 +333,7 @@
     const input = document.getElementById('roomSearch');
     if (input) input.addEventListener('input', sbApplySearch);
     sidebarRefresh().catch(() => {});
-    setInterval(() => { if (document.visibilityState !== 'hidden') sbRefresh(); }, 15000);
+    setInterval(() => { if (document.visibilityState !== 'hidden') sbRefresh(); }, 5000);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') sbRefresh();
     });
