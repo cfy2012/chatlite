@@ -482,7 +482,7 @@ input,textarea,select{font-family:inherit}
 .vc-video-wrap{margin:8px auto 0;display:flex;justify-content:center}
 .vc-video-wrap video{box-shadow:0 6px 20px rgba(0,0,0,.4)}
 </style>
-<link rel="stylesheet" href="assets/css/discord.css?v=20261220l">
+<link rel="stylesheet" href="assets/css/discord.css?v=20261220m">
 </head>
 <body class="page-gradient">
 
@@ -977,6 +977,13 @@ input,textarea,select{font-family:inherit}
           </div>
           <div class="toggle" id="toggle-fastlogin"></div>
         </div>
+        <div class="toggle-row" onclick="openAppLockModal()">
+          <div>
+            <div class="label-main">🔒 应用锁（设备锁）</div>
+            <div class="label-sub" id="appLockSub">设置 PIN 后打开 ChatLite 需验证</div>
+          </div>
+          <div class="toggle" id="toggle-applock"></div>
+        </div>
 
         <div class="section-title">安全等级</div>
         <div class="seg" id="safetySeg">
@@ -1357,6 +1364,33 @@ input,textarea,select{font-family:inherit}
   </div>
 </div>
 
+<!-- ============ 应用锁（设备锁） ============ -->
+<div class="applock-overlay" id="appLockOverlay" style="display:none">
+  <div class="applock-box">
+    <div class="applock-logo">🔒</div>
+    <h3>ChatLite 已锁定</h3>
+    <p>请输入应用锁 PIN 解锁</p>
+    <input id="appLockInput" type="password" inputmode="numeric" maxlength="6" placeholder="输入 4~6 位 PIN" onkeydown="if(event.key==='Enter')verifyAppLock()">
+    <div id="appLockErr" class="applock-err"></div>
+    <button class="checkin-btn" onclick="verifyAppLock()">解锁</button>
+  </div>
+</div>
+<div class="modal-overlay" id="appLockModal">
+  <div class="modal-box" style="max-width:380px">
+    <h3>🔒 应用锁（设备锁）</h3>
+    <div class="rp-note" id="appLockStateHint">设置 4~6 位数字 PIN，之后每次打开 ChatLite 都需要输入解锁（仅本设备生效）。</div>
+    <div class="rp-form">
+      <label>PIN 码（4~6 位数字）</label>
+      <input id="appLockNewPin" type="password" inputmode="numeric" maxlength="6" placeholder="例如 1234">
+    </div>
+    <div class="btn-row">
+      <button class="btn-cancel" onclick="closeModal('appLockModal')">取消</button>
+      <button class="btn-cancel" id="appLockRemoveBtn" style="display:none;color:#f23f43;border-color:rgba(242,63,67,.4)" onclick="removeAppLock()">关闭应用锁</button>
+      <button class="btn-confirm" onclick="saveAppLockPin()">保存 PIN</button>
+    </div>
+  </div>
+</div>
+
 <!-- ============ 模态：置顶消息 ============ -->
 <div class="modal-overlay" id="pinnedModal">
   <div class="modal-box" style="max-width:480px">
@@ -1518,7 +1552,7 @@ const API = 'api/chat.php';
 const AUTH_API = 'api/auth.php';
 </script>
 <script src="assets/js/pwd.js?v=20261213c"></script>
-<script src="assets/js/chat.js?v=20261220p"></script>
+<script src="assets/js/chat.js?v=20261220q"></script>
 <script src="assets/js/social.js?v=20261220c"></script>
 <script src="assets/js/discord.js?v=20261220f"></script>
 <script src="assets/js/sidebar.js?v=20261220e"></script>

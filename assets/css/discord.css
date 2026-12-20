@@ -884,3 +884,21 @@ body.view-open .drawer{display:none !important}
   .room-pref-row{flex-direction:row}
   .room-pref-row .room-pref-btn{flex:1 1 30%;font-size:11px;padding:7px 4px}
 }
+
+/* ===== build h: 群待办 / 应用锁 / 截屏提醒 ===== */
+.todo-strip{margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(250,166,26,.1);border:1px solid rgba(250,166,26,.35);display:flex;flex-direction:column;gap:5px}
+.todo-strip-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.todo-tag{font-size:11.5px;font-weight:700;color:#faa61a}
+.todo-strip-cnt{font-size:10.5px;color:#b5bac1}
+.todo-strip-names{font-size:11.5px;color:#dbdee1;line-height:1.45;word-break:break-word}
+.todo-done-btn{align-self:flex-start;padding:4px 10px;border-radius:6px;border:1px solid rgba(250,166,26,.55);background:rgba(250,166,26,.16);color:#faa61a;font-size:11.5px;font-weight:700;cursor:pointer}
+.todo-done-btn:hover{background:rgba(250,166,26,.28)}
+.todo-done-btn.done{background:#248046;border-color:#248046;color:#fff}
+.applock-overlay{position:fixed;inset:0;z-index:99999;background:rgba(9,10,12,.96);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:center;padding:20px}
+.applock-box{width:100%;max-width:330px;background:#1e1f22;border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:26px 22px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.applock-logo{font-size:38px;line-height:1;margin-bottom:8px}
+.applock-box h3{margin:0 0 4px;font-size:17px;color:#f2f3f5}
+.applock-box p{margin:0 0 16px;font-size:12.5px;color:#949ba4}
+.applock-box input{width:100%;box-sizing:border-box;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#111214;color:#f2f3f5;font-size:18px;text-align:center;letter-spacing:8px;outline:none;margin-bottom:8px}
+.applock-box input:focus{border-color:#5865f2;box-shadow:0 0 0 3px rgba(88,101,242,.22)}
+.applock-err{min-height:16px;font-size:11.5px;color:#f23f43;margin-bottom:8px}

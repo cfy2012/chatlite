@@ -1598,7 +1598,7 @@ function appendMessages(msgs, fromCache) {
     else if (m.role === 3) badge = '<span class="role-badge role-3">VIP</span>';
 
     // @提醒高亮 + 被@则标记
-    const bubbleHtml = renderBubbleWithMention(m);
+    const bubbleHtml = renderBubbleWithMention(m) + todoStripHtml(m);
     const mentionedMe = isMentionedMe(m);
 
     // 已读回执（仅自己的消息显示）
@@ -2039,9 +2039,9 @@ function updateMessageDynamic(um) {
   if (!row) return;
   const oldPinned = !!(row._msg && row._msg.pinned);
   row._msg = um;
-  if (um.type === 'redpacket' || um.type === 'poll' || um.type === 'trend' || um.type === 'solitaire' || um.type === 'text') {
+  if (um.type === 'redpacket' || um.type === 'poll' || um.type === 'solitaire' || um.type === 'file' || um.type === 'text') {
     const b = row.querySelector('.msg-bubble');
-    if (b) b.innerHTML = renderBubbleWithMention(um);
+    if (b) b.innerHTML = renderBubbleWithMention(um) + todoStripHtml(um);
     const meta = row.querySelector('.msg-meta');
     if (meta && um.edited_at && !meta.querySelector('.msg-edited')) {
       const s = document.createElement('span'); s.className = 'msg-edited'; s.textContent = '已编辑';
@@ -2074,6 +2074,7 @@ function showMessageMenu(ev, m) {
   if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'pin', icon: '📌', label: m.pinned ? '取消置顶' : '置顶消息' });
   if (m.type !== 'system' && m.type !== 'poke' && m.user_id !== USER.id) items.push({ key: 'poke', icon: '👋', label: '拍一拍 TA' });
   if (isSelf && m.type === 'text' && !(Math.floor(Date.now() / 1000) - (m.timestamp || 0) > 86400)) items.push({ key: 'edit', icon: '✏️', label: '编辑消息' });
+  if (m.type !== 'system' && m.type !== 'poke') items.push({ key: 'todo', icon: '✅', label: m.todo ? '取消群待办' : '设为群待办' });
   if (m.type === 'text' && m.content) items.push({ key: 'copy',     icon: '📋', label: '复制' });
   if (isFavType)                         items.push({ key: 'fav',      icon: '⭐', label: '收藏' });
   items.push({ key: 'forward',  icon: '↗',  label: '转发到…' });
@@ -2112,6 +2113,7 @@ function showMessageMenu(ev, m) {
     else if (k === 'pin') toggleMessagePin(m);
     else if (k === 'poke') pokeFromMessage(m);
     else if (k === 'edit') openEditMessage(m);
+    else if (k === 'todo') toggleTodo(m);
     else if (k === 'copy')     copyMessage(m);
     else if (k === 'fav') favoriteMessage(m);
     else if (k === 'forward') forwardMessage(m);
@@ -3992,3 +3994,159 @@ async function doCheckin() {
     if (btn) { btn.disabled = false; btn.textContent = '✅ 立即签到'; }
   }
 }
+
+// ====== build h: 群待办 / 应用锁 / 截屏提醒 ======
+function todoStripHtml(m) {
+  if (!m || !m.todo) return '';
+  const done = m.todo.done || [];
+  const mine = done.some(d => d.uid === USER.id);
+  const names = done.length ? done.map(d => escapeHtml(d.name || '成员')).join('、') : '还没有人完成';
+  return `<div class="todo-strip" onclick="event.stopPropagation()">
+    <div class="todo-strip-head"><span class="todo-tag">✅ 群待办</span><span class="todo-strip-cnt">${done.length} 人已完成</span></div>
+    <div class="todo-strip-names">${names}</div>
+    <button type="button" class="todo-done-btn${mine ? ' done' : ''}" onclick="toggleTodoDone('${escapeHtml(m.id)}')">${mine ? '✓ 已完成（点击取消）' : '✔ 标记完成'}</button>
+  </div>`;
+}
+async function toggleTodo(m) {
+  if (!m) return;
+  const on = !m.todo;
+  try {
+    const res = await fetch(API + '?action=todo_set', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: m.id, on })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    const row = document.getElementById('m_' + m.id);
+    if (row && row._msg) {
+      if (d.todo) row._msg.todo = d.todo; else delete row._msg.todo;
+      updateMessageDynamic(row._msg);
+    }
+    toast(on ? '✅ 已设为群待办' : '已取消群待办');
+  } catch (e) { toast('操作失败'); }
+}
+async function toggleTodoDone(id) {
+  try {
+    const res = await fetch(API + '?action=todo_done', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id })
+    });
+    const d = await res.json();
+    if (d.error) { toast(d.error); return; }
+    const row = document.getElementById('m_' + id);
+    if (row && row._msg) {
+      row._msg.todo = d.todo;
+      updateMessageDynamic(row._msg);
+    }
+    const mine = (d.todo && d.todo.done || []).some(x => x.uid === USER.id);
+    toast(mine ? '✅ 已标记完成' : '已取消完成标记');
+  } catch (e) { toast('操作失败'); }
+}
+
+// ====== 应用锁（设备锁） ======
+function hashPin(pin, salt) {
+  let h = 5381 >>> 0;
+  const s = salt + ':' + pin;
+  for (let i = 0; i < s.length; i++) h = (((h << 5) + h) ^ s.charCodeAt(i)) >>> 0;
+  return h.toString(16);
+}
+function getAppLock() {
+  try { return JSON.parse(localStorage.getItem('cl_app_lock') || 'null'); } catch (e) { return null; }
+}
+function updateAppLockUI() {
+  const lk = getAppLock();
+  const tg = document.getElementById('toggle-applock');
+  if (tg) tg.classList.toggle('on', !!lk);
+  const sub = document.getElementById('appLockSub');
+  if (sub) sub.textContent = lk ? '已开启 · 打开 ChatLite 需输入 PIN 解锁' : '设置 PIN 后打开 ChatLite 需验证';
+}
+function openAppLockModal() {
+  const lk = getAppLock();
+  const inp = document.getElementById('appLockNewPin');
+  if (inp) inp.value = '';
+  const rm = document.getElementById('appLockRemoveBtn');
+  if (rm) rm.style.display = lk ? '' : 'none';
+  const hint = document.getElementById('appLockStateHint');
+  if (hint) hint.textContent = lk ? '应用锁已开启，输入新的 4~6 位数字 PIN 可修改，或点击“关闭应用锁”停用。' : '设置 4~6 位数字 PIN，之后每次打开 ChatLite 都需要输入解锁（仅本设备生效）。';
+  openModal('appLockModal');
+  setTimeout(() => { try { if (inp) inp.focus(); } catch (e) {} }, 80);
+}
+function saveAppLockPin() {
+  const inp = document.getElementById('appLockNewPin');
+  const pin = (inp && inp.value || '').replace(/\D/g, '');
+  if (!/^\d{4,6}$/.test(pin)) { toast('PIN 需为 4~6 位数字'); return; }
+  const salt = String(Math.floor(Math.random() * 1e9));
+  try { localStorage.setItem('cl_app_lock', JSON.stringify({ salt, hash: hashPin(pin, salt) })); } catch (e) {}
+  try { sessionStorage.setItem('cl_unlocked', '1'); } catch (e) {}
+  updateAppLockUI();
+  closeModal('appLockModal');
+  toast('🔒 应用锁已开启');
+}
+function removeAppLock() {
+  try { localStorage.removeItem('cl_app_lock'); } catch (e) {}
+  try { sessionStorage.removeItem('cl_unlocked'); } catch (e) {}
+  updateAppLockUI();
+  closeModal('appLockModal');
+  toast('应用锁已关闭');
+}
+function verifyAppLock() {
+  const inp = document.getElementById('appLockInput');
+  const err = document.getElementById('appLockErr');
+  const pin = (inp && inp.value || '').replace(/\D/g, '');
+  const lk = getAppLock();
+  if (!lk) { hideAppLock(); return; }
+  if (pin && hashPin(pin, lk.salt) === lk.hash) {
+    try { sessionStorage.setItem('cl_unlocked', '1'); } catch (e) {}
+    hideAppLock();
+    toast('已解锁');
+  } else {
+    if (err) err.textContent = 'PIN 不正确，请重试';
+    if (inp) { inp.value = ''; inp.focus(); }
+  }
+}
+function hideAppLock() {
+  const ov = document.getElementById('appLockOverlay');
+  if (ov) ov.style.display = 'none';
+  const inp = document.getElementById('appLockInput');
+  if (inp) inp.value = '';
+  const err = document.getElementById('appLockErr');
+  if (err) err.textContent = '';
+}
+function showAppLockIfNeeded() {
+  const lk = getAppLock();
+  if (!lk) { hideAppLock(); return; }
+  let unlocked = false;
+  try { unlocked = sessionStorage.getItem('cl_unlocked') === '1'; } catch (e) {}
+  if (unlocked) { hideAppLock(); return; }
+  const ov = document.getElementById('appLockOverlay');
+  if (ov) ov.style.display = 'flex';
+  setTimeout(() => { try { const inp = document.getElementById('appLockInput'); if (inp) inp.focus(); } catch (e) {} }, 100);
+}
+
+// ====== 截屏提醒（QQ / 钉钉隐私保护） ======
+let _ssLastSent = 0;
+async function notifyScreenshot() {
+  const now = Date.now();
+  if (now - _ssLastSent < 5000) return;
+  if (!currentRoom || !USER || !USER.id) return;
+  _ssLastSent = now;
+  try {
+    const res = await fetch(API + '?action=screenshot', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ room: currentRoom })
+    });
+    const d = await res.json();
+    if (d.success) { toast('👀 已发出截屏提醒'); fetchMessages(); }
+  } catch (e) {}
+}
+document.addEventListener('DOMContentLoaded', () => {
+  try { updateAppLockUI(); showAppLockIfNeeded(); } catch (e) {}
+  document.addEventListener('keyup', (e) => {
+    if (e.key === 'PrintScreen') { notifyScreenshot(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'S' || e.key === 's')) {
+      setTimeout(() => { try { notifyScreenshot(); } catch (err) {} }, 500);
+    }
+  });
+});

@@ -39,6 +39,9 @@ switch ($action) {
     case 'poll_vote':  handle_poll_vote(); break;    // 群投票
     case 'solitaire_join': handle_solitaire_join(); break; // 群接龙
     case 'checkin':    handle_checkin(); break;      // 每日群签到
+    case 'todo_set':   handle_todo_set(); break;     // 设为 / 取消群待办
+    case 'todo_done':  handle_todo_done(); break;    // 完成 / 取消完成群待办
+    case 'screenshot': handle_screenshot(); break;   // 截屏提醒
     default:          echo json_encode(['error' => '未知操作']); break;
 }
 
@@ -651,6 +654,89 @@ function handle_checkin() {
     }
     usort($todayList, fn($a, $b) => $b['streak'] - $a['streak']);
     echo json_encode(['success' => true, 'already' => false, 'streak' => $streak, 'total' => $total, 'today' => $todayList, 'date' => $today]);
+}
+
+// 群待办（QQ / 钉钉）：给消息挂待办标记，成员可标记完成
+function handle_todo_set() {
+    $me = $_SESSION['user'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    $on = !empty($input['on']);
+    if ($msg_id === '') { echo json_encode(['error' => '缺少消息ID']); return; }
+    $messages = read_json('messages.json');
+    $found = false; $todoOut = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (!empty($m['recalled'])) { unset($m); echo json_encode(['error' => '消息已撤回']); return; }
+        if ($on) {
+            if (empty($m['todo'])) {
+                $m['todo'] = ['created_by' => $me['id'], 'created_by_name' => $me['name'] ?? '成员', 'created_at' => time(), 'done' => []];
+            }
+        } else {
+            unset($m['todo']);
+        }
+        $m['updated_at'] = time();
+        $found = true; $todoOut = $m['todo'] ?? null;
+        unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '消息不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'todo' => $todoOut]);
+}
+
+function handle_todo_done() {
+    $me = $_SESSION['user'];
+    $uid = $me['id'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $msg_id = trim((string)($input['id'] ?? ''));
+    if ($msg_id === '') { echo json_encode(['error' => '缺少消息ID']); return; }
+    $messages = read_json('messages.json');
+    $found = false; $todoOut = null;
+    foreach ($messages as &$m) {
+        if (($m['id'] ?? '') !== $msg_id) continue;
+        if (empty($m['todo']) || !is_array($m['todo'])) { unset($m); echo json_encode(['error' => '该消息不是群待办']); return; }
+        $done = $m['todo']['done'] ?? [];
+        $idx = -1;
+        foreach ($done as $i => $it) { if (($it['uid'] ?? '') === $uid) { $idx = $i; break; } }
+        if ($idx >= 0) { array_splice($done, $idx, 1); }
+        else { $done[] = ['uid' => $uid, 'name' => $me['name'] ?? '成员', 'ts' => time()]; }
+        $m['todo']['done'] = array_values($done);
+        $m['updated_at'] = time();
+        $found = true; $todoOut = $m['todo'];
+        unset($m);
+        break;
+    }
+    unset($m);
+    if (!$found) { echo json_encode(['error' => '待办不存在']); return; }
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $msg_id, 'todo' => $todoOut]);
+}
+
+// 截屏提醒（QQ/钉钉隐私保护）：记住一次截屏事件并在当前房间发系统提示
+function handle_screenshot() {
+    $me = $_SESSION['user'];
+    $input = json_decode(file_get_contents('php://input'), true) ?: $_POST;
+    $room = trim((string)($input['room'] ?? 'lobby'));
+    if ($room === '') $room = 'lobby';
+    $messages = read_json('messages.json');
+    $sys = [
+        'id' => 'm_' . uniqid(),
+        'user_id' => $me['id'],
+        'name' => $me['name'] ?? '用户',
+        'avatar' => $me['avatar'] ?? '',
+        'role' => $me['role'] ?? 4,
+        'room' => $room,
+        'type' => 'system',
+        'content' => '👀 ' . ($me['name'] ?? '用户') . ' 可能截屏了当前聊天',
+        'duration' => 0,
+        'time' => date('Y-m-d H:i:s'),
+        'timestamp' => time()
+    ];
+    $messages[] = $sys;
+    write_json('messages.json', $messages);
+    echo json_encode(['success' => true, 'id' => $sys['id']]);
 }
 
 function handle_history() {
